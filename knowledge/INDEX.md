@@ -23,6 +23,7 @@ Start here before significant work. Read [CLAUDE.md](../CLAUDE.md), the affected
 - [ADR 0017: Issues and pull requests name the vision outcome they serve](../docs/adr/0017-work-names-the-vision-outcome-it-serves.md) (amends ADR 0010's reviewer prompt, and ADR 0015's top block and risk criteria)
 - [ADR 0018: A C# coverage ratchet against the merge-base](../docs/adr/0018-coverage-ratchet-against-the-merge-base.md) (enforcing in pre-push since MAY-119; amends ADR 0006 and 0011; supersedes the thresholds file in the gating task summary)
 - [ADR 0019: Behaviors stop gracefully before the robot's loops are cancelled](../docs/adr/0019-behaviors-stop-gracefully.md)
+- [ADR 0020: Fusion 360 is the CAD source; the repository holds exports](../docs/adr/0020-fusion-is-the-cad-source-the-repository-holds-exports.md)
 
 ## Architectural Constraints
 
@@ -107,7 +108,7 @@ Start here before significant work. Read [CLAUDE.md](../CLAUDE.md), the affected
 |---|---|
 | Shared | [Generic](../Generic/README.md) ([Terminals](../Generic/Terminals/README.md)), [RobotDomain](../RobotDomain/README.md) ([Behavior](../RobotDomain/Behavior/README.md), [Geometry](../RobotDomain/Geometry/README.md), [System.Numerics](../RobotDomain/Geometry/SystemNumerics/README.md), [Motion](../RobotDomain/Motion/README.md), [Physics](../RobotDomain/Physics/README.md), [Structures](../RobotDomain/Structures/README.md), [Time](../RobotDomain/Time/README.md)) |
 | Mayday | [Mayday](../Mayday/README.md): [Mayday/Mayday](../Mayday/Mayday/README.md) ([Domain](../Mayday/Mayday/Domain/README.md) ([Components](../Mayday/Mayday/Domain/Components/README.md), [MotionPlanning](../Mayday/Mayday/Domain/MotionPlanning/README.md) ([Internal/Gait](../Mayday/Mayday/Domain/MotionPlanning/Internal/Gait/README.md))), [Behaviors](../Mayday/Mayday/Behaviors/README.md), [DataAccess](../Mayday/Mayday/DataAccess/README.md) ([Geometry](../Mayday/Mayday/DataAccess/Geometry/README.md)), [Robots](../Mayday/Mayday/Robots/README.md)) |
-| Hardware | [Dynamixel](../Dynamixel/README.md) |
+| Hardware | [Dynamixel](../Dynamixel/README.md), [Mayday hardware](../hardware/mayday/README.md) |
 | Ellie | [Ellie](../Ellie/README.md): [EllieMain](../Ellie/EllieMain/README.md) ([Base](../Ellie/EllieMain/Base/README.md), [Behaviors](../Ellie/EllieMain/Behaviors/README.md), [MotionPlanning](../Ellie/EllieMain/MotionPlanning/README.md), [Structures](../Ellie/EllieMain/Structures/README.md)), [EllieMainTests](../Ellie/EllieMainTests/README.md) |
 | Tests and other projects | [scripts](../scripts/README.md), [quality-gates](../quality-gates/README.md), [GenericTests](../GenericTests/README.md), [RobotDomainTests](../RobotDomainTests/README.md), [DynamixelTests](../DynamixelTests/README.md), [MaydayTests](../Mayday/MaydayTests/README.md), [TestSupport](../TestSupport/README.md), [TestSupportTests](../TestSupportTests/README.md) |
 
