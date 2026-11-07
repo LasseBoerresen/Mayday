@@ -56,7 +56,7 @@ Geometry exported from Fusion (STEP, STL) will live in `exports/`, stored with G
 
 ## Related ADRs
 
-[0020](../../docs/adr/0020-fusion-is-the-cad-source-the-repository-holds-exports.md)
+[0020](../../docs/adr/0020-fusion-is-the-cad-source-the-repository-holds-exports.md), [0021](../../docs/adr/0021-the-csharp-structure-stays-the-kinematic-source.md)
 
 ## Related Findings
 
@@ -64,4 +64,4 @@ None recorded.
 
 ## Related Root Causes
 
-None recorded.
+[Rear femur hits the body](../../knowledge/root-causes/rear-femur-hits-body.md)

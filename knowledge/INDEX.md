@@ -24,6 +24,7 @@ Start here before significant work. Read [CLAUDE.md](../CLAUDE.md), the affected
 - [ADR 0018: A C# coverage ratchet against the merge-base](../docs/adr/0018-coverage-ratchet-against-the-merge-base.md) (enforcing in pre-push since MAY-119; amends ADR 0006 and 0011; supersedes the thresholds file in the gating task summary)
 - [ADR 0019: Behaviors stop gracefully before the robot's loops are cancelled](../docs/adr/0019-behaviors-stop-gracefully.md)
 - [ADR 0020: Fusion 360 is the CAD source; the repository holds exports](../docs/adr/0020-fusion-is-the-cad-source-the-repository-holds-exports.md)
+- [ADR 0021: The C# structure stays the kinematic source](../docs/adr/0021-the-csharp-structure-stays-the-kinematic-source.md)
 
 ## Architectural Constraints
 
