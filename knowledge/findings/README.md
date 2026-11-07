@@ -15,3 +15,4 @@ Record important, evidence-backed discoveries that have not necessarily caused a
 - [Worktrees share the main checkout's hooks](absolute-hooks-path-shared-by-worktrees.md)
 - [Claude Code background tasks and hooks](claude-code-background-tasks-and-hooks.md)
 - [$PSScriptRoot is empty in a script's parameter defaults under Windows PowerShell](psscriptroot-empty-in-param-defaults.md)
+- [Onboard charger and BMS candidates](onboard-charger-and-bms-candidates.md)
