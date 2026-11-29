@@ -8,7 +8,7 @@ For decisions about dependencies, API relationships, or interactions, add or lin
 
 | ADR | Status | Scope |
 |---|---|---|
-| [0001 - Stable robot abstractions](0001-stable-robot-abstractions.md) | Accepted | Dependency direction across the two robots |
+| [0001 - Stable robot abstractions](0001-stable-robot-abstractions.md) | Accepted; enforcement inside Mayday amended and limitation superseded by 0016 | Dependency direction across the two robots |
 | [0002 - Hardware access at the adapter boundary](0002-hardware-adapter-boundary.md) | Accepted | Device communication and test substitution |
 | [0003 - Gate pull requests with one aggregate check](0003-gate-pull-requests-with-one-aggregate-check.md) | Superseded by 0006 | Merge gating and the master ruleset |
 | [0004 - Quarantine failing tests with a trait](0004-quarantine-failing-tests-with-a-trait.md) | Accepted | Handling known-failing tests |
@@ -23,3 +23,4 @@ For decisions about dependencies, API relationships, or interactions, add or lin
 | [0013 - Right legs reverse the coxa and look up the left-leg map mirrored in Y](0013-right-legs-reverse-coxa-and-mirrored-posture-lookup.md) | Accepted | Right coxa direction in model and servos; mirrored posture lookup |
 | [0014 - The authoring session follows the PR review](0014-authoring-session-follows-the-review.md) | Accepted; amended by 0015 | Session starts the review after its push, fixes Major findings, stops when none are left or after 3 reviews; amends 0010 |
 | [0015 - PR descriptions set a risk level and list test changes](0015-pr-descriptions-set-a-risk-level.md) | Accepted | Risk level and test changes in PR descriptions, checked by the reviewer; amends 0010 and 0014 |
+| [0016 - Projects are deployment units, and Mayday's namespace directions are checked by the build](0016-projects-are-deployment-units-and-namespaces-are-checked.md) | Accepted | One Mayday project; NsDepCop fails the build on the directions Mayday's former projects forbade; amends 0001 |

@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Accepted. Inside `Mayday/Mayday`, the dependency direction is enforced by NsDepCop, and the limitation about the `MaydayDomain` to `Dynamixel` reference is superseded ([ADR 0016](0016-projects-are-deployment-units-and-namespaces-are-checked.md)).
 
 ## Context
 

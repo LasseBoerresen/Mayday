@@ -25,6 +25,8 @@
     <ItemGroup>
       <PackageReference Include="JetBrains.Annotations" Version="2025.2.2" />
       <PackageReference Include="LanguageExt.Sys" Version="5.0.0-beta-46" />
+      <!-- Analyzer only: checks config.nsdepcop on every build; warnings are errors here. -->
+      <PackageReference Include="NsDepCop" Version="3.3.0" PrivateAssets="all" />
       <PackageReference Include="LG.Microsoft.ML.OnnxTransformer" Version="1.6.0.4" />
       <PackageReference Include="Microsoft.ML" Version="4.0.1" />
       <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.20.1" />

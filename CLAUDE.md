@@ -67,6 +67,7 @@ flowchart LR
 ```
 
 - `RobotDomain` and `Generic` stay free of robot-specific, startup and hardware-library dependencies. Mayday and Ellie share `RobotDomain` contracts and never reference each other's structure. See [architecture map](docs/architecture/README.md) and its documented exceptions.
+- **Namespace directions:** inside `Mayday/Mayday`, the build fails (`NSDEPCOP01`) on a namespace dependency that `Mayday/Mayday/config.nsdepcop` denies ([ADR 0016](docs/adr/0016-projects-are-deployment-units-and-namespaces-are-checked.md)). Fix a failing build at its cause, never by loosening the config.
 - **Composition roots** (`Mayday\Mayday\Program.cs`, the factories in `Mayday\Mayday\Robots`, `Ellie\EllieMain\Program.cs`) construct concrete implementations and own lifecycle resources. Pass dependencies explicitly through constructors; keep hardware initialization in composition roots.
 - **Public surface:** types at a namespace root are that namespace's public API. Put implementation details in an `Internal` namespace/folder, and depend only on another namespace's root types. Place each type beside the concept it models.
 - Before adding a project reference, check whether an existing abstraction already provides the dependency.
@@ -121,7 +122,7 @@ The user approves a pull request from its description, the Commits tab and the r
 
 Do not list the commits. The risk level is the highest one whose criterion the PR matches; name the matched criteria:
 
-- **Critical** (the user reads everything, including the code): weakens a test of behavior that stays; loosens a joint, velocity or motion limit (removing a clamp included); loosens the gate, a hook, the quarantine ratchet, the reviewer prompt or its tools, the clear-to-move handling, or the permissions in `.claude/settings.json`; loosens a rule in `CLAUDE.md` or an accepted ADR. A Critical PR holds the critical change and what belongs with it, and nothing unrelated.
+- **Critical** (the user reads everything, including the code): weakens a test of behavior that stays; loosens a joint, velocity or motion limit (removing a clamp included); loosens the gate, a hook, the quarantine ratchet, the reviewer prompt or its tools, the clear-to-move handling, or the permissions in `.claude/settings.json`; loosens a `config.nsdepcop`; loosens a rule in `CLAUDE.md` or an accepted ADR. A Critical PR holds the critical change and what belongs with it, and nothing unrelated.
 - **High** (the user reads to the details and commit bodies): changes a need (an issue's stated outcome) or a main assumption (one the design rests on, such as how a robot is driven or what a test tier means); changes the architecture (dependency direction, project boundaries, `RobotDomain` root types); adds a project reference or package; changes a persisted data format; adds or changes a rule in `CLAUDE.md` or an ADR without loosening one; changes an existing test's expectation without weakening it; removes tests together with the production behavior they cover.
 - **Medium** (the user reads the top block and the sections): changes behavior, adds tests, renames or moves a test without changing what it asserts, or any other code change.
 - **Low** (the user reads the top block): documentation only, only `chore:` commits, or a refactoring that leaves every test untouched.

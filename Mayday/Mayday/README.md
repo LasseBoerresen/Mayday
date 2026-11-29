@@ -104,6 +104,45 @@ of [Domain](./Domain/README.md#dependencies).
 
 Own concrete startup configuration; do not move startup IO into shared domains.
 
+### Namespace rules
+
+The build checks the dependencies between this project's namespaces
+([ADR 0016](../../docs/adr/0016-projects-are-deployment-units-and-namespaces-are-checked.md)).
+[`config.nsdepcop`](./config.nsdepcop) allows every dependency except these,
+each of which fails the build with error `NSDEPCOP01` naming both namespaces
+and both types:
+
+| From | Must not use |
+|---|---|
+| `MaydayDomain` and its sub-namespaces | `Main`, `ManualBehavior`, `MaydayDataAccess`, `Robots`, `Dynamixel` |
+| `ManualBehavior` | `Main`, `MaydayDataAccess`, `Robots`, `Dynamixel` |
+| `MaydayDataAccess` and `MaydayDataAccess.Geometry` | `Main`, `ManualBehavior`, `Robots` |
+| `Robots` and `Robots.Base` | `Main` |
+
+These are the directions the former projects' references forbade, plus three
+they allowed but no code used: behavior using data access, and domain or
+behavior using `Dynamixel`. Behavior reaches hardware and persistence only
+through interfaces defined in the domain and wired in the composition root, as
+`LegPostureByPositionMapRepo` is. The top-level statements of `Program.cs` are
+not checked, and neither are `using` directives alone or XML doc `cref`s.
+
+`scripts/Tests/NamespaceRules.Tests.ps1` fails the gate when this check is
+turned off: the `NsDepCop` package reference with its analyzers, warnings as
+errors in Debug and Release with `NSDEPCOP01` neither suppressed nor exempted,
+an enabled config, or the denied directions above.
+
+Fix a failing build at its cause; loosening the config is a Critical change.
+These stricter rules are planned and not yet checked, because today's code
+breaks them; each is added to the config in the change that fixes its last
+break:
+
+- no namespace uses its parent or another ancestor;
+- a namespace uses a sibling's or child's own types, not its sub-namespaces;
+- no cycles between sibling namespaces;
+- a `Base` namespace uses nothing else in the project;
+- `Internal` types are not used outside their namespace;
+- domain uses no infrastructure.
+
 ## Invariants
 
 The map is loaded before the mode is read, and the mode is checked before any
@@ -171,7 +210,7 @@ Starting the executable can open a port and move real actuators.
 
 ## Related ADRs
 
-[Hardware boundary](../../docs/adr/0002-hardware-adapter-boundary.md), [Test tiers](../../docs/adr/0005-test-tiers-for-physical-and-simulated-runs.md).
+[Hardware boundary](../../docs/adr/0002-hardware-adapter-boundary.md), [Test tiers](../../docs/adr/0005-test-tiers-for-physical-and-simulated-runs.md), [Namespace directions checked by the build](../../docs/adr/0016-projects-are-deployment-units-and-namespaces-are-checked.md).
 
 ## Related Findings
 

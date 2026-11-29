@@ -1,0 +1,25 @@
+<!--
+  Namespace dependency rules of Mayday/Mayday, checked by NsDepCop on every build (ADR 0016). Everything is allowed
+  except the directions Mayday's former projects could not reference; a violation is error NSDEPCOP01. Fix a failing
+  build at its cause, never by loosening this file.
+-->
+<NsDepCopConfig>
+  <Allowed From="*" To="*" />
+  <!-- Domain: nothing above it, no hardware -->
+  <Disallowed From="MaydayDomain.*" To="Main" />
+  <Disallowed From="MaydayDomain.*" To="ManualBehavior.*" />
+  <Disallowed From="MaydayDomain.*" To="MaydayDataAccess.*" />
+  <Disallowed From="MaydayDomain.*" To="Robots.*" />
+  <Disallowed From="MaydayDomain.*" To="Dynamixel.*" />
+  <!-- Behavior: domain only; infrastructure through ports -->
+  <Disallowed From="ManualBehavior.*" To="Main" />
+  <Disallowed From="ManualBehavior.*" To="MaydayDataAccess.*" />
+  <Disallowed From="ManualBehavior.*" To="Robots.*" />
+  <Disallowed From="ManualBehavior.*" To="Dynamixel.*" />
+  <!-- Data access: Dynamixel stays allowed, as the old references allowed it; no code uses it -->
+  <Disallowed From="MaydayDataAccess.*" To="Main" />
+  <Disallowed From="MaydayDataAccess.*" To="ManualBehavior.*" />
+  <Disallowed From="MaydayDataAccess.*" To="Robots.*" />
+  <!-- Robots: everything except the composition root's namespace -->
+  <Disallowed From="Robots.*" To="Main" />
+</NsDepCopConfig>
