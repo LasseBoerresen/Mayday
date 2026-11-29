@@ -12,7 +12,7 @@ namespace Test.Utilities;
 /// starts passing is noticed. Quarantine records a failure, it never changes what a test expects: fix the test or
 /// the code, then remove the attribute.
 /// </remarks>
-[TraitDiscoverer("Test.Utilities.QuarantineTraitDiscoverer", "Test")]
+[TraitDiscoverer("Test.Utilities.QuarantineTraitDiscoverer", "TestSupport")]
 [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method)]
 public sealed class QuarantineAttribute(string reason) : Attribute, ITraitAttribute
 {

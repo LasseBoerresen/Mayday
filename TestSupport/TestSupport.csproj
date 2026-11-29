@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <Import Project="TestLibraries.props" />
+
+    <PropertyGroup>
+        <!-- TestConfiguration reads the user secrets of the assembly that declares it: this one. -->
+        <UserSecretsId>de615b0d-591a-44e6-8040-6f9239d5d5dc</UserSecretsId>
+    </PropertyGroup>
+
+    <ItemGroup>
+      <ProjectReference Include="..\Generic\Generic.csproj" />
+      <ProjectReference Include="..\RobotDomain\RobotDomain.csproj" />
+    </ItemGroup>
+
+</Project>

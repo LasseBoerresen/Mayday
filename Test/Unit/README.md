@@ -4,7 +4,7 @@
 
 Fast, focused tests of one Mayday or shared-layer collaborator at a time
 (namespace `Test.Unit`). Each subfolder mirrors a production project or
-namespace; the folder itself holds the shared assertion helpers.
+namespace.
 
 ## Responsibility
 
@@ -18,30 +18,9 @@ Tests, fakes, and test object mothers; no production API.
 
 ### Shared helpers
 
-#### `TestObjectFactory`
-
-Shared tolerances, assertions and a mock joint for unit and integration tests.
-Static class. File: `TestObjectFactory.cs`.
-
-| Member | What it does |
-|---|---|
-| `CreateMockJoint()` | A `Mock<Joint>` attached `LinkFirst` between new `Base` and `Thorax` links, with `Transform.Zero` and `RotationDirection.Forward`. |
-| `AssertTransformEqual(testId, expected, actual)` | Asserts `Transform.IsAlmostEqual` within 0.01 m and 0.01 rev. |
-| `AssertXyzEqual(testId, expected, actual[, precision])` | Asserts `Xyz.IsAlmostEqual` within `precision`, default 0.01 m. |
-| `AssertLengthEqual(testId, expected, actual[, precision])` | Asserts the absolute difference is at most `precision`, default 0.01 m. |
-| `TestMessage(testId, expected, actual)` | The failure message the assertions use: test id, expected and actual. |
-| `DataFor_GivenLegWithJointsAtZero_WhenGetLinkTransform_ThenReturnsExpected()` | Expected link transforms (`CoxaMotor` to `Tip`) of a leg with all joints at zero, in the leg's own frame (`CoxaMotor` at the origin), as positional `TheoryData<string, LinkName, Transform>`. |
-| `TimeProvider` | A fresh `Mock.Of<TimeProvider>()`. No test uses it. |
-
-Used by `Unit.MaydayDomain`, `Unit.Components`, `Unit.RobotDomain.Geometry`
-and by `Test.Integration.Main` and `Test.Integration.MaydayDomain`.
-
-#### `TestId`
-
-Names one case of a theory, so a failure says which row failed. Record with
-implicit conversions from and to `string`. File: `TestId.cs`. Used by the
-`TestInput` records of `ThoraxTests` and `DriverTests`, and by integration
-tests.
+The shared assertions `TestObjectFactory` and `TestId` live in
+[TestSupport](../../TestSupport/README.md), keeping their namespace
+`Test.Unit`.
 
 ### Subfolders
 
@@ -49,13 +28,13 @@ tests.
 |---|---|
 | [Base](./Base/README.md) | No tests: the marker interface `TestObjectMother`. |
 | [Components](./Components/README.md) | `Link`/`Attachment` wiring and `Thorax.ViewedFrom`; the `TheoryData<TestInput>` pattern. |
-| [Dynamixel](./Dynamixel/README.md) | `StepAngle`, `DynamixelRotationalSpeed`, `Driver`, `DynamixelJointFactory`, `PeriodicallyBatchedJointDriver`; the `EchoJointDriver` test double. |
+| [Dynamixel](./Dynamixel/README.md) | `StepAngle`, `DynamixelRotationalSpeed`, `Driver`, `DynamixelJointFactory`, `PeriodicallyBatchedJointDriver`. |
 | [Generic](./Generic/README.md) | `UnitsNetExtensions.IsAlmostEqualSingleRotation`. |
 | [MaydayDataAccess](./MaydayDataAccess/README.md) | `LegPostureByPositionMapFileRepo` with the JSON maps in `TestData`. |
 | [MaydayDomain](./MaydayDomain/README.md) | `DefaultMaydayStructure`, `MaydayLeg`, posture maps, `Thorax`, `Stance`. |
 | [RobotDomain](./RobotDomain/README.md) | Geometry, motion plans, `PeriodicScheduler`; the `FakeJoint` test double. |
 | [Robots](./Robots/README.md) | `MaydayRobotFactory.CreateWithSwayBehavior`. |
-| [Utilities](./Utilities/README.md) | `HumanVerifier` from `Test/Utilities`. |
+| [Utilities](./Utilities/README.md) | `HumanVerifier` from `TestSupport`. |
 
 ## Key Concepts
 
@@ -65,7 +44,7 @@ For cases with several inputs or expected values, follow [ThoraxTests](Component
 
 ## Dependencies
 
-Production projects through `Test.csproj`; xUnit, Moq, and AwesomeAssertions.
+Production projects and `TestSupport` through `Test.csproj`; xUnit, Moq, and AwesomeAssertions.
 
 ## Dependency Rules
 
@@ -83,8 +62,8 @@ The only `Tier=Manual` test, `MaydayDataAccess`'s map rebuilder, is also
 skipped; it keeps the trait so the pre-push gate does not fail on the skip.
 No unit test is quarantined.
 
-The default tolerances of `TestObjectFactory` are 1 cm and 0.01 rev
-(3.6°). A test that needs finer checks passes its own `precision`, as
+The default tolerances of `TestObjectFactory` (in `TestSupport`) are 1 cm
+and 0.01 rev (3.6°). A test that needs finer checks passes its own `precision`, as
 `Stance` tests do with 0.1 mm.
 
 ## Side Effects

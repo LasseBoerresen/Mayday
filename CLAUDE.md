@@ -19,6 +19,7 @@ Projects with special rules have their own `CLAUDE.md` (`Test`, `Dynamixel`, `Ro
 | `MaydayDataAccess` | Mayday persistence, e.g. leg posture-by-position maps. |
 | `Generic` | Shared utilities and terminal abstractions; independent of robot layers. |
 | `Test` | Main xUnit project (`Unit`, `Integration`, `Utilities`). |
+| `TestSupport` | Shared test infrastructure for every test project: tier attributes, test configuration and user secrets, shared assertions and test doubles. |
 | `Ellie\EllieMain` | Ellie structure, behavior, planning, composition and executable. **Starts real hardware.** |
 | `Ellie\EllieMainTests` | Ellie end-to-end tests. |
 | `DataAccess`, `Ternimal` | Ancillary; inspect their code and references before relying on them. |
@@ -50,7 +51,7 @@ A separate, local Claude Code session reviews each pull request and posts a comm
 
 ## Hard rules
 
-- **Physical hardware:** `Main`, `EllieMain` and tests marked `PhysicalRobotFact`/`PhysicalRobotTheory` can move a real robot. Run them only after the user confirms the robot, port and operating conditions in this conversation. The one standing exception is the pre-push gate: the operator's `MAYDAY_ROBOT_IS_CLEAR_TO_MOVE=True` in the Test user secrets is their confirmation for it, so a `git push` of code may move the robot. Never set, change or work around that flag, and never `--no-verify` a push. Verify motion and driver changes with simulation, echo joints or hardware-independent tests.
+- **Physical hardware:** `Main`, `EllieMain` and tests marked `PhysicalRobotFact`/`PhysicalRobotTheory` can move a real robot. Run them only after the user confirms the robot, port and operating conditions in this conversation. The one standing exception is the pre-push gate: the operator's `MAYDAY_ROBOT_IS_CLEAR_TO_MOVE=True` in the TestSupport user secrets is their confirmation for it, so a `git push` of code may move the robot. Never set, change or work around that flag, and never `--no-verify` a push. Verify motion and driver changes with simulation, echo joints or hardware-independent tests.
 - **Safety limits:** preserve joint limits, velocity limits and other motion constraints when changing motion or driver behavior.
 - **Units:** represent physical quantities with `UnitsNet` types (`Angle`, `Length`, `RotationalSpeed`), never bare numbers.
 - **Focus:** keep each change to its task; leave unrelated formatting, renames and restructuring for their own change.

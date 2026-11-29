@@ -18,4 +18,4 @@ This project is the hardware boundary ([ADR 0002](../docs/adr/0002-hardware-adap
 
 ## Verifying changes
 
-Use `Test/Unit/Dynamixel` and `EchoJointDriver` for hardware-free checks. Code here can move the robot: see [the physical-runs pitfall](../knowledge/pitfalls/physical-runs.md) before any physical test.
+Use `Test/Unit/Dynamixel` and `EchoJointDriver` (in `TestSupport`) for hardware-free checks. Code here can move the robot: see [the physical-runs pitfall](../knowledge/pitfalls/physical-runs.md) before any physical test.

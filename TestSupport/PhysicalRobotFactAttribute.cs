@@ -8,7 +8,7 @@ using Xunit.Sdk;
 /// carries the trait <c>Tier=Physical</c>, which the Stop hook's gate excludes; the pre-push gate runs it on the robot
 /// (ADR 0011).
 /// </summary>
-[TraitDiscoverer("Test.Utilities.PhysicalRobotTraitDiscoverer", "Test")]
+[TraitDiscoverer("Test.Utilities.PhysicalRobotTraitDiscoverer", "TestSupport")]
 [AttributeUsage(AttributeTargets.Method)]
 public sealed class PhysicalRobotFactAttribute : FactAttribute, ITraitAttribute
 {

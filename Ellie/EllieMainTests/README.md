@@ -32,8 +32,9 @@ Exercises Ellie composition and motion behavior: the real
 
 ## Dependencies
 
-`EllieMain`, `Dynamixel`, and the shared `Test` project. The tests use
-`Test.Utilities` (`TestTerminal`, `RecordingFatalErrorHandler`); no test uses
+`EllieMain`, `Dynamixel`, and the shared [TestSupport](../../TestSupport/README.md)
+project, which references no Mayday project. The tests use `Test.Utilities`
+(`TestTerminal`, `RecordingFatalErrorHandler`) from it; no test uses
 `Dynamixel` directly.
 
 ## Dependency Rules

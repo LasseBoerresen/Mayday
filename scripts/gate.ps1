@@ -63,7 +63,7 @@
 
 .PARAMETER ClearToMoveCommand
     With -Physical: receives the repository root and returns the value of MAYDAY_ROBOT_IS_CLEAR_TO_MOVE. Defaults to
-    the Test project's user secrets, falling back to the environment, the precedence the tests use.
+    TestSupport's user secrets, falling back to the environment, the precedence the tests use.
 
 .PARAMETER ConnectedCommand
     With -Physical: checks that the robot is connected, leaving a non-zero $LASTEXITCODE when it is not. Defaults to
@@ -114,7 +114,7 @@ param(
         param($RepoRoot)
         # TestConfiguration adds the environment first and the user secrets second, so a secret wins.
         $value = $env:MAYDAY_ROBOT_IS_CLEAR_TO_MOVE
-        $secretsId = Select-String -Path (Join-Path $RepoRoot 'Test/Test.csproj') -Pattern '<UserSecretsId>([^<]+)<' |
+        $secretsId = Select-String -Path (Join-Path $RepoRoot 'TestSupport/TestSupport.csproj') -Pattern '<UserSecretsId>([^<]+)<' |
             ForEach-Object { $_.Matches[0].Groups[1].Value } | Select-Object -First 1
         $secrets = Join-Path $env:APPDATA "Microsoft/UserSecrets/$secretsId/secrets.json"
         # Read by pattern, not ConvertFrom-Json: the configuration reader accepts trailing commas, and so must this.
@@ -273,7 +273,7 @@ if ($Physical) {
     Invoke-Step 'Robot clear to move' {
         $clearToMove = & $ClearToMoveCommand $RepoRoot
         if ($clearToMove -cne 'True') {
-            Write-Host ("MAYDAY_ROBOT_IS_CLEAR_TO_MOVE is '$clearToMove', not 'True', in the Test user secrets or the " +
+            Write-Host ("MAYDAY_ROBOT_IS_CLEAR_TO_MOVE is '$clearToMove', not 'True', in the TestSupport user secrets or the " +
                 'environment. Set it to True yourself once Mayday is placed safely and may move.')
             $global:LASTEXITCODE = 1
         }

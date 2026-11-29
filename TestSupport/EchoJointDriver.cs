@@ -1,4 +1,3 @@
-using Dynamixel;
 using RobotDomain.Motion;
 using RobotDomain.Structures;
 using RobotDomain.Time;
