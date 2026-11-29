@@ -1,6 +1,6 @@
 ﻿using System.Collections.Concurrent;
 using System.Diagnostics;
-using System.Runtime.InteropServices;
+using Dynamixel.Internal;
 using Generic;
 using LanguageExt;
 using LanguageExt.Common;
@@ -17,8 +17,7 @@ namespace Dynamixel;
 public class NativeSerialPortCommunicationBus : CommunicationBus
 {
     const int CommunicationSuccessCode = 0;
-    const int ProtocolVersion = 2;
-    readonly PortNumber _portNumber;
+    readonly DynamixelPort _port;
     readonly object _lock = new();
     readonly IDictionary<ControlRegister, GroupNumber> _writeGroupsByControlRegister 
         = new Dictionary<ControlRegister, GroupNumber>();
@@ -27,9 +26,9 @@ public class NativeSerialPortCommunicationBus : CommunicationBus
         
         
 
-    NativeSerialPortCommunicationBus(PortNumber portNumber)
+    internal NativeSerialPortCommunicationBus(DynamixelPort port)
     {
-        _portNumber = portNumber;
+        _port = port;
     }
 
     static readonly BitRate BitRate = BitRate.FromBitsPerSecond(4000000);
@@ -50,17 +49,17 @@ public class NativeSerialPortCommunicationBus : CommunicationBus
         {
             var group = GetWriteGroupFor(cr);
 
-            groupSyncWriteClearParam(group.Value);
+            _port.GroupSyncWriteClearParam(group.Value);
             
             valuesById.ForEach(kvp =>
             {
-                var dxl_addparam_result = groupSyncWriteAddParam(group.Value, kvp.Key, kvp.Value, cr.SizeInBytes);
+                var dxl_addparam_result = _port.GroupSyncWriteAddParam(group.Value, kvp.Key, kvp.Value, cr.SizeInBytes);
                 if (dxl_addparam_result != true)
                     throw new Exception($"[ID: {kvp.Key}] groupSyncWrite addparam failed");
             });
 
             // var sw = Stopwatch.StartNew();
-            groupSyncWriteTxPacket(group.Value);
+            _port.GroupSyncWriteTxPacket(group.Value);
             // sw.Stop();
             // WriteLine($"Write time: {sw.Elapsed}");
             //
@@ -81,23 +80,23 @@ public class NativeSerialPortCommunicationBus : CommunicationBus
         {
             var group = GetReadGroupFor(cr);
 
-            groupSyncReadClearParam(group.Value);
+            _port.GroupSyncReadClearParam(group.Value);
             
             ids.ForEach(id =>
             {
-                var dxl_addparam_result = groupSyncReadAddParam(group.Value, id);
+                var dxl_addparam_result = _port.GroupSyncReadAddParam(group.Value, id);
                 if (dxl_addparam_result != true)
                     throw new Exception($"[ID: {id}] groupSyncRead addparam failed");
             });
             
-            groupSyncReadTxRxPacket(group.Value);
+            _port.GroupSyncReadTxRxPacket(group.Value);
             CheckCommunicationResults(mode: nameof(Read), cr: cr);
 
             ids.ForEach(
                 EnsureDataIsAvailableFor);
             
             var result = ids
-                .Select(id => (id, groupSyncReadGetData(group.Value, id, cr.Address, cr.SizeInBytes)))
+                .Select(id => (id, _port.GroupSyncReadGetData(group.Value, id, cr.Address, cr.SizeInBytes)))
                 .ToDictionary();
 
             return result;
@@ -105,7 +104,7 @@ public class NativeSerialPortCommunicationBus : CommunicationBus
             // Local func
             void EnsureDataIsAvailableFor(Id id)
             {
-                if (!groupSyncReadIsAvailable(group.Value, id, cr.Address, cr.SizeInBytes)) 
+                if (!_port.GroupSyncReadIsAvailable(group.Value, id, cr.Address, cr.SizeInBytes)) 
                     throw new Exception($"No data available for dxl_id {id} and control register {cr}");
             }
         }
@@ -115,7 +114,7 @@ public class NativeSerialPortCommunicationBus : CommunicationBus
     {
         if (!_writeGroupsByControlRegister.ContainsKey(cr))
         {
-            var groupId = groupSyncWrite(_portNumber.Value, ProtocolVersion, cr.Address, cr.SizeInBytes);
+            var groupId = _port.GroupSyncWrite(cr.Address, cr.SizeInBytes);
             _writeGroupsByControlRegister[cr] = new GroupNumber(groupId);
         }
 
@@ -127,7 +126,7 @@ public class NativeSerialPortCommunicationBus : CommunicationBus
     {
         if (!_readGroupsByControlRegister.ContainsKey(cr))
         {
-            var groupId = groupSyncRead(_portNumber.Value, ProtocolVersion, cr.Address, cr.SizeInBytes);
+            var groupId = _port.GroupSyncRead(cr.Address, cr.SizeInBytes);
             _readGroupsByControlRegister[cr] = new GroupNumber(groupId);
         }
         
@@ -163,14 +162,14 @@ public class NativeSerialPortCommunicationBus : CommunicationBus
         {
             try
             {
-                reboot(_portNumber.Value, ProtocolVersion, id);
+                _port.Reboot(id);
                 CheckCommunicationResults(nameof(Reboot), id, Option<ControlRegister>.None);
             }
             catch (Exception e)
             {
                 WriteLine("retrying reboot after 1s");
                 Thread.Sleep(1000);
-                reboot(_portNumber.Value, ProtocolVersion, id);
+                _port.Reboot(id);
             }
         }
     }
@@ -179,7 +178,7 @@ public class NativeSerialPortCommunicationBus : CommunicationBus
     {
         lock (_lock)
         {
-            ping(_portNumber.Value, ProtocolVersion, id);
+            _port.Ping(id);
 
             try
             {
@@ -199,13 +198,13 @@ public class NativeSerialPortCommunicationBus : CommunicationBus
         switch (cr.SizeInBytes)
         {
             case 1:
-                write1ByteTxRx(_portNumber.Value, ProtocolVersion, id, cr.Address, (byte)value);
+                _port.Write1ByteTxRx(id, cr.Address, (byte)value);
                 break;
             case 2:
-                write2ByteTxRx(_portNumber.Value, ProtocolVersion, id, cr.Address, (ushort)value);
+                _port.Write2ByteTxRx(id, cr.Address, (ushort)value);
                 break;
             case 4:
-                write4ByteTxRx(_portNumber.Value, ProtocolVersion, id, cr.Address, value);
+                _port.Write4ByteTxRx(id, cr.Address, value);
                 break;
             default:
                 throw new NotSupportedException($"ControlRegister size not supported, got: {cr}");
@@ -217,11 +216,11 @@ public class NativeSerialPortCommunicationBus : CommunicationBus
         switch (cr.SizeInBytes)
         {
             case 1:
-                return read1ByteTxRx(_portNumber.Value, ProtocolVersion, id, cr.Address);
+                return _port.Read1ByteTxRx(id, cr.Address);
             case 2:
-                return read2ByteTxRx(_portNumber.Value, ProtocolVersion, id, cr.Address);
+                return _port.Read2ByteTxRx(id, cr.Address);
             case 4:
-                return read4ByteTxRx(_portNumber.Value, ProtocolVersion, id, cr.Address);
+                return _port.Read4ByteTxRx(id, cr.Address);
             default:
                 throw new NotSupportedException($"ControlRegister size not supported, got: {cr}");
         }
@@ -244,15 +243,15 @@ public class NativeSerialPortCommunicationBus : CommunicationBus
         // TODO, perhaps do not throw, bug log error, or at least catch somwhere if this is not actually fatal.
         //  The whole robot should not crash from one little problem.
         //  It would be like people dying because they accidentally spoke at the same time. 
-        var lastTxRxResult = getLastTxRxResult(_portNumber.Value, ProtocolVersion);
+        var lastTxRxResult = _port.LastTxRxResult();
         if (lastTxRxResult != CommunicationSuccessCode)
-            WriteLine($"{DateTime.UtcNow}: TxRxResult != SuccessCode: " + errorMessage + Marshal.PtrToStringAnsi(getTxRxResult(ProtocolVersion, lastTxRxResult)));
-            // throw new(errorMessage + Marshal.PtrToStringAnsi(getTxRxResult(ProtocolVersion, lastTxRxResult)));
+            WriteLine($"{DateTime.UtcNow}: TxRxResult != SuccessCode: " + errorMessage + _port.DescribeTxRxResult(lastTxRxResult));
+            // throw new(errorMessage + _port.DescribeTxRxResult(lastTxRxResult));
 
-        var lastRxPacketError = getLastRxPacketError(_portNumber.Value, ProtocolVersion);
+        var lastRxPacketError = _port.LastRxPacketError();
         if (lastRxPacketError != CommunicationSuccessCode)
-            WriteLine($"{DateTime.UtcNow}: RxPacketError != SuccessCode: " + errorMessage + Marshal.PtrToStringAnsi(getRxPacketError(ProtocolVersion, lastRxPacketError)));    
-            // throw new(errorMessage + Marshal.PtrToStringAnsi(getRxPacketError(ProtocolVersion, lastRxPacketError)));
+            WriteLine($"{DateTime.UtcNow}: RxPacketError != SuccessCode: " + errorMessage + _port.DescribeRxPacketError(lastRxPacketError));    
+            // throw new(errorMessage + _port.DescribeRxPacketError(lastRxPacketError));
     }
     
     static Eff<Unit> OpenPort(PortNumber portNumber)
@@ -286,7 +285,7 @@ public class NativeSerialPortCommunicationBus : CommunicationBus
 
     public void Dispose()
     {
-        closePort(_portNumber.Value);
+        _port.Close();
         GC.SuppressFinalize(this);
     }
 
@@ -297,7 +296,7 @@ public class NativeSerialPortCommunicationBus : CommunicationBus
                 .Bind(_ => OpenPort(portNumber))
                 .Bind(_ => SetPortBaudrate(portNumber))
                 .Bind(_ => SetPortPacketTimeOut(portNumber))
-                .Map(_ => new NativeSerialPortCommunicationBus(portNumber)));
+                .Map(_ => new NativeSerialPortCommunicationBus(new NativeDynamixelPort(portNumber))));
     }
 
     static Eff<Unit> InitializePacketHandler()

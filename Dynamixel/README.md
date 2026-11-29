@@ -66,7 +66,9 @@ All types are in namespace `Dynamixel`.
   ControlRegister, uint)` and `Read(Id, ControlRegister)`, `Reboot(Id)` and
   `Ping(Id)`.
 - `NativeSerialPortCommunicationBus` (`NativeSerialPortCommunicationBus.cs`):
-  the native `CommunicationBus`, protocol 2.0. Its constructor is private.
+  the native `CommunicationBus`, protocol 2.0. Its constructor is internal:
+  composition uses `CreateInitialized`, and only `DynamixelTests` constructs it
+  directly, over a fake `DynamixelPort`.
   - `static Eff<NativeSerialPortCommunicationBus> CreateInitialized()`: opens
     the FTDI device with serial number `FT2H2YMW`, requests 1 ms latency (see Common Pitfalls),
     reads its COM port name and closes it; then creates the SDK port and packet
@@ -80,6 +82,12 @@ All types are in namespace `Dynamixel`.
   - Single reads and writes support 1, 2 and 4 byte registers and throw
     `NotSupportedException` for other sizes.
   - `Dispose()`: closes the port.
+- Internal, in `Dynamixel.Internal` (`Internal/`): `DynamixelPort`, the SDK
+  calls the bus makes on one open port, with port and protocol version bound,
+  and `NativeDynamixelPort`, which forwards them to the native interop. The
+  bus reaches the SDK only through it after `CreateInitialized`, so
+  `DynamixelTests` (granted `InternalsVisibleTo`) can construct the bus over a
+  fake port without hardware.
 - `LowLevelCommunicationBusNativeInterop`
   (`LowLevelCommunicationBusNativeInterop.cs`): `public static` `DllImport`
   bindings to `Lib\dxl_x64_c_4_0_2.dll` (port handler, packet handler, sync and
