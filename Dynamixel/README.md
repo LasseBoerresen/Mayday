@@ -45,7 +45,9 @@ All types are in namespace `Dynamixel`.
 
 - `Driver(CommunicationBus)` (`Driver.cs`): `ActuatorDriver` in actuator units.
   - `Initialize(ActuatorId, RobotDomain.Structures.RotationDirection)`: reboots
-    the actuator if `CommunicationBus.Ping` returns `false`, logs a non-zero `HardwareErrorStatus`, disables
+    the actuator if `CommunicationBus.Ping` returns `false` or it reports a
+    non-zero `HardwareErrorStatus` (logged, and logged again if the reboot does
+    not clear it), disables
     torque, writes `ProfileVelocity` (0.5 rev/s, rounded up to whole steps), the
     `DriveMode` direction bit, position P/I/D gains (500, 200, 4000) and
     `ReturnDelayTime` 0, then enables torque.
@@ -187,7 +189,8 @@ The velocity limit stays finite (0.5 rev/s): `Driver` notes that a high or infin
   [physical tests leak the serial adapter](../knowledge/root-causes/physical-tests-leak-the-serial-adapter.md)).
 - Every `CommunicationBus` operation sends packets on the serial bus. Writes to
   `GoalPosition` and `TorqueEnable` move or hold the robot.
-- `Driver.Initialize` reboots an actuator whose ping returns `false`, blocking
+- `Driver.Initialize` reboots an actuator whose ping returns `false` or that
+  reports a hardware error (a servo in failure mode still answers pings), blocking
   for 300 ms and then pinging again with delays doubling from 0.1 s while the
   delay is under 5 s (it does not fail if the actuator stays silent). It writes EEPROM
   (`DriveMode`, `ReturnDelayTime`) and RAM registers and enables torque.

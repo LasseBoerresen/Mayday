@@ -27,8 +27,8 @@ public class Driver(CommunicationBus _communicationBus) : ActuatorDriver
     static uint _POSITION_D_GAIN_SOFT = 4000;
 
     /// <summary>
-    /// Prepares the actuator for position control: reboots it if it does not answer a ping, sets its velocity limit,
-    /// rotation direction, PID gains and return delay, and enables torque.
+    /// Prepares the actuator for position control: reboots it if it does not answer a ping or reports a hardware error,
+    /// sets its velocity limit, rotation direction, PID gains and return delay, and enables torque.
     /// </summary>
     /// <remarks>
     /// The rotation direction is written to the actuator's Drive Mode (EEPROM) with torque disabled. Every other
@@ -36,10 +36,13 @@ public class Driver(CommunicationBus _communicationBus) : ActuatorDriver
     /// </remarks>
     public void Initialize(ActuatorId id, RobotDomain.Structures.RotationDirection rotationDirection)
     {
-        if(!Ping(id))
+        // A servo in failure mode (overload, overheating, ...) still answers its ping, but stays without torque until
+        // rebooted. A silent one is not asked for its status: the read would only time out.
+        if (!Ping(id) || HasHardwareError(id))
+        {
             Reboot(id);
-
-        ReadHardwareErrorStatus(id);
+            HasHardwareError(id); // Logs an error the reboot did not clear.
+        }
 
         TorqueDisable(id);
         SetVelocityLimit(id);
@@ -113,11 +116,13 @@ public class Driver(CommunicationBus _communicationBus) : ActuatorDriver
         return StepSpeed.ToSpeed(speedSteps);
     }
 
-    void ReadHardwareErrorStatus(ActuatorId id)
+    bool HasHardwareError(ActuatorId id)
     {
         var hardwareErrorStatus = _communicationBus.Read(Id.FromBase(id), ControlRegister.HardwareErrorStatus);
         if (hardwareErrorStatus != 0)
-            Console.WriteLine($"HardwareErrorStatus: {hardwareErrorStatus:b8}");
+            Console.WriteLine($"{id} HardwareErrorStatus: {hardwareErrorStatus:b8}");
+
+        return hardwareErrorStatus != 0;
     }
 
     void Reboot(ActuatorId id)

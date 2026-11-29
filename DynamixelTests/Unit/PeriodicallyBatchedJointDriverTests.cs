@@ -38,6 +38,11 @@ public class PeriodicallyBatchedJointDriverTests : IDisposable
             .Setup(pa => pa.Read(It.IsAny<Id>(), It.IsAny<ControlRegister>()))
             .Returns(StepAngle.StepCenter);
 
+        // No hardware error, or Initialize would reboot the actuator.
+        _communicationBusMock
+            .Setup(pa => pa.Read(It.IsAny<Id>(), ControlRegister.HardwareErrorStatus))
+            .Returns(0u);
+
         Driver driver = new(_communicationBusMock.Object);
         JointStateCacheDictImpl jointStateCache = new();
         

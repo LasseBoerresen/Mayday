@@ -70,6 +70,36 @@ public class DriverTests
     }
 
     [Fact]
+    public void GivenActuatorAnswersPingButReportsHardwareError_WhenInitialize_ThenRebootsBeforeEnablingTorque()
+    {
+        // Given
+        // A servo in failure mode (here overload, bit 5 of Hardware Error Status) still answers its ping; only the
+        // register, or the alert bit in its status packets, shows the error. A reboot clears it.
+        List<string> calls = [];
+        _communicationBusMock
+            .Setup(cb => cb.Ping(_id))
+            .Callback(() => calls.Add("Ping"))
+            .Returns(true);
+        _communicationBusMock
+            .Setup(cb => cb.Read(_id, ControlRegister.HardwareErrorStatus))
+            .Returns(new Queue<uint>([0b0010_0000, 0]).Dequeue);
+        _communicationBusMock
+            .Setup(cb => cb.Reboot(_id))
+            .Callback(() => calls.Add("Reboot"));
+        _communicationBusMock
+            .Setup(cb => cb.Write(_id, ControlRegister.TorqueEnable, 1u))
+            .Callback(() => calls.Add("TorqueEnable"));
+
+        Driver driver = new(_communicationBusMock.Object);
+
+        // When
+        driver.Initialize(_id, RotationDirection.Forward);
+
+        // Then
+        calls.Should().Equal("Ping", "Reboot", "Ping", "TorqueEnable");
+    }
+
+    [Fact]
     public void GivenActuatorAnswersOnlyAfterSecondPingAfterReboot_WhenInitialize_ThenRebootsAndPingsUntilAnswerBeforeEnablingTorque()
     {
         // Given

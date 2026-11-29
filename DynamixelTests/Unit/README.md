@@ -46,6 +46,7 @@ File: `DriverTests.cs`.
 |---|---|
 | `GivenDriveMode_WhenInitializeWithRotationDirection_ThenWritesExpectedDriveMode` (theory, `TheoryData<TestInput>`) | Whatever Drive Mode the servo reports, `Initialize` writes `0b0001` for `RotationDirection.Reverse` and `0b0000` for `Forward` to `ControlRegister.DriveMode`, once: the direction bit is set and the time-based-profile and torque-on-goal bits are cleared. |
 | `GivenActuatorAnswersPing_WhenInitialize_ThenDoesNotReboot` | An actuator that answers its first ping is not rebooted. |
+| `GivenActuatorAnswersPingButReportsHardwareError_WhenInitialize_ThenRebootsBeforeEnablingTorque` | An actuator that answers its ping but reports a hardware error (overload) is rebooted, pinged, and only then gets torque enabled. |
 | `GivenActuatorAnswersOnlyAfterSecondPingAfterReboot_WhenInitialize_ThenRebootsAndPingsUntilAnswerBeforeEnablingTorque` | An actuator that fails its ping is rebooted, pinged until it answers (here the second ping after the reboot), and only then gets torque enabled. Blocks about 0.4 s on the driver's real reboot wait and backoff. |
 
 ### `NativeSerialPortCommunicationBusTests`
@@ -98,11 +99,19 @@ File: `PeriodicallyBatchedJointDriverTests.cs`.
 
 ## Invariants
 
-- No test opens a port: every `Driver` gets a `Mock<CommunicationBus>`, and
-  every `NativeSerialPortCommunicationBus` a `FakeDynamixelPort`. Every
-  test that calls `Initialize` sets its `Ping` to return `true`, so
-  `Initialize` does not reboot, except the `DriverTests` reboot test, which
-  sets the pings it needs. The `failingBusMock` of
+- No test opens a port: every `Driver` gets a `Mock<CommunicationBus>`,
+  except in
+  `GivenActuatorStopsAnsweringOnNativeBus_WhenDriverRuns_ThenKeepsMeasuringTheOtherAndWritingGoals`,
+  and every `NativeSerialPortCommunicationBus` a `FakeDynamixelPort`.
+- No test reboots by accident. Every test that calls `Initialize` on a mock
+  sets its `Ping` to return `true` and reports no hardware error (Moq's
+  default 0, or an explicit `HardwareErrorStatus` setup where a catch-all
+  single read returns another value), except the `DriverTests` reboot tests,
+  which set the pings and status they need. The native-bus test relies on
+  `FakeDynamixelPort` answering every actuator it has not silenced and
+  reading 0 from every register not set with `SetValue`: a non-zero
+  `HardwareErrorStatus` default would make it reboot and block on the
+  backoff. The `failingBusMock` of
   `GivenBusReadThrows_WhenDriverRuns_ThenFatalErrorHandlerReceivesTheException`
   sets up only the batch `Read`; that test never calls `Initialize`.
 - `PeriodicallyBatchedJointDriver` starts its loop in its constructor, so the
