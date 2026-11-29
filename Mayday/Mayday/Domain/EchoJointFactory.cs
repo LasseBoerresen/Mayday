@@ -1,7 +1,7 @@
 ﻿using RobotDomain.Geometry;
 using RobotDomain.Structures;
 
-namespace MaydayDomain;
+namespace Mayday.Domain;
 
 public class EchoJointFactory : JointFactory
 {

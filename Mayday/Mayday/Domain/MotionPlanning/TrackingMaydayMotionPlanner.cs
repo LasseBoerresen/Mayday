@@ -5,7 +5,7 @@ using RobotDomain.Structures;
 using RobotDomain.Time;
 using Duration = UnitsNet.Duration;
 
-namespace MaydayDomain.MotionPlanning;
+namespace Mayday.Domain.MotionPlanning;
 
 /// <summary>
 /// Periodically applies the current target of a motion plan to a Mayday structure.

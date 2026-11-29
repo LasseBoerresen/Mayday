@@ -1,4 +1,4 @@
-﻿namespace MaydayDomain;
+﻿namespace Mayday.Domain;
 
 public record LegProperty<T>(MaydayLegId LegId, T Value)
 {

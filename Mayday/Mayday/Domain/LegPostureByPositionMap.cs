@@ -1,6 +1,6 @@
 ﻿using RobotDomain.Geometry;
 
-namespace MaydayDomain;
+namespace Mayday.Domain;
 
 public interface LegPostureByPositionMap
 {

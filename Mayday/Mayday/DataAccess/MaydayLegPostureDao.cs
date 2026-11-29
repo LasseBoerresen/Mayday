@@ -1,6 +1,6 @@
-﻿using MaydayDomain;
+﻿using Mayday.Domain;
 
-namespace MaydayDataAccess;
+namespace Mayday.DataAccess;
 
 internal readonly record struct MaydayLegPostureDao(
     double CoxaAngle, 

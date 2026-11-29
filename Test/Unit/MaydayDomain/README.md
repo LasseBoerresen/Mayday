@@ -1,8 +1,8 @@
-# MaydayDomain unit tests
+# Mayday.Domain unit tests
 
 ## Overview
 
-Unit tests for the root types of [MaydayDomain](../../../Mayday/Mayday/Domain/README.md)
+Unit tests for the root types of [Mayday.Domain](../../../Mayday/Mayday/Domain/README.md)
 and its `Internal` namespace (namespace `Test.Unit.MaydayDomain`): the
 structure, legs, leg factory and posture maps. Legs run on echo joints, fakes
 or Moq mocks, never on hardware.

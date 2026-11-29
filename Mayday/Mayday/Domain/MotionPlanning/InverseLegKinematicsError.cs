@@ -1,7 +1,7 @@
 ﻿using RobotDomain.Geometry;
 using UnitsNet;
 
-namespace MaydayDomain.MotionPlanning;
+namespace Mayday.Domain.MotionPlanning;
 
 public record InverseLegKinematicsError(double Value)
 {

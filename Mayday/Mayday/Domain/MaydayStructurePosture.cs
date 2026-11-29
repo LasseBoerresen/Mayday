@@ -1,4 +1,4 @@
-﻿namespace MaydayDomain;
+﻿namespace Mayday.Domain;
 
 public record MaydayStructurePosture(
     MaydayLegPosture RF,

@@ -1,7 +1,7 @@
 ﻿using LanguageExt;
 using RobotDomain.Behavior;
 
-namespace Robots.Base;
+namespace Mayday.Robots.Base;
 
 public class MaydayRobot(BehaviorController behaviorController, CancellationTokenSource cancelTokenSource)
 {

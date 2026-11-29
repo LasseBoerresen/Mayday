@@ -1,10 +1,10 @@
 ﻿using System.Collections.Frozen;
 using System.Text.Json;
 using Generic;
-using MaydayDataAccess.Geometry;
-using MaydayDomain;
+using Mayday.DataAccess.Geometry;
+using Mayday.Domain;
 
-namespace MaydayDataAccess;
+namespace Mayday.DataAccess;
 
 public class LegPostureByPositionMapFileRepo(FileInfo mapFileInfo) : LegPostureByPositionMapRepo
 {

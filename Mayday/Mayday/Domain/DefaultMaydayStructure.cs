@@ -2,15 +2,15 @@
 using System.Diagnostics;
 using System.Numerics;
 using Generic;
-using MaydayDomain.MotionPlanning;
-using MaydayDomain.Components;
+using Mayday.Domain.MotionPlanning;
+using Mayday.Domain.Components;
 using RobotDomain.Geometry;
 using RobotDomain.Geometry.SystemNumerics;
 using RobotDomain.Structures;
 using RobotDomain.Time;
 using UnitsNet;
 
-namespace MaydayDomain;
+namespace Mayday.Domain;
 
 // TODO over time, the structure might hold lots of sensors and stuff, so
 //  managing legs should maybe be delegated to a "Legs" type. 

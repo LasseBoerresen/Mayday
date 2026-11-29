@@ -4,7 +4,7 @@ using UnitsNet;
 using UnitsNet.Units;
 using static System.Math;
 
-namespace MaydayDomain;
+namespace Mayday.Domain;
 
 public record MaydayLegPosture(Angle CoxaAngle, Angle FemurAngle, Angle TibiaAngle)
 {

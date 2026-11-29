@@ -1,5 +1,5 @@
-﻿using MaydayDataAccess;
-using MaydayDomain;
+﻿using Mayday.DataAccess;
+using Mayday.Domain;
 
 namespace Test.Integration.MaydayDomain.Base;
 

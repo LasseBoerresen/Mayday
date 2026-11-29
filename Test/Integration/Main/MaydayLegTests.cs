@@ -1,8 +1,8 @@
 ﻿using Dynamixel;
 using LanguageExt;
-using MaydayDomain;
-using MaydayDomain.Components;
-using MaydayDomain.MotionPlanning;
+using Mayday.Domain;
+using Mayday.Domain.Components;
+using Mayday.Domain.MotionPlanning;
 using RobotDomain.Geometry;
 using RobotDomain.Structures;
 using RobotDomain.Time;

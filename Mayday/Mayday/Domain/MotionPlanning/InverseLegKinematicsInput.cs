@@ -3,7 +3,7 @@ using Tensorflow;
 using Tensorflow.NumPy;
 using static System.Math;
 
-namespace MaydayDomain.MotionPlanning;
+namespace Mayday.Domain.MotionPlanning;
 
 public record InverseLegKinematicsInput(
     float EndX, float EndY, float EndZ,

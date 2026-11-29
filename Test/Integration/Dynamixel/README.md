@@ -37,7 +37,7 @@ Read-only. File: `RotationDirectionOnRobotTests.cs`.
 |---|---|
 | `TestInput(TestId Id, MaydayLegId MaydayLegId, int JointNumber)` | One theory row; `Id` is `<Side><SidePosition>-<joint>`. |
 | `RecordingJointFactory` (private) | A `JointFactory` that records the `RotationDirection` asked for per `JointId` and returns echo joints from `EchoJointFactory`. |
-| `ModelRotationDirectionOf` (private) | Builds the leg with `MaydayLegFactory`, the recording factory and the neutral map from [MaydayDomain/Base](../MaydayDomain/Base/README.md), and returns the recorded direction. |
+| `ModelRotationDirectionOf` (private) | Builds the leg with `MaydayLegFactory`, the recording factory and the neutral map from [Mayday.Domain/Base](../MaydayDomain/Base/README.md), and returns the recorded direction. |
 
 ## Invariants
 

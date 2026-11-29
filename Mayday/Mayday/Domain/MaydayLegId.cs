@@ -1,6 +1,6 @@
 ﻿using RobotDomain.Structures;
 
-namespace MaydayDomain;
+namespace Mayday.Domain;
 
 // TODO rename to legPosition, because it is not really an id, but something
 //  for the structure distinguishing each leg 

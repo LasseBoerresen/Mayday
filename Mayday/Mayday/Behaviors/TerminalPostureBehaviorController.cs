@@ -1,12 +1,12 @@
 ﻿using Generic.Terminals;
 using LanguageExt;
-using MaydayDomain;
-using MaydayDomain.MotionPlanning;
+using Mayday.Domain;
+using Mayday.Domain.MotionPlanning;
 using RobotDomain.Behavior;
 using RobotDomain.Structures;
 using RobotDomain.Time;
 
-namespace ManualBehavior;
+namespace Mayday.Behaviors;
 
 public class TerminalPostureBehaviorController(
     MaydayMotionPlanner motionPlanner,

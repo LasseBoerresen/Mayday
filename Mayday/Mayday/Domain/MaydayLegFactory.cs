@@ -1,11 +1,11 @@
-﻿using MaydayDomain.Components;
-using MaydayDomain.Internal;
+﻿using Mayday.Domain.Components;
+using Mayday.Domain.Internal;
 using RobotDomain.Geometry;
 using RobotDomain.Structures;
 using static RobotDomain.Structures.RotationDirection;
 using static RobotDomain.Structures.Side;
 
-namespace MaydayDomain;
+namespace Mayday.Domain;
 
 /// <summary>
 /// Builds Mayday legs from joints made by the given <see cref="JointFactory"/>. Right legs' coxas turn in reverse.

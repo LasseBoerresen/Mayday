@@ -1,6 +1,6 @@
 ﻿using JetBrains.Annotations;
-using MaydayDomain;
-using MaydayDomain.Components;
+using Mayday.Domain;
+using Mayday.Domain.Components;
 using RobotDomain.Geometry;
 using Xunit;
 

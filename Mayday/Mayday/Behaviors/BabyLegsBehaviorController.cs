@@ -1,12 +1,12 @@
 ﻿using LanguageExt;
-using MaydayDomain;
-using MaydayDomain.MotionPlanning;
+using Mayday.Domain;
+using Mayday.Domain.MotionPlanning;
 using RobotDomain.Behavior;
 using RobotDomain.Geometry;
 using RobotDomain.Time;
 using Length = UnitsNet.Length;
 
-namespace ManualBehavior;
+namespace Mayday.Behaviors;
 
 public class BabyLegsBehaviorController(
     MaydayMotionPlanner motionPlanner,

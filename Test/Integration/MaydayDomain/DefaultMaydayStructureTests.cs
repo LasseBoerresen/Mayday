@@ -1,8 +1,8 @@
 ﻿using RobotDomain.Geometry;
 using RobotDomain.Structures;
 using RobotDomain.Time;
-using MaydayDomain;
-using MaydayDomain.Components;
+using Mayday.Domain;
+using Mayday.Domain.Components;
 using Test.Unit;
 using UnitsNet;
 using Xunit;

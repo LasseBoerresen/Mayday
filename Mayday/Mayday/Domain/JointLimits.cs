@@ -1,6 +1,6 @@
 ﻿using UnitsNet;
 
-namespace MaydayDomain;
+namespace Mayday.Domain;
 
 public record JointLimits(
     Angle CoxaMin,

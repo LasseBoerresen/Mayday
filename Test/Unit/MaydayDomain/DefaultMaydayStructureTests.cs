@@ -2,16 +2,16 @@
 using MaydayTestObjectMother = Test.Integration.MaydayDomain.Base.TestObjectMother;
 using Test.Utilities;
 using Generic;
-using MaydayDomain;
-using MaydayDomain.Components;
-using MaydayDomain.MotionPlanning;
+using Mayday.Domain;
+using Mayday.Domain.Components;
+using Mayday.Domain.MotionPlanning;
 using Moq;
 using RobotDomain.Geometry;
 using RobotDomain.Structures;
 using RobotDomain.Time;
 using UnitsNet;
 using Xunit;
-using static MaydayDomain.MaydayLegId;
+using static Mayday.Domain.MaydayLegId;
 
 namespace Test.Unit.MaydayDomain;
 

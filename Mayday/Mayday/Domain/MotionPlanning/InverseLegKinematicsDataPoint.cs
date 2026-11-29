@@ -1,4 +1,4 @@
-﻿namespace MaydayDomain.MotionPlanning;
+﻿namespace Mayday.Domain.MotionPlanning;
 
 public record InverseLegKinematicsDataPoint(
     InverseLegKinematicsInput Input, 

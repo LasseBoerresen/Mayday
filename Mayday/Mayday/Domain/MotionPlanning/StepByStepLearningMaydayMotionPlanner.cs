@@ -6,7 +6,7 @@ using RobotDomain.Time;
 using UnitsNet;
 using Duration = UnitsNet.Duration;
 
-namespace MaydayDomain.MotionPlanning;
+namespace Mayday.Domain.MotionPlanning;
 
 public class StepByStepLearningMaydayMotionPlanner(
         MaydayStructure structure,

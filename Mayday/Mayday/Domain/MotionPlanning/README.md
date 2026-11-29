@@ -3,7 +3,7 @@
 ## Overview
 
 Decides how Mayday executes a motion (namespace
-`MaydayDomain.MotionPlanning`). Behavior chooses what the robot should do, for
+`Mayday.Domain.MotionPlanning`). Behavior chooses what the robot should do, for
 example move forward, as a goal `Motion`; motion planning turns that goal into
 commands on a `MaydayStructure`.
 
@@ -20,7 +20,7 @@ Plan hexapod movements and evaluate/learn inverse leg kinematics.
 
 ## Interface
 
-All types are in namespace `MaydayDomain.MotionPlanning`. Each heading below
+All types are in namespace `Mayday.Domain.MotionPlanning`. Each heading below
 is one type; the line under it says what the type is for.
 
 ### Motion and stance
@@ -177,7 +177,7 @@ Timed motion, stance, position loss, leg targets, learned kinematics.
 
 ## Dependencies
 
-Mayday leg/structure types, `RobotDomain` motion/time, ML packages via `MaydayDomain`.
+Mayday leg/structure types, `RobotDomain` motion/time, ML packages via `Mayday.Domain`.
 
 ## Dependency Rules
 

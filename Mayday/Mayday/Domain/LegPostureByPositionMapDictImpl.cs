@@ -5,7 +5,7 @@ using UnitsNet;
 using static Generic.UnitsNetExtensions;
 using Length = UnitsNet.Length;
 
-namespace MaydayDomain;
+namespace Mayday.Domain;
 
 /// <summary>
 /// Maps any 3d tip position to a set of leg postures

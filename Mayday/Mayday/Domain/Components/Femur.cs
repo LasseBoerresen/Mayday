@@ -1,6 +1,6 @@
 ﻿using RobotDomain.Geometry;
 
-namespace MaydayDomain.Components;
+namespace Mayday.Domain.Components;
 
 public record Femur
 {

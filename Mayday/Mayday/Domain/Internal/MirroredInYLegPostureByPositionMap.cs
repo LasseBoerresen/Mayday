@@ -1,6 +1,6 @@
 using RobotDomain.Geometry;
 
-namespace MaydayDomain.Internal;
+namespace Mayday.Domain.Internal;
 
 /// <summary>
 /// A <see cref="LegPostureByPositionMap"/> for a leg that is the mirror image, in Y of its own frame, of the leg the
