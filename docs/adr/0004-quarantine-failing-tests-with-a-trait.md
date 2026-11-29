@@ -30,7 +30,7 @@ Quarantined tests still run, in their own non-blocking `quarantined` CI job, so 
 
 ## Related Components
 
-[Test](../../Test/README.md)
+[Test](../../TestSupport/README.md)
 
 ## Related ADRs
 

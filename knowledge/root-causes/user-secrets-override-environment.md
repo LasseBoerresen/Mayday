@@ -26,7 +26,7 @@ Keep safety-critical exclusions in the test selection, not in configuration that
 
 ## Related Components
 
-[Test](../../Test/README.md), [scripts](../../scripts/README.md)
+[Test](../../TestSupport/README.md), [scripts](../../scripts/README.md)
 
 ## Related Tasks
 

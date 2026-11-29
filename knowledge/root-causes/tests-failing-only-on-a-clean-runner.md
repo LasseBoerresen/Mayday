@@ -33,7 +33,7 @@ The first run of the `test` job on a clean GitHub-hosted Windows runner (pull re
 
 ## Related Components
 
-[Test](../../Test/README.md), [RobotDomain/Time](../../RobotDomain/Time/README.md)
+[Test](../../TestSupport/README.md), [RobotDomain/Time](../../RobotDomain/Time/README.md)
 
 ## Related Tasks
 

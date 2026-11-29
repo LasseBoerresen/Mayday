@@ -20,7 +20,7 @@ No change is planned. If the scheduler is touched (for example to check the toke
 
 ## Related Components
 
-[RobotDomain/Time](../../RobotDomain/Time/README.md), [Test](../../Test/README.md)
+[RobotDomain/Time](../../RobotDomain/Time/README.md), [Test](../../TestSupport/README.md)
 
 ## Related Decisions
 

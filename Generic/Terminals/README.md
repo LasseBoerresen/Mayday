@@ -56,8 +56,9 @@ Do not assume console IO is available in headless tests.
 ## Verification
 
 - Build: `dotnet build Generic\Generic.csproj`
-- No tests target this namespace directly; `TestTerminal` exercises the
-  `Terminal` contract in the `Test` project: `dotnet test Test\Test.csproj`
+- No tests target this namespace directly; `TestTerminal` (in `TestSupport`)
+  exercises the `Terminal` contract in the Mayday and Ellie tests, run by
+  `scripts\gate.ps1`.
 
 ## Related ADRs
 

@@ -18,7 +18,7 @@ The quarantined `Given_WhenSetGoalToZeroAngle_...` test was stale three ways: it
 
 ## Related Components
 
-[Dynamixel](../../Dynamixel/README.md), [RobotDomain/Motion](../../RobotDomain/Motion/README.md), [Test](../../Test/README.md)
+[Dynamixel](../../Dynamixel/README.md), [RobotDomain/Motion](../../RobotDomain/Motion/README.md), [Test](../../TestSupport/README.md)
 
 ## Related Tasks
 

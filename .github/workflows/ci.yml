@@ -34,10 +34,19 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
+      # Each gated test project in scripts/test-projects.ps1, all of them even when one fails.
       - name: Unit tests, quarantined tests excluded
-        run: >
-          dotnet test Test/Test.csproj --configuration Release --filter "Quarantine!=true&Tier!=Physical&Tier!=Manual"
-          --logger "trx;LogFileName=test.trx" --results-directory TestResults
+        shell: pwsh
+        run: |
+          . ./scripts/test-projects.ps1
+          $failed = @()
+          foreach ($project in $GatedTestProjects) {
+            $name = [IO.Path]::GetFileNameWithoutExtension($project)
+            dotnet test $project --configuration Release --filter "Quarantine!=true&Tier!=Physical&Tier!=Manual" `
+              --logger "trx;LogFileName=$name-test.trx" --results-directory TestResults
+            if ($LASTEXITCODE -ne 0) { $failed += $project }
+          }
+          if ($failed) { Write-Output "::error::Failed in: $($failed -join ', ')"; exit 1 }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -57,22 +66,31 @@ jobs:
           dotnet-version: 10.0.x
       - name: Quarantined tests, expected to fail
         continue-on-error: true
-        run: >
-          dotnet test Test/Test.csproj --configuration Release --filter "Quarantine=true"
-          --logger "trx;LogFileName=quarantined.trx" --results-directory TestResults
+        shell: pwsh
+        run: |
+          . ./scripts/test-projects.ps1
+          foreach ($project in $GatedTestProjects) {
+            $name = [IO.Path]::GetFileNameWithoutExtension($project)
+            dotnet test $project --configuration Release --filter "Quarantine=true" `
+              --logger "trx;LogFileName=$name-quarantined.trx" --results-directory TestResults
+          }
       - name: Report quarantined tests
         if: always()
         shell: pwsh
         run: |
-          $file = 'TestResults/quarantined.trx'
-          if (-not (Test-Path $file)) {
+          $files = @(Get-ChildItem -Path TestResults -Filter '*-quarantined.trx' -ErrorAction SilentlyContinue)
+          if (-not $files) {
             Write-Output '::warning::No quarantined test results were produced'
             exit 0
           }
-          [xml]$trx = Get-Content $file
-          $counters = $trx.TestRun.ResultSummary.Counters
-          $passed = [int]$counters.passed
-          $failed = [int]$counters.failed
+          $passed = 0
+          $failed = 0
+          foreach ($file in $files) {
+            [xml]$trx = Get-Content $file.FullName
+            $counters = $trx.TestRun.ResultSummary.Counters
+            $passed += [int]$counters.passed
+            $failed += [int]$counters.failed
+          }
           "Quarantined tests: $failed failing, $passed passing" | Out-File $env:GITHUB_STEP_SUMMARY -Append
           if ($passed -gt 0) {
             Write-Output "::warning::$passed quarantined test(s) now pass. Remove their [Quarantine] attribute."

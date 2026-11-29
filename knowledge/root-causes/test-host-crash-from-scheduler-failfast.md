@@ -50,7 +50,7 @@ Follow [the periodic-loops pitfall](../pitfalls/periodic-loops-in-tests.md). Che
 
 ## Related Components
 
-[RobotDomain/Time](../../RobotDomain/Time/README.md), [RobotDomain/Motion](../../RobotDomain/Motion/README.md), [Dynamixel](../../Dynamixel/README.md), [Test](../../Test/README.md)
+[RobotDomain/Time](../../RobotDomain/Time/README.md), [RobotDomain/Motion](../../RobotDomain/Motion/README.md), [Dynamixel](../../Dynamixel/README.md), [Test](../../TestSupport/README.md)
 
 ## Related Tasks
 

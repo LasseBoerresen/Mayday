@@ -40,7 +40,7 @@ None: `LoadRatio` is a pure value type.
 
 ## Verification
 
-No dedicated tests. Build and run all tests: `dotnet test Test\Test.csproj`.
+No dedicated tests. Build and run all gated tests: `scripts\gate.ps1`.
 
 ## Architectural Constraints
 

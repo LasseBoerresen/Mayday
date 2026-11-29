@@ -65,7 +65,7 @@ Do not deserialize a JSON object directly into non-string coordinate keys.
 
 ## Verification
 
-- Run: `dotnet test Test\Test.csproj --filter "FullyQualifiedName~Test.Unit.MaydayDataAccess"`
+- Run: `dotnet test Mayday\MaydayTests\MaydayTests.csproj --filter "FullyQualifiedName~Test.Unit.MaydayDataAccess"`
   (hardware-free; `XyzDao` is covered through `LegPostureByPositionMapFileRepo.Load`).
 
 ## Related ADRs

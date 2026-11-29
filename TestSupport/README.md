@@ -9,9 +9,16 @@ the yes/no prompt for manual tests, shared assertions, and test doubles for
 a test project, and tests no production code itself.
 
 It references only `Generic` and `RobotDomain`, never a robot project, so
-`Test` and `Ellie\EllieMainTests` both use it without Ellie depending on
-Mayday (see [EllieMainTests](../Ellie/EllieMainTests/README.md)). The types
-keep the namespaces they had in the `Test` project: `Test.Utilities` for the
+every test project, `Ellie\EllieMainTests` included, uses it without Ellie
+depending on Mayday (see [EllieMainTests](../Ellie/EllieMainTests/README.md)).
+It also holds what the test projects share as files: `TestLibraries.props`
+(framework, warnings as errors, the test libraries), `TestProject.props` (that
+plus the test runner, imported by each gated test project) and the test
+conventions in [CLAUDE.md](CLAUDE.md), which each gated test project's
+`CLAUDE.md` imports. The gated test projects are listed in
+`scripts/test-projects.ps1`: `GenericTests`, `RobotDomainTests`,
+`DynamixelTests`, `Mayday/MaydayTests` and `TestSupportTests`. The types
+keep the namespaces they had in the former `Test` project: `Test.Utilities` for the
 attributes, configuration, prompts and doubles, `Test.Unit` for
 `TestObjectFactory` and `TestId`, and `Test.Unit.Dynamixel` for
 `EchoJointDriver`.
@@ -228,9 +235,29 @@ goal as their angle. Namespace `Test.Unit.Dynamixel`. File:
 | `GetState(id)` | Returns the stored state, or the initial state for a joint not yet seen. |
 | `Initialize(id, rotationDirection)`, `Dispose()` | Do nothing. |
 
-[Test/CLAUDE.md](../Test/CLAUDE.md) and the Dynamixel `CLAUDE.md` point to it
+[CLAUDE.md](CLAUDE.md) and the Dynamixel `CLAUDE.md` point to it
 for hardware-free checks; no test in the repository uses it today. It keeps
 its state in memory.
+
+## Key Concepts
+
+Tests are hardware-independent by default. Physical tests are marked
+`PhysicalRobotFact`/`PhysicalRobotTheory`, which carry the trait
+`Tier=Physical`. The Claude Code Stop hook's gate excludes `Tier=Physical` and
+`Tier=Manual`. The pre-push gate runs `Tier=Physical` on the robot, each test
+method in its own process, and fails on any skipped test outside `Tier=Manual`
+([ADR 0011](../docs/adr/0011-pre-push-gate-drives-the-robot.md)).
+
+Manual tests (`[ManualRobotFact]`, trait `Tier=Manual`) drive the real robot
+and ask the person watching a yes/no question through `HumanVerifier`. See
+[ADR 0009](../docs/adr/0009-manual-robot-tests-confirmed-by-a-human.md).
+
+A test known to fail is marked `[Quarantine("reason")]`, on the method or the
+class. It gets the trait `Quarantine=true`, so `--filter "Quarantine!=true"` is
+the blocking run and `--filter "Quarantine=true"` lists what is still broken.
+Quarantine records a failure with its cause; it never changes what a test
+expects. Fix the test or the code, then remove the attribute: the pre-push
+gate fails while a quarantined test passes.
 
 ## Invariants
 
@@ -283,8 +310,8 @@ its state in memory.
 
 ## Verification
 
-- `HumanVerifier` has unit tests in [Test/Unit/Utilities](../Test/Unit/Utilities/README.md):
-  `dotnet test Test\Test.csproj --filter "FullyQualifiedName~Test.Unit.Utilities"`.
+- `HumanVerifier` has unit tests in [TestSupportTests](../TestSupportTests/Unit/README.md):
+  `dotnet test TestSupportTests\TestSupportTests.csproj`.
   They use a scripted prompt and open no window.
 - No test checks the attributes, their traits, `TestConfiguration`,
   `ConsoleWindowHumanPrompt`, `RecordingFatalErrorHandler`, `TestTerminal`,
@@ -296,3 +323,11 @@ its state in memory.
 [test tiers](../docs/adr/0005-test-tiers-for-physical-and-simulated-runs.md),
 [manual robot tests](../docs/adr/0009-manual-robot-tests-confirmed-by-a-human.md),
 [pre-push gate drives the robot](../docs/adr/0011-pre-push-gate-drives-the-robot.md).
+
+## Common Pitfalls
+
+[Physical runs](../knowledge/pitfalls/physical-runs.md), [periodic loops in tests](../knowledge/pitfalls/periodic-loops-in-tests.md), [posture map silent fallback](../knowledge/pitfalls/posture-map-silent-fallback.md).
+
+## Related Lessons Learned
+
+[Goal versus measured state](../knowledge/lessons-learned/goal-versus-measured-state.md), [Tests must discriminate](../knowledge/lessons-learned/tests-must-discriminate.md), [Predict on echo before hardware](../knowledge/lessons-learned/predict-on-echo-before-hardware.md), [Ratchet by pattern reading](../knowledge/lessons-learned/ratchet-by-pattern-reading-has-a-long-tail.md).

@@ -25,7 +25,10 @@
     so a test that leaves the robot's port open cannot fail the next one. It fails when a test that is not quarantined
     fails, when any test is skipped, when a physical method run executes no test, and when a quarantined test passes:
     its [Quarantine] must then be removed. It
-    reports every such test before failing. Main and EllieMain are never run; manual tests are run by hand.
+    reports every such test before failing. Mayday/Mayday and EllieMain are never run; manual tests are run by hand.
+
+    The tests run per test project, in the order -TestProjects lists them. Every project runs even when an earlier one
+    fails; the step then fails and names the projects that failed.
 
 .PARAMETER Configuration
     Build configuration. Release matches CI; Debug is faster for tight loops.
@@ -49,9 +52,13 @@
     Runs the build; receives the configuration. Must leave a non-zero $LASTEXITCODE on failure. Defaults to
     building Mayday.sln. Overridden by the script tests so they do not compile the solution.
 
+.PARAMETER TestProjects
+    The test projects the gate runs, as paths relative to the repository root. Defaults to $GatedTestProjects in
+    scripts/test-projects.ps1. The script tests replace it with fake project names.
+
 .PARAMETER TestCommand
-    Runs the blocking tests, with the same contract as -BuildCommand. Defaults to the Test project without the
-    [Quarantine], physical and manual tests.
+    Receives a test project and the configuration and runs that project's blocking tests, with the same contract as
+    -BuildCommand. Defaults to the project's tests without the [Quarantine], physical and manual ones.
 
 .PARAMETER ScriptTestCommand
     Runs the tests of the scripts themselves, with the same contract as -BuildCommand. Defaults to the Pester
@@ -70,12 +77,12 @@
     finding Mayday's FTDI serial adapter and opening its port.
 
 .PARAMETER ListTestsCommand
-    With -Physical: receives the configuration and a test filter and returns the fully qualified names of the
-    matching tests. Defaults to dotnet test --list-tests on the Test project.
+    With -Physical: receives a test project, the configuration and a test filter and returns the fully qualified
+    names of the project's matching tests. Defaults to dotnet test --list-tests on that project.
 
 .PARAMETER TestRunCommand
-    With -Physical: receives the configuration, a test filter and a results file path, runs the matching tests and
-    writes their results there as TRX. Defaults to dotnet test on the Test project.
+    With -Physical: receives a test project, the configuration, a test filter and a results file path, runs the
+    project's matching tests and writes their results there as TRX. Defaults to dotnet test on that project.
 #>
 [CmdletBinding()]
 param(
@@ -85,13 +92,14 @@ param(
     [switch] $Physical,
     [switch] $Force,
     [string] $RepoRoot,
+    [string[]] $TestProjects,
     [scriptblock] $BuildCommand = {
         param($Configuration)
         dotnet build Mayday.sln --configuration $Configuration --nologo --verbosity quiet
     },
     [scriptblock] $TestCommand = {
-        param($Configuration)
-        dotnet test Test/Test.csproj --configuration $Configuration --no-build --nologo `
+        param($Project, $Configuration)
+        dotnet test $Project --configuration $Configuration --no-build --nologo `
             --filter 'Quarantine!=true&Tier!=Physical&Tier!=Manual'
     },
     [scriptblock] $ScriptTestCommand = {
@@ -151,20 +159,25 @@ param(
         finally { $port.Dispose() }
     },
     [scriptblock] $ListTestsCommand = {
-        param($Configuration, $Filter)
+        param($Project, $Configuration, $Filter)
         # dotnet test lists one test per line, indented by four spaces, after a header.
-        dotnet test Test/Test.csproj --configuration $Configuration --no-build --nologo --list-tests --filter $Filter |
+        dotnet test $Project --configuration $Configuration --no-build --nologo --list-tests --filter $Filter |
             Where-Object { $_ -match '^    \S' } | ForEach-Object { $_.Trim() }
     },
     [scriptblock] $TestRunCommand = {
-        param($Configuration, $Filter, $ResultsFile)
-        dotnet test Test/Test.csproj --configuration $Configuration --no-build --nologo --filter $Filter `
+        param($Project, $Configuration, $Filter, $ResultsFile)
+        dotnet test $Project --configuration $Configuration --no-build --nologo --filter $Filter `
             --logger "trx;LogFileName=$(Split-Path -Leaf $ResultsFile)" --results-directory (Split-Path $ResultsFile)
     }
 )
 
 $ErrorActionPreference = 'Stop'
 if (-not $RepoRoot) { $RepoRoot = Split-Path -Parent $PSScriptRoot }
+# Read here, not as the parameter's default: Windows PowerShell leaves $PSScriptRoot empty there.
+if (-not $PSBoundParameters.ContainsKey('TestProjects')) {
+    . (Join-Path $PSScriptRoot 'test-projects.ps1')
+    $TestProjects = $GatedTestProjects
+}
 Set-Location $RepoRoot
 
 # git runs hooks of a linked worktree with GIT_DIR (and for some hooks GIT_INDEX_FILE) set to absolute paths. Left
@@ -196,35 +209,60 @@ function Invoke-Step([string] $Name, [scriptblock] $Command) {
     }
 }
 
-# The test runs of the physical tier: the hardware-free tests, the quarantined ones, then each physical test method
-# in its own process. One process per method because a physical test that leaves the robot's port open makes every
-# later one in the same process fail (MAY-81).
+# Runs a command once per test project, every project even after one fails, and fails naming the projects that
+# failed, with the exit code of the first.
+function Invoke-PerProject([scriptblock] $Command) {
+    $failed = @()
+    $exitCode = 0
+    foreach ($project in $TestProjects) {
+        Write-Host "-- $project"
+        $global:LASTEXITCODE = 0
+        & $Command $project | Out-Host
+        if ($LASTEXITCODE -ne 0) {
+            if (-not $failed) { $exitCode = $LASTEXITCODE }
+            $failed += $project
+        }
+    }
+    if ($failed) { Write-Host "Failed in: $($failed -join ', ')" }
+    $global:LASTEXITCODE = $exitCode
+}
+
+# The test runs of the physical tier: each test project's hardware-free tests and quarantined ones, then each physical
+# test method in its own process, with the project that lists it. One process per method because a physical test that
+# leaves the robot's port open makes every later one in the same process fail (MAY-81).
 function Get-PhysicalTierRuns {
-    [pscustomobject]@{ Name = 'Hardware-free tests'; Filter = 'Quarantine!=true&Tier!=Physical&Tier!=Manual'; Quarantined = $false; MustRun = $false }
-    [pscustomobject]@{ Name = 'Quarantined hardware-free tests'; Filter = 'Quarantine=true&Tier!=Physical&Tier!=Manual'; Quarantined = $true; MustRun = $false }
+    foreach ($project in $TestProjects) {
+        [pscustomobject]@{ Name = "Hardware-free tests in $project"; Project = $project; Filter = 'Quarantine!=true&Tier!=Physical&Tier!=Manual'; Quarantined = $false; MustRun = $false }
+        [pscustomobject]@{ Name = "Quarantined hardware-free tests in $project"; Project = $project; Filter = 'Quarantine=true&Tier!=Physical&Tier!=Manual'; Quarantined = $true; MustRun = $false }
+    }
     foreach ($quarantined in $false, $true) {
-        foreach ($method in $script:PhysicalMethods[$quarantined]) {
+        foreach ($listed in $script:PhysicalMethods[$quarantined]) {
+            $method = $listed.Method
             $name = if ($quarantined) { "Quarantined physical test $method" } else { "Physical test $method" }
             # A listed method must run: a filter that matches nothing would otherwise pass without the robot moving.
-            [pscustomobject]@{ Name = $name; Filter = "FullyQualifiedName=$method"; Quarantined = $quarantined; MustRun = $true }
+            [pscustomobject]@{ Name = $name; Project = $listed.Project; Filter = "FullyQualifiedName=$method"; Quarantined = $quarantined; MustRun = $true }
         }
     }
 }
 
-# The physical test methods by whether they are quarantined, in $script:PhysicalMethods. Fails when listing fails or
-# lists no physical test that is not quarantined: a gate that ran no physical test must not record a physical pass.
+# The physical test methods of every test project, each with its project, by whether they are quarantined, in
+# $script:PhysicalMethods. Fails when listing fails or lists no physical test that is not quarantined in any project:
+# a gate that ran no physical test must not record a physical pass.
 function Read-PhysicalMethods {
-    $script:PhysicalMethods = @{}
+    $script:PhysicalMethods = @{ $false = @(); $true = @() }
     foreach ($quarantined in $false, $true) {
         $filter = 'Tier=Physical&Quarantine' + $(if ($quarantined) { '=' } else { '!=' }) + 'true'
-        $global:LASTEXITCODE = 0
-        $listed = @(& $ListTestsCommand $Configuration $filter)
-        if ($LASTEXITCODE -ne 0) {
-            Write-Host "Listing the tests matching '$filter' failed (exit $LASTEXITCODE)."
-            return
+        foreach ($project in $TestProjects) {
+            $global:LASTEXITCODE = 0
+            $listed = @(& $ListTestsCommand $project $Configuration $filter)
+            if ($LASTEXITCODE -ne 0) {
+                Write-Host "Listing the tests matching '$filter' in $project failed (exit $LASTEXITCODE)."
+                return
+            }
+            # A theory may be listed once per case; its cases run together, by method.
+            $script:PhysicalMethods[$quarantined] += @($listed | ForEach-Object { ($_ -split '\(')[0] } | Sort-Object -Unique |
+                ForEach-Object { [pscustomobject]@{ Project = $project; Method = $_ } })
         }
-        # A theory may be listed once per case; its cases run together, by method.
-        $script:PhysicalMethods[$quarantined] = @($listed | ForEach-Object { ($_ -split '\(')[0] } | Sort-Object -Unique)
     }
     if ($script:PhysicalMethods[$false].Count -eq 0) {
         Write-Host 'No physical test is listed: the gate would pass without moving the robot.'
@@ -298,9 +336,9 @@ if ($Physical) {
         $problems = for ($i = 0; $i -lt $runs.Count; $i++) {
             $run = $runs[$i]
             Write-Host "-- $($run.Name)"
-            $resultsFile = Join-Path $resultsDir "run-$i.trx"
+            $resultsFile = Join-Path $resultsDir "$([IO.Path]::GetFileNameWithoutExtension($run.Project))-run-$i.trx"
             $global:LASTEXITCODE = 0
-            & $TestRunCommand $Configuration $run.Filter $resultsFile | Out-Host
+            & $TestRunCommand $run.Project $Configuration $run.Filter $resultsFile | Out-Host
             Get-RunProblems $run $resultsFile $LASTEXITCODE
         }
         if ($problems) {
@@ -312,7 +350,9 @@ if ($Physical) {
     }
 }
 else {
-    Invoke-Step "Tests, quarantined excluded ($Configuration)" { & $TestCommand $Configuration }
+    Invoke-Step "Tests, quarantined excluded ($Configuration)" {
+        Invoke-PerProject { param($Project) & $TestCommand $Project $Configuration }
+    }
 }
 
 Invoke-Step "Script tests (Pester)" { & $ScriptTestCommand $Configuration }
@@ -321,9 +361,12 @@ if ($Quarantined) {
     Write-Host '== Quarantined tests (expected to fail, non-blocking)'
     # Hardware-free only: in one process a physical test would drive the robot outside the one-process-per-method runs,
     # and manual tests are run by hand.
-    dotnet test Test/Test.csproj --configuration $Configuration --no-build --nologo `
-        --filter 'Quarantine=true&Tier!=Physical&Tier!=Manual' |
-        Select-String -Pattern 'Passed!|Failed!|Passed |Total tests|Passed:|Failed:'
+    foreach ($project in $TestProjects) {
+        Write-Host "-- $project"
+        dotnet test $project --configuration $Configuration --no-build --nologo `
+            --filter 'Quarantine=true&Tier!=Physical&Tier!=Manual' |
+            Select-String -Pattern 'Passed!|Failed!|Passed |Total tests|Passed:|Failed:'
+    }
     Write-Host '   Any quarantined test that passes should lose its [Quarantine] attribute.'
     $global:LASTEXITCODE = 0
 }

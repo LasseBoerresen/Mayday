@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <Import Project="..\..\TestSupport\TestProject.props" />
+
+    <ItemGroup>
+      <ProjectReference Include="..\Mayday\Mayday.csproj" />
+      <ProjectReference Include="..\..\TestSupport\TestSupport.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <None Update="Unit\DataAccess\TestData\*.json">
+        <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      </None>
+    </ItemGroup>
+
+</Project>

@@ -47,7 +47,7 @@ Preserve frame and unit assumptions when converting coordinates.
 
 ## Verification
 
-`dotnet test Test\Test.csproj --filter "FullyQualifiedName~Test.Unit.RobotDomain.Geometry"`
+`dotnet test RobotDomainTests\RobotDomainTests.csproj --filter "FullyQualifiedName~Test.Unit.RobotDomain.Geometry"`
 
 ## Architectural Constraints
 

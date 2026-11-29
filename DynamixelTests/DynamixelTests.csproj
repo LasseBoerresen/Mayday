@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <Import Project="..\TestSupport\TestProject.props" />
+
+    <ItemGroup>
+      <ProjectReference Include="..\Dynamixel\Dynamixel.csproj" />
+      <ProjectReference Include="..\TestSupport\TestSupport.csproj" />
+    </ItemGroup>
+
+</Project>

@@ -61,7 +61,7 @@ The gate is where a skipped check becomes impossible to skip quietly; the owner 
 
 ## Related Components
 
-[scripts](../../scripts/README.md), [Test](../../Test/README.md), [Dynamixel](../../Dynamixel/README.md)
+[scripts](../../scripts/README.md), [Test](../../TestSupport/README.md), [Dynamixel](../../Dynamixel/README.md)
 
 ## Related ADRs
 

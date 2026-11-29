@@ -29,7 +29,7 @@ An explicit trait makes the gate honest about what ran. Simulation then becomes 
 
 ## Related Components
 
-[Test](../../Test/README.md), [Dynamixel](../../Dynamixel/README.md)
+[Test](../../TestSupport/README.md), [Dynamixel](../../Dynamixel/README.md)
 
 ## Related ADRs
 

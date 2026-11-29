@@ -275,7 +275,7 @@ Do not train or drive a real leg as an ordinary unit test.
 
 ## Verification
 
-- Run: `dotnet test Test\Test.csproj --filter "FullyQualifiedName~Test.Unit.MaydayDomain.MotionPlanning"`
+- Run: `dotnet test Mayday\MaydayTests\MaydayTests.csproj --filter "FullyQualifiedName~Test.Unit.MaydayDomain.MotionPlanning"`
   (covers `Stance`).
 
 ## Related ADRs

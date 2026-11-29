@@ -136,7 +136,7 @@ The front and back mounts are yawed 0.125 revolutions (45 degrees), which is bel
 
 ## Verification
 
-- Run: `dotnet test Test\Test.csproj --filter "FullyQualifiedName~Test.Unit.MaydayDomain.Components|FullyQualifiedName~Test.Unit.Components.ThoraxTests"`
+- Run: `dotnet test Mayday\MaydayTests\MaydayTests.csproj --filter "FullyQualifiedName~Test.Unit.MaydayDomain.Components|FullyQualifiedName~Test.Unit.Components.ThoraxTests"`
   (the `ViewedFrom` tests are in `Test.Unit.Components.ThoraxTests`, outside the `Mayday.Domain` test namespace).
 
 ## Related ADRs

@@ -33,13 +33,13 @@ After the change, 0 of 25 full runs failed, and the physical pre-push gate passe
 
 ## Prevention
 
-- Put any test that asserts timing on the real clock in `RealClockCollection` ([Test/Utilities](../../Test/Utilities/README.md#realclockcollection), [pitfall](../pitfalls/periodic-loops-in-tests.md)).
+- Put any test that asserts timing on the real clock in `RealClockCollection` ([Test/Utilities](../../RobotDomainTests/Unit/Time/README.md#realclockcollection), [pitfall](../pitfalls/periodic-loops-in-tests.md)).
 - Before a timing test leaves quarantine, measure its failure rate over repeated full-suite runs, the way the gate runs it, not alone. A test that is stable alone can still fail in the suite.
 - When a timing test fails, record which periods missed and by how much. The positions of the misses (early in the run) pointed to the parallel tests.
 
 ## Related Components
 
-[RobotDomain/Time](../../RobotDomain/Time/README.md), [Test](../../Test/README.md), [Test/Unit/RobotDomain/Time](../../Test/Unit/RobotDomain/Time/README.md), [Test/Utilities](../../Test/Utilities/README.md)
+[RobotDomain/Time](../../RobotDomain/Time/README.md), [Test](../../TestSupport/README.md), [Test/Unit/RobotDomain/Time](../../RobotDomainTests/Unit/Time/README.md), [Test/Utilities](../../RobotDomainTests/Unit/Time/README.md)
 
 ## Related Tasks
 

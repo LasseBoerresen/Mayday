@@ -47,7 +47,7 @@ A skipped required check counts as passing on GitHub. A `gate` job without `alwa
 
 ## Related Components
 
-[Test](../../Test/README.md), [repository root](../../README.md)
+[Test](../../TestSupport/README.md), [repository root](../../README.md)
 
 ## Related ADRs
 
