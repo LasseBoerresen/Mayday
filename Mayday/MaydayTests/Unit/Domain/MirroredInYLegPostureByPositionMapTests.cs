@@ -5,7 +5,7 @@ using Moq;
 using RobotDomain.Geometry;
 using Xunit;
 
-namespace Test.Unit.MaydayDomain;
+namespace MaydayTests.Unit.Domain;
 
 [TestSubject(typeof(MirroredInYLegPostureByPositionMap))]
 public class MirroredInYLegPostureByPositionMapTests

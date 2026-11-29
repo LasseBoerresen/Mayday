@@ -5,7 +5,7 @@ using RobotDomain.Geometry;
 using Xunit;
 using Xunit.Abstractions;
 
-namespace Test.Unit.MaydayDataAccess;
+namespace MaydayTests.Unit.DataAccess;
 
 public class LegPostureByPositionMapFileRepoTests(ITestOutputHelper testOutputHelper)
 {

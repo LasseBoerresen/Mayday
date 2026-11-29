@@ -197,12 +197,12 @@ Starting the executable can open a port and move real actuators.
 - Run: `dotnet build Mayday\Mayday\Mayday.csproj`. No hardware-free test covers
   `Program.cs` or `StartupMode`.
 - The factory methods `Program.cs` calls have tests in `MaydayTests`.
-  `dotnet test Mayday\MaydayTests\MaydayTests.csproj --filter "FullyQualifiedName~Test.Unit.Robots"`
+  `dotnet test Mayday\MaydayTests\MaydayTests.csproj --filter "FullyQualifiedName~MaydayTests.Unit.Robots"`
   calls `CreateWithSwayBehavior` but never runs the returned effect, so it
   checks little. It does not move the robot or open the serial port, but it is
   not hardware-free: building the effect already opens the FTDI adapter (serial
   number `FT2H2YMW`), asks it for 1 ms latency and closes it again, when the
-  adapter is plugged in. `Test.Integration.Main.MaydayRobotTests`,
+  adapter is plugged in. `MaydayTests.Integration.MaydayRobotTests`,
   despite its namespace, tests `MaydayRobotFactory` and `MaydayRobot`; its
   tests are `PhysicalRobotFact` and move the robot.
 - Running `Mayday/Mayday` itself moves the robot: run it only after the operator

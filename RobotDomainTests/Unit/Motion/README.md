@@ -31,4 +31,4 @@ File: `LinearStepsMotionPlanTests.cs`.
 
 ## Verification
 
-- Run: `dotnet test RobotDomainTests\RobotDomainTests.csproj --filter "FullyQualifiedName~Test.Unit.RobotDomain.Motion"`
+- Run: `dotnet test RobotDomainTests\RobotDomainTests.csproj --filter "FullyQualifiedName~RobotDomainTests.Unit.Motion"`

@@ -7,7 +7,7 @@ using Generic.Terminals;
 using Moq;
 using RobotDomain.Motion;
 using RobotDomain.Structures;
-using Test.Utilities;
+using TestSupport;
 using UnitsNet;
 
 namespace EllieMainTests.EndToEnd;

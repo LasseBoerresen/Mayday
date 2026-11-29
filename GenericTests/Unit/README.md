@@ -3,7 +3,7 @@
 ## Overview
 
 Unit tests of the shared utility project [Generic](../../Generic/README.md)
-(namespace `Test.Unit.Generic`). Today they cover only
+(namespace `GenericTests.Unit`). Today they cover only
 `UnitsNetExtensions.IsAlmostEqualSingleRotation`.
 
 ## Interface
@@ -32,5 +32,5 @@ share the `testId` `"6"` (1.99 and 1.89 rev).
 
 ## Verification
 
-- Run: `dotnet test GenericTests\GenericTests.csproj --filter "FullyQualifiedName~Test.Unit.Generic"`.
+- Run: `dotnet test GenericTests\GenericTests.csproj --filter "FullyQualifiedName~GenericTests.Unit"`.
   No `Tier=Physical` or `Tier=Manual` tests are included.

@@ -3,7 +3,7 @@
 ## Overview
 
 Unit tests of the shared test infrastructure in
-[TestSupport](../../TestSupport/README.md) (namespace `Test.Unit.Utilities`).
+[TestSupport](../../TestSupport/README.md) (namespace `TestSupportTests.Unit`).
 Today they cover only `HumanVerifier`, through a scripted prompt instead of a
 real window.
 
@@ -28,7 +28,7 @@ it records each question in `Questions` and returns the next scripted answer.
 - No test here opens `ConsoleWindowHumanPrompt` or touches the robot.
 - `AnswerCases` follows the `TheoryData<TestInput>` pattern with a test id
   per row, which the assertions pass as their reason. The id is a `string`
-  member named `TestId`, not the `Test.Unit.TestId` record.
+  member named `TestId`, not the `TestSupport.TestId` record.
 
 ## Side Effects
 
@@ -36,5 +36,5 @@ it records each question in `Questions` and returns the next scripted answer.
 
 ## Verification
 
-- Run: `dotnet test TestSupportTests\TestSupportTests.csproj --filter "FullyQualifiedName~Test.Unit.Utilities"`.
+- Run: `dotnet test TestSupportTests\TestSupportTests.csproj --filter "FullyQualifiedName~TestSupportTests.Unit"`.
   No `Tier=Physical` or `Tier=Manual` tests are included.

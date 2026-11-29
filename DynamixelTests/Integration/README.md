@@ -51,7 +51,7 @@ that the servo reached the angle.
 
 ## Verification
 
-- Run: `dotnet test DynamixelTests\DynamixelTests.csproj --filter "FullyQualifiedName~Test.Integration.Dynamixel"`.
+- Run: `dotnet test DynamixelTests\DynamixelTests.csproj --filter "FullyQualifiedName~DynamixelTests.Integration"`.
   The test is `Tier=Physical` and moves the robot. Run only after the
   operator confirms the robot, port and operating conditions. None of the
   tests here is hardware-free.

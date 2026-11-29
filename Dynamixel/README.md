@@ -211,11 +211,11 @@ Opening ports and enabling/moving motors are explicit hardware actions; do not r
 
 ## Verification
 
-- Run: `dotnet test DynamixelTests\DynamixelTests.csproj --filter "FullyQualifiedName~Test.Unit.Dynamixel"`
+- Run: `dotnet test DynamixelTests\DynamixelTests.csproj --filter "FullyQualifiedName~DynamixelTests.Unit"`
   (hardware-free; uses Moq mocks of `CommunicationBus`). `EchoJointDriver`, a
   hardware-free `JointDriver` for other tests, lives in
   [TestSupport](../TestSupport/README.md).
-- `Test.Integration.Dynamixel` tests are `PhysicalRobotFact`/`PhysicalRobotTheory`
+- `DynamixelTests.Integration` tests are `PhysicalRobotFact`/`PhysicalRobotTheory`
   and move the robot: run them only after the operator confirms the robot, port
   and operating conditions.
 

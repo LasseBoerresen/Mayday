@@ -2,7 +2,7 @@
 
 ## Overview
 
-Unit tests of how components attach (namespace `Test.Unit.Components`). They
+Unit tests of how components attach (namespace `RobotDomainTests.Unit.Structures`). They
 cover `Link` and `Attachment` of
 [RobotDomain.Structures](../../../RobotDomain/Structures/README.md).
 
@@ -36,4 +36,4 @@ File: `ComponentAttachmentTests.cs`.
 
 ## Verification
 
-- Run: `dotnet test RobotDomainTests\RobotDomainTests.csproj --filter "FullyQualifiedName~Test.Unit.Components"`
+- Run: `dotnet test RobotDomainTests\RobotDomainTests.csproj --filter "FullyQualifiedName~RobotDomainTests.Unit.Structures"`

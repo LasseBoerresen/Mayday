@@ -1,18 +1,19 @@
 ﻿using Mayday.Domain;
-using MaydayTestObjectMother = Test.Integration.MaydayDomain.Base.TestObjectMother;
+using MaydayTestObjectMother = MaydayTests.Integration.Domain.Base.TestObjectMother;
 using Moq;
 using RobotDomain.Geometry;
 using RobotDomain.Structures;
 using RobotDomain.Time;
-using Test.Unit.RobotDomain.Structures;
+using MaydayTests.Unit.Base;
 using UnitsNet;
 using Xunit;
 using Xunit.Abstractions;
 using static RobotDomain.Structures.LinkName;
-using static Test.Unit.TestObjectFactory;
+using static TestSupport.TestObjectFactory;
+using TestSupport;
 using RotationDirection = RobotDomain.Structures.RotationDirection;
 
-namespace Test.Unit.MaydayDomain;
+namespace MaydayTests.Unit.Domain;
 
 public class MaydayLegTests
 {

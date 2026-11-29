@@ -3,7 +3,7 @@
 ## Overview
 
 Unit tests for the root types of [Mayday.Domain](../../../Mayday/Domain/README.md)
-and its `Internal` namespace (namespace `Test.Unit.MaydayDomain`): the
+and its `Internal` namespace (namespace `MaydayTests.Unit.Domain`): the
 structure, legs, leg factory and posture maps. Legs run on echo joints, fakes
 or Moq mocks, never on hardware.
 
@@ -80,7 +80,7 @@ File: `MirroredInYLegPostureByPositionMapTests.cs`.
 ## Invariants
 
 - Apart from the two stance tests, which use `RecordingLegPostureByPositionMap`,
-  legs built here use `Test.Integration.MaydayDomain.Base.TestObjectMother.LegPostureByPositionMap`,
+  legs built here use `MaydayTests.Integration.Domain.Base.TestObjectMother.LegPostureByPositionMap`,
   which is `LegPostureByPositionMapDictImpl.CreateNeutral()`: one mapping at the
   origin, because an empty map throws `EmptyMapException`. Other positions fall
   back to the current posture, so these tests must not rely on a posture looked
@@ -89,7 +89,7 @@ File: `MirroredInYLegPostureByPositionMapTests.cs`.
   (`MaydayLegFactory.NewEchoLegFactory`). The default map from
   `DefaultLegPostureByPositionMap.json` is not loaded here.
 - Hardware-free: joints come from `EchoJointFactory`, `FakeJoint`
-  (`Test.Unit.RobotDomain.Structures`), `TestObjectFactory.CreateMockJoint()` or
+  (`MaydayTests.Unit.Base`), `TestObjectFactory.CreateMockJoint()` or
   `Mock<JointFactory>`. No physical, manual or quarantined tests.
 - Postures are passed as `Timed<…>.Passed(…)`, so no clock is involved.
 - Transforms are compared with `TestObjectFactory.AssertTransformEqual`
@@ -108,5 +108,5 @@ File: `MirroredInYLegPostureByPositionMapTests.cs`.
 
 ## Verification
 
-- Run: `dotnet test Mayday\MaydayTests\MaydayTests.csproj --filter "FullyQualifiedName~Test.Unit.MaydayDomain"`
+- Run: `dotnet test Mayday\MaydayTests\MaydayTests.csproj --filter "FullyQualifiedName~MaydayTests.Unit.Domain"`
   (includes the `Components` and `MotionPlanning` subdirectories).

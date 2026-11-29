@@ -3,7 +3,7 @@ using UnitsNet;
 using Xunit;
 using Xunit.Abstractions;
 
-namespace Test.Unit.Generic;
+namespace GenericTests.Unit;
 
 public class UnitsNetExtensionsTests
 {

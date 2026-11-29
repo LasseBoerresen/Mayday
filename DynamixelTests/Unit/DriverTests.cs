@@ -2,9 +2,10 @@ using Dynamixel;
 using JetBrains.Annotations;
 using Moq;
 using Xunit;
+using TestSupport;
 using RotationDirection = RobotDomain.Structures.RotationDirection;
 
-namespace Test.Unit.Dynamixel;
+namespace DynamixelTests.Unit;
 
 [TestSubject(typeof(Driver))]
 public class DriverTests

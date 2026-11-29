@@ -63,7 +63,7 @@ Accept clocks from callers rather than hardcoding time inside planners.
 
 ## Verification
 
-`dotnet test RobotDomainTests\RobotDomainTests.csproj --filter "FullyQualifiedName~Test.Unit.RobotDomain.Time"`
+`dotnet test RobotDomainTests\RobotDomainTests.csproj --filter "FullyQualifiedName~RobotDomainTests.Unit.Time"`
 
 ## Architectural Constraints
 

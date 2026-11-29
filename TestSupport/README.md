@@ -17,11 +17,8 @@ plus the test runner, imported by each gated test project) and the test
 conventions in [CLAUDE.md](CLAUDE.md), which each gated test project's
 `CLAUDE.md` imports. The gated test projects are listed in
 `scripts/test-projects.ps1`: `GenericTests`, `RobotDomainTests`,
-`DynamixelTests`, `Mayday/MaydayTests` and `TestSupportTests`. The types
-keep the namespaces they had in the former `Test` project: `Test.Utilities` for the
-attributes, configuration, prompts and doubles, `Test.Unit` for
-`TestObjectFactory` and `TestId`, and `Test.Unit.Dynamixel` for
-`EchoJointDriver`.
+`DynamixelTests`, `Mayday/MaydayTests` and `TestSupportTests`. Every type
+is in namespace `TestSupport`.
 
 ## Interface
 
@@ -35,8 +32,8 @@ File: `PhysicalRobotFactAttribute.cs`.
 | Constructor | Sets `Skip` to `TestConfiguration.MaydayRobotIsNotClearToMoveReason` unless `TestConfiguration.IsRobotClearToMove()` is true. |
 | Trait | `Tier=Physical`, reported by `PhysicalRobotTraitDiscoverer`. |
 
-Used by `Test.Integration.Dynamixel.NativeSerialPortCommunicationBusTests` and
-`Test.Integration.Main.MaydayRobotTests`.
+Used by `DynamixelTests.Integration.NativeSerialPortCommunicationBusTests` and
+`MaydayTests.Integration.MaydayRobotTests`.
 
 ### `PhysicalRobotTheoryAttribute`
 
@@ -49,8 +46,8 @@ File: `PhysicalRobotTheoryAttribute.cs`.
 | Constructor | Sets `Skip` to `MaydayRobotIsNotClearToMoveReason` unless `IsRobotClearToMove()` is true. |
 | Trait | `Tier=Physical`, through `PhysicalRobotTraitDiscoverer`. |
 
-Used by `Test.Integration.Dynamixel.RotationDirectionOnRobotTests` and
-`Test.Integration.Main.MaydayLegTests`.
+Used by `MaydayTests.Integration.RotationDirectionOnRobotTests` and
+`MaydayTests.Integration.MaydayLegTests`.
 
 ### `PhysicalRobotTraitDiscoverer`
 
@@ -72,8 +69,8 @@ File: `ManualRobotFactAttribute.cs`.
 | Constructor | Sets `Skip` to `MaydayRobotIsNotClearToMoveReason` if the robot is not clear to move; otherwise to `MaydayHumanIsNotPresentReason` if `TestConfiguration.IsHumanPresent()` is false. |
 | Trait | `Tier=Manual`, reported by `ManualRobotTraitDiscoverer`. |
 
-Used by `Test.Integration.Main.MaydayLegTests` and
-`Test.Integration.MaydayDomain.MaydayStructureManualTests`.
+Used by `MaydayTests.Integration.MaydayLegTests` and
+`MaydayTests.Integration.Domain.MaydayStructureManualTests`.
 
 ### `ManualRobotTraitDiscoverer`
 
@@ -95,8 +92,8 @@ File: `QuarantineAttribute.cs`.
 | Constructor `(reason)` | Stores `reason`. Allowed on classes and methods. |
 | `Reason` | The reason given. |
 
-Used by `Test.Integration.Main.MaydayLegTests` and
-`Test.Unit.RobotDomain.Time.PeriodicSchedulerTests`.
+Used by `MaydayTests.Integration.MaydayLegTests` and
+`RobotDomainTests.Unit.Time.PeriodicSchedulerTests`.
 
 ### `QuarantineTraitDiscoverer`
 
@@ -134,8 +131,8 @@ File: `HumanVerifier.cs`.
 | `NoAnswerException` | Thrown by `Confirms` when the prompt returns null. Message: `No answer was given to: {question}`. |
 
 Used with `ConsoleWindowHumanPrompt(timeout: 10 minutes)` by
-`Test.Integration.Main.MaydayLegTests` and
-`Test.Integration.MaydayDomain.MaydayStructureManualTests`.
+`MaydayTests.Integration.MaydayLegTests` and
+`MaydayTests.Integration.Domain.MaydayStructureManualTests`.
 
 ### `HumanPrompt`
 
@@ -174,9 +171,9 @@ File: `RecordingFatalErrorHandler.cs`.
 | `Handle(exception)` | Adds `exception` to `Exceptions`. Never throws or exits. |
 | `Exceptions` | The recorded exceptions, oldest first; safe to read from any thread. |
 
-Used by `Test.Unit.Dynamixel.PeriodicallyBatchedJointDriverTests`,
-`Test.Unit.RobotDomain.Time.PeriodicSchedulerTests`,
-`Test.Unit.RobotDomain.Time.PeriodicSchedulerCadenceTests` and Ellie's
+Used by `DynamixelTests.Unit.PeriodicallyBatchedJointDriverTests`,
+`RobotDomainTests.Unit.Time.PeriodicSchedulerTests`,
+`RobotDomainTests.Unit.Time.PeriodicSchedulerCadenceTests` and Ellie's
 `EndToEnd/EllieTests.cs`.
 
 ### `TestTerminal`
@@ -192,13 +189,13 @@ File: `TestTerminal.cs`.
 | `ReadLine()` | Returns null when the queue is empty, without waiting. Otherwise dequeues the next line, echoes it with `Console.WriteLine` and returns it. |
 | `InputLine(line)` | Adds `line` to the end of the queue. |
 
-Used by `Test.Integration.Main.MaydayRobotTests` and Ellie's
+Used by `MaydayTests.Integration.MaydayRobotTests` and Ellie's
 `EndToEnd/EllieTests.cs`.
 
 ### `TestObjectFactory`
 
 Shared tolerances, assertions and a mock joint for unit and integration tests.
-Static class, namespace `Test.Unit`. File: `TestObjectFactory.cs`.
+Static class, namespace `TestSupport`. File: `TestObjectFactory.cs`.
 
 | Member | What it does |
 |---|---|
@@ -210,22 +207,22 @@ Static class, namespace `Test.Unit`. File: `TestObjectFactory.cs`.
 | `DataFor_GivenLegWithJointsAtZero_WhenGetLinkTransform_ThenReturnsExpected()` | Expected link transforms (`CoxaMotor` to `Tip`) of a leg with all joints at zero, in the leg's own frame (`CoxaMotor` at the origin), as positional `TheoryData<string, LinkName, Transform>`. |
 | `TimeProvider` | A fresh `Mock.Of<TimeProvider>()`. No test uses it. |
 
-Used by `Test.Unit.MaydayDomain`, `Test.Unit.Components`,
-`Test.Unit.RobotDomain.Geometry`, `Test.Integration.Main` and
-`Test.Integration.MaydayDomain`. Its default tolerances are 1 cm and 0.01 rev
+Used by `MaydayTests.Unit.Domain` (with its `Components`),
+`RobotDomainTests.Unit.Geometry`, `RobotDomainTests.Unit.Structures`,
+`MaydayTests.Integration` and `MaydayTests.Integration.Domain`. Its default tolerances are 1 cm and 0.01 rev
 (3.6°); a test that needs finer checks passes its own `precision`.
 
 ### `TestId`
 
 Names one case of a theory, so a failure says which row failed. Record with
-implicit conversions from and to `string`, namespace `Test.Unit`. File:
-`TestId.cs`. Used by the `TestInput` records of `ThoraxTests` and
+implicit conversions from and to `string`, namespace `TestSupport`. File:
+`TestId.cs`. Used by the `TestInput` records of `ThoraxViewedFromLegTests` and
 `DriverTests`, and by integration tests.
 
 ### `EchoJointDriver`
 
 A hardware-free `JointDriver` whose joints report the target of their last
-goal as their angle. Namespace `Test.Unit.Dynamixel`. File:
+goal as their angle. Namespace `DynamixelTests.Unit`. File:
 `EchoJointDriver.cs`.
 
 | Member | What it does |
@@ -279,7 +276,7 @@ gate fails while a quarantined test passes.
   `Quarantine=true`) are what `scripts\gate.ps1` and
   `.github\workflows\ci.yml` filter on. Renaming them changes which tests the
   gates run.
-- The discoverers are found by name (`"Test.Utilities.…TraitDiscoverer"`,
+- The discoverers are found by name (`"TestSupport.…TraitDiscoverer"`,
   assembly `"TestSupport"`): moving or renaming them silently drops the traits.
 - `TestSupport.csproj` carries the `UserSecretsId`, because
   `AddUserSecrets<TestConfiguration>()` reads it from the assembly that declares

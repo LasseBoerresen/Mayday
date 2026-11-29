@@ -3,12 +3,12 @@ using RobotDomain.Structures;
 using RobotDomain.Time;
 using Mayday.Domain;
 using Mayday.Domain.Components;
-using Test.Unit;
+using TestSupport;
 using UnitsNet;
 using Xunit;
-using MaydayTestObjectMother = Test.Integration.MaydayDomain.Base.TestObjectMother;
+using MaydayTestObjectMother = MaydayTests.Integration.Domain.Base.TestObjectMother;
 
-namespace Test.Integration.MaydayDomain;
+namespace MaydayTests.Integration.Domain;
 
 /// <summary>
 /// <see cref="DefaultMaydayStructure"/> with echo joints and the posture map the robot uses.
@@ -84,7 +84,7 @@ public class DefaultMaydayStructureTests
     }
 
     /// <summary>
-    /// The echo prediction of <see cref="Main.MaydayLegTests"/>'s link transform test: the structure reports
+    /// The echo prediction of <see cref="MaydayTests.Integration.MaydayLegTests"/>'s link transform test: the structure reports
     /// body-frame transforms, which for a leg are its mount on the thorax followed by the leg-frame transform.
     /// </summary>
     [Theory]

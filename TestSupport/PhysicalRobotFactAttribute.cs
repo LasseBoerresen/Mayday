@@ -1,4 +1,4 @@
-﻿namespace Test.Utilities;
+﻿namespace TestSupport;
 using Xunit;
 using Xunit.Abstractions;
 using Xunit.Sdk;
@@ -8,7 +8,7 @@ using Xunit.Sdk;
 /// carries the trait <c>Tier=Physical</c>, which the Stop hook's gate excludes; the pre-push gate runs it on the robot
 /// (ADR 0011).
 /// </summary>
-[TraitDiscoverer("Test.Utilities.PhysicalRobotTraitDiscoverer", "TestSupport")]
+[TraitDiscoverer("TestSupport.PhysicalRobotTraitDiscoverer", "TestSupport")]
 [AttributeUsage(AttributeTargets.Method)]
 public sealed class PhysicalRobotFactAttribute : FactAttribute, ITraitAttribute
 {

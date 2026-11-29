@@ -1,7 +1,7 @@
 ﻿using Mayday.DataAccess;
 using Mayday.Domain;
 
-namespace Test.Integration.MaydayDomain.Base;
+namespace MaydayTests.Integration.Domain.Base;
 
 /// <inheritdoc/>
 public class TestObjectMother : Unit.Base.TestObjectMother

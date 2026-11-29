@@ -58,4 +58,4 @@ namespace marks it as internal. Planned: make it `internal`.
 
 ## Verification
 
-- Run: `dotnet test Mayday\MaydayTests\MaydayTests.csproj --filter "FullyQualifiedName~Test.Unit.MaydayDomain.MirroredInYLegPostureByPositionMapTests"`
+- Run: `dotnet test Mayday\MaydayTests\MaydayTests.csproj --filter "FullyQualifiedName~MaydayTests.Unit.Domain.MirroredInYLegPostureByPositionMapTests"`

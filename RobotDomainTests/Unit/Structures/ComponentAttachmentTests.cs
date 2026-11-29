@@ -1,11 +1,11 @@
 ﻿using RobotDomain.Geometry;
-using Test.Utilities;
+using TestSupport;
 using RobotDomain.Structures;
 using UnitsNet;
 using Xunit;
 using Xunit.Sdk;
 
-namespace Test.Unit.Components;
+namespace RobotDomainTests.Unit.Structures;
 
 public class ComponentAttachmentTests
 {

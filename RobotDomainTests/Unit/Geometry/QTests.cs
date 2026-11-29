@@ -1,14 +1,14 @@
 ﻿using System.Numerics;
-using Test.Utilities;
+using TestSupport;
 using JetBrains.Annotations;
 using RobotDomain.Geometry;
 using UnitsNet;
 using UnitsNet.Units;
 using Xunit;
 using Xunit.Abstractions;
-using static Test.Unit.TestObjectFactory;
+using static TestSupport.TestObjectFactory;
 
-namespace Test.Unit.RobotDomain.Geometry;
+namespace RobotDomainTests.Unit.Geometry;
 
 [TestSubject(typeof(Q))]
 public class QTests

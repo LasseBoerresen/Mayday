@@ -3,7 +3,7 @@ using RobotDomain.Geometry;
 using UnitsNet;
 using Xunit;
 
-namespace Test.Unit.RobotDomain.Geometry;
+namespace RobotDomainTests.Unit.Geometry;
 
 [TestSubject(typeof(Xyz))]
 public class XyzTests

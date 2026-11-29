@@ -1,6 +1,6 @@
 ﻿using Generic.Terminals;
 
-namespace Test.Utilities;
+namespace TestSupport;
 
 public class TestTerminal(Queue<string> inputLines) : Terminal
 {

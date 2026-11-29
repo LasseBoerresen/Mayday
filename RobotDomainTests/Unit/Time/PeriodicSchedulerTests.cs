@@ -3,13 +3,13 @@ using AwesomeAssertions;
 using JetBrains.Annotations;
 using Microsoft.Extensions.Time.Testing;
 using RobotDomain.Time;
-using Test.Utilities;
+using TestSupport;
 using UnitsNet;
 using Xunit;
 using Xunit.Abstractions;
 using Xunit.Sdk;
 
-namespace Test.Unit.RobotDomain.Time;
+namespace RobotDomainTests.Unit.Time;
 
 [TestSubject(typeof(PeriodicScheduler))]
 public class PeriodicSchedulerTests : IDisposable

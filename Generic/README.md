@@ -147,7 +147,7 @@ Prefer explicit dependencies over global system access in domain code.
 
 ## Verification
 
-- Run: `dotnet test GenericTests\GenericTests.csproj --filter "FullyQualifiedName~Test.Unit.Generic"`
+- Run: `dotnet test GenericTests\GenericTests.csproj --filter "FullyQualifiedName~GenericTests.Unit"`
   (covers `UnitsNetExtensions`; other helpers are exercised through their
   callers in the other gated test projects, run by `scripts\gate.ps1`).
 

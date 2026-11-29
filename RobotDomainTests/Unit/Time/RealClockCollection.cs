@@ -1,6 +1,6 @@
 using Xunit;
 
-namespace Test.Utilities;
+namespace RobotDomainTests.Unit.Time;
 
 /// <summary>
 /// The xUnit collection of tests that measure timing on the real clock. It runs alone, after every parallel

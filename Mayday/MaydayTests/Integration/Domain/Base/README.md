@@ -11,8 +11,8 @@ use with [Mayday.Domain](../../../../Mayday/Domain/README.md) and
 ### `TestObjectMother`
 
 Gives tests a posture map, or a hardware-free leg or structure of echo joints.
-Class in namespace `Test.Integration.MaydayDomain.Base`, implementing the
-marker interface `Test.Unit.Base.TestObjectMother`. File: `TestObjectMother.cs`.
+Class in namespace `MaydayTests.Integration.Domain.Base`, implementing the
+marker interface `MaydayTests.Unit.Base.TestObjectMother`. File: `TestObjectMother.cs`.
 
 | Member | What it does |
 |---|---|
@@ -52,5 +52,5 @@ unit tests in `Unit/Domain`.
 ## Verification
 
 - No tests of its own. Its users run with:
-  `dotnet test Mayday\MaydayTests\MaydayTests.csproj --filter "FullyQualifiedName~Test.Integration.MaydayDomain&Tier!=Physical&Tier!=Manual"`
+  `dotnet test Mayday\MaydayTests\MaydayTests.csproj --filter "FullyQualifiedName~MaydayTests.Integration.Domain&Tier!=Physical&Tier!=Manual"`
   (hardware-free).

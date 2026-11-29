@@ -9,7 +9,7 @@ using Xunit;
 using static RobotDomain.Structures.AttachmentOrder;
 using static RobotDomain.Structures.RotationDirection;
 
-namespace Test.Unit.Dynamixel;
+namespace DynamixelTests.Unit;
 
 public class DynamixelJointFactoryTests
 {

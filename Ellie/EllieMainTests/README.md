@@ -33,7 +33,7 @@ Exercises Ellie composition and motion behavior: the real
 ## Dependencies
 
 `EllieMain`, `Dynamixel`, and the shared [TestSupport](../../TestSupport/README.md)
-project, which references no Mayday project and which every test project shares. The tests use `Test.Utilities`
+project, which references no Mayday project and which every test project shares. The tests use `TestSupport`
 (`TestTerminal`, `RecordingFatalErrorHandler`) from it; no test uses
 `Dynamixel` directly.
 

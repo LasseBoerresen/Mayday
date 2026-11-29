@@ -3,11 +3,11 @@ using JetBrains.Annotations;
 using LanguageExt;
 using Mayday.Robots;
 using Mayday.Robots.Base;
-using Test.Integration.Robots;
-using Test.Integration.Robots.Base;
-using Test.Utilities;
+using MaydayTests.Integration.Robots;
+using MaydayTests.Integration.Robots.Base;
+using TestSupport;
 
-namespace Test.Integration.Main;
+namespace MaydayTests.Integration;
 
 [TestSubject(typeof(MaydayRobot))]
 public class MaydayRobotTests

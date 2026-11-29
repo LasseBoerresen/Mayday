@@ -1,6 +1,6 @@
 using System.Diagnostics;
 
-namespace Test.Utilities;
+namespace TestSupport;
 
 /// <summary>Shows a question to a human and returns the line they type.</summary>
 public interface HumanPrompt

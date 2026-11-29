@@ -11,13 +11,13 @@ methods run.
 ### `TestObjectMother`
 
 Builds a `MaydayRobotFactory` for tests. Class `internal` in namespace
-`Test.Integration.Robots.Base`. File: `TestObjectMother.cs`.
+`MaydayTests.Integration.Robots.Base`. File: `TestObjectMother.cs`.
 
 | Member | What it does |
 |---|---|
-| `MaydayRobotFactory` | A new `MaydayRobotFactory` with the neutral map (`Test.Integration.MaydayDomain.Base.TestObjectMother.LegPostureByPositionMap`, see [Mayday.Domain/Base](../../Domain/Base/README.md)) and a `FailFastFatalErrorHandler`. |
+| `MaydayRobotFactory` | A new `MaydayRobotFactory` with the neutral map (`MaydayTests.Integration.Domain.Base.TestObjectMother.LegPostureByPositionMap`, see [Mayday.Domain/Base](../../Domain/Base/README.md)) and a `FailFastFatalErrorHandler`. |
 
-Users: `Test.Integration.Main.MaydayRobotTests` ([Integration](../../README.md))
+Users: `MaydayTests.Integration.MaydayRobotTests` ([Integration](../../README.md))
 and `Unit/Robots/MaydayDayRobotFactoryTests.cs`.
 
 ## Invariants

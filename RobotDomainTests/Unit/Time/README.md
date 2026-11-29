@@ -41,7 +41,7 @@ the parallel tests.
 ### `RealClockCollection`
 
 The xUnit collection for tests that measure timing on the real clock
-(namespace `Test.Utilities`). It is defined with
+(namespace `RobotDomainTests.Unit.Time`). It is defined with
 `DisableParallelization = true`, so xUnit runs it alone, after every parallel
 collection has finished, and other tests do not load the CPU while it
 measures. A collection definition applies only to tests in its own assembly,
@@ -95,4 +95,4 @@ File: `RealClockCollection.cs`.
 
 ## Verification
 
-- Run: `dotnet test RobotDomainTests\RobotDomainTests.csproj --filter "FullyQualifiedName~Test.Unit.RobotDomain.Time"`
+- Run: `dotnet test RobotDomainTests\RobotDomainTests.csproj --filter "FullyQualifiedName~RobotDomainTests.Unit.Time"`

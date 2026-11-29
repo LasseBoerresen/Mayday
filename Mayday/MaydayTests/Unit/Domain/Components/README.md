@@ -26,8 +26,7 @@ is commented out and does not run. It refers to a `LegOrigins` member that
 ### `ThoraxViewedFromLegTests`
 
 Checks that `Xyz.ViewedFrom(legId)` turns a position in the thorax frame into
-the same position in that leg's frame. The class is still named `ThoraxTests`,
-in namespace `Test.Unit.Components`; filters by class name alone match both.
+the same position in that leg's frame.
 File: `ThoraxViewedFromLegTests.cs`. The repository's pattern for
 `TheoryData<TestInput>` theories
 ([test guidance](../../../../../TestSupport/CLAUDE.md)).
@@ -53,4 +52,4 @@ File: `ThoraxViewedFromLegTests.cs`. The repository's pattern for
 
 ## Verification
 
-- Run: `dotnet test Mayday\MaydayTests\MaydayTests.csproj --filter "FullyQualifiedName~Test.Unit.MaydayDomain.Components|FullyQualifiedName~Test.Unit.Components"`
+- Run: `dotnet test Mayday\MaydayTests\MaydayTests.csproj --filter "FullyQualifiedName~MaydayTests.Unit.Domain.Components"`

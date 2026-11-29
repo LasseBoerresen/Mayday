@@ -1,6 +1,6 @@
 ﻿using Microsoft.Extensions.Configuration;
 
-namespace Test.Utilities;
+namespace TestSupport;
 
 public class TestConfiguration
 {
