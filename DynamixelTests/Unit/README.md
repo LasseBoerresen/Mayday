@@ -38,12 +38,15 @@ File: `DynamixelRotationalSpeedTests.cs`.
 
 ### `DriverTests`
 
-Checks what `Driver.Initialize` writes to the Drive Mode register.
+Checks what `Driver.Initialize` writes to the Drive Mode register, and when it
+reboots the actuator.
 File: `DriverTests.cs`.
 
 | Test | What it checks |
 |---|---|
 | `GivenDriveMode_WhenInitializeWithRotationDirection_ThenWritesExpectedDriveMode` (theory, `TheoryData<TestInput>`) | Whatever Drive Mode the servo reports, `Initialize` writes `0b0001` for `RotationDirection.Reverse` and `0b0000` for `Forward` to `ControlRegister.DriveMode`, once: the direction bit is set and the time-based-profile and torque-on-goal bits are cleared. |
+| `GivenActuatorAnswersPing_WhenInitialize_ThenDoesNotReboot` | An actuator that answers its first ping is not rebooted. |
+| `GivenActuatorAnswersOnlyAfterSecondPingAfterReboot_WhenInitialize_ThenRebootsAndPingsUntilAnswerBeforeEnablingTorque` | An actuator that fails its ping is rebooted, pinged until it answers (here the second ping after the reboot), and only then gets torque enabled. Blocks about 0.4 s on the driver's real reboot wait and backoff. |
 
 ### `NativeSerialPortCommunicationBusTests`
 
@@ -89,7 +92,8 @@ File: `PeriodicallyBatchedJointDriverTests.cs`.
 - No test opens a port: every `Driver` gets a `Mock<CommunicationBus>`, and
   every `NativeSerialPortCommunicationBus` a `FakeDynamixelPort`. Every
   test that calls `Initialize` sets its `Ping` to return `true`, so
-  `Initialize` does not reboot. The `failingBusMock` of
+  `Initialize` does not reboot, except the `DriverTests` reboot test, which
+  sets the pings it needs. The `failingBusMock` of
   `GivenBusReadThrows_WhenDriverRuns_ThenFatalErrorHandlerReceivesTheException`
   sets up only the batch `Read`; that test never calls `Initialize`.
 - `PeriodicallyBatchedJointDriver` starts its loop in its constructor, so the

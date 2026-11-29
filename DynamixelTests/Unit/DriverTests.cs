@@ -1,3 +1,4 @@
+using AwesomeAssertions;
 using Dynamixel;
 using JetBrains.Annotations;
 using Moq;
@@ -53,6 +54,44 @@ public class DriverTests
             cb => cb.Write(_id, ControlRegister.DriveMode, input.DriveModeExpected),
             Times.Once,
             $"TestId: {input.Id}");
+    }
+
+    [Fact]
+    public void GivenActuatorAnswersPing_WhenInitialize_ThenDoesNotReboot()
+    {
+        // Given
+        Driver driver = new(_communicationBusMock.Object);
+
+        // When
+        driver.Initialize(_id, RotationDirection.Forward);
+
+        // Then
+        _communicationBusMock.Verify(cb => cb.Reboot(It.IsAny<Id>()), Times.Never);
+    }
+
+    [Fact]
+    public void GivenActuatorAnswersOnlyAfterSecondPingAfterReboot_WhenInitialize_ThenRebootsAndPingsUntilAnswerBeforeEnablingTorque()
+    {
+        // Given
+        List<string> calls = [];
+        _communicationBusMock
+            .Setup(cb => cb.Ping(_id))
+            .Callback(() => calls.Add("Ping"))
+            .Returns(new Queue<bool>([false, false, true]).Dequeue);
+        _communicationBusMock
+            .Setup(cb => cb.Reboot(_id))
+            .Callback(() => calls.Add("Reboot"));
+        _communicationBusMock
+            .Setup(cb => cb.Write(_id, ControlRegister.TorqueEnable, 1u))
+            .Callback(() => calls.Add("TorqueEnable"));
+
+        Driver driver = new(_communicationBusMock.Object);
+
+        // When
+        driver.Initialize(_id, RotationDirection.Forward);
+
+        // Then
+        calls.Should().Equal("Ping", "Reboot", "Ping", "Ping", "TorqueEnable");
     }
 
     public record TestInput(
