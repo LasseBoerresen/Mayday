@@ -1,4 +1,4 @@
-namespace Test.Utilities;
+namespace TestSupport;
 
 /// <summary>
 /// Asks the human watching the robot a yes/no question, for manual tests whose outcome only a person can see.

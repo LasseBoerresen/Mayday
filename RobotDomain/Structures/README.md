@@ -69,7 +69,7 @@ Keep robot-specific link, joint and wheel layouts in the robot projects that use
 
 ## Verification
 
-`dotnet test RobotDomainTests\RobotDomainTests.csproj --filter "FullyQualifiedName~Test.Unit.Components"` (`ComponentAttachmentTests`)
+`dotnet test RobotDomainTests\RobotDomainTests.csproj --filter "FullyQualifiedName~RobotDomainTests.Unit.Structures"` (`ComponentAttachmentTests`)
 
 ## Architectural Constraints
 

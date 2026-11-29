@@ -6,8 +6,7 @@ Physical tests that assemble Mayday the way the composition root does, and
 the check of each servo's rotation direction against Mayday's model:
 [Robots](../../../Mayday/Mayday/Robots/README.md) factories and
 [Mayday.Domain](../../../Mayday/Mayday/Domain/README.md) structures over real
-[Dynamixel](../../../Dynamixel/README.md) joints. The tests in this folder are in namespace `Test.Integration.Main`, except
-`RotationDirectionOnRobotTests` (`Test.Integration.Dynamixel`). The hardware-free
+[Dynamixel](../../../Dynamixel/README.md) joints. The tests in this folder are in namespace `MaydayTests.Integration`. The hardware-free
 domain tests are in [Domain](./Domain/README.md); the object mothers in
 [Domain/Base](./Domain/Base/README.md) and [Robots/Base](./Robots/Base/README.md).
 
@@ -104,7 +103,7 @@ Read-only. File: `RotationDirectionOnRobotTests.cs`.
 
 ## Verification
 
-- Run: `dotnet test Mayday\MaydayTests\MaydayTests.csproj --filter "FullyQualifiedName~Test.Integration.Main.|FullyQualifiedName~Test.Integration.Dynamixel."`.
+- Run: `dotnet test Mayday\MaydayTests\MaydayTests.csproj --filter "FullyQualifiedName~MaydayTests.Integration&FullyQualifiedName!~MaydayTests.Integration.Domain"`.
   All tests are `Tier=Physical` or `Tier=Manual`, and all but
   `RotationDirectionOnRobotTests` move the robot: run only after the operator
   confirms the robot, port and operating conditions. None is hardware-free.

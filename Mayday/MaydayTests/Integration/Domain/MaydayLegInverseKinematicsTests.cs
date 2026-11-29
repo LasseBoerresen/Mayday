@@ -7,10 +7,11 @@ using RobotDomain.Time;
 using UnitsNet;
 using Xunit;
 using Xunit.Abstractions;
-using static Test.Unit.TestObjectFactory;
-using MaydayTestObjectMother = Test.Integration.MaydayDomain.Base.TestObjectMother;
+using static TestSupport.TestObjectFactory;
+using TestSupport;
+using MaydayTestObjectMother = MaydayTests.Integration.Domain.Base.TestObjectMother;
 
-namespace Test.Integration.MaydayDomain;
+namespace MaydayTests.Integration.Domain;
 
 public class MaydayLegInverseKinematicsTests
 {

@@ -99,4 +99,4 @@ File: `PeriodicallyBatchedJointDriverTests.cs`.
 
 ## Verification
 
-- Run: `dotnet test DynamixelTests\DynamixelTests.csproj --filter "FullyQualifiedName~Test.Unit.Dynamixel"`
+- Run: `dotnet test DynamixelTests\DynamixelTests.csproj --filter "FullyQualifiedName~DynamixelTests.Unit"`

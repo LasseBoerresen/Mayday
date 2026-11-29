@@ -3,7 +3,7 @@ using RobotDomain.Motion;
 using RobotDomain.Time;
 using Xunit;
 
-namespace Test.Unit.RobotDomain.Motion;
+namespace RobotDomainTests.Unit.Motion;
 
 public class LinearStepsMotionPlanTests
 {

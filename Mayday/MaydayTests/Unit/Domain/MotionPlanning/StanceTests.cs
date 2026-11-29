@@ -5,8 +5,9 @@ using RobotDomain.Geometry;
 using UnitsNet;
 using Xunit;
 using static Mayday.Domain.MaydayLegId;
+using TestSupport;
 
-namespace Test.Unit.MaydayDomain.MotionPlanning;
+namespace MaydayTests.Unit.Domain.MotionPlanning;
 
 public class StanceTests
 {

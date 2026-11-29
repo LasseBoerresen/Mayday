@@ -2,10 +2,10 @@ using System.Diagnostics;
 using AwesomeAssertions;
 using JetBrains.Annotations;
 using RobotDomain.Time;
-using Test.Utilities;
+using TestSupport;
 using Xunit;
 
-namespace Test.Unit.RobotDomain.Time;
+namespace RobotDomainTests.Unit.Time;
 
 /// <summary>
 /// The scheduler's cadence on the real clock. It runs in <see cref="RealClockCollection"/>, without other tests in

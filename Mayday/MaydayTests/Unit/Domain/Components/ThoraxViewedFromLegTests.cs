@@ -3,11 +3,12 @@ using Mayday.Domain;
 using Mayday.Domain.Components;
 using RobotDomain.Geometry;
 using Xunit;
+using TestSupport;
 
-namespace Test.Unit.Components;
+namespace MaydayTests.Unit.Domain.Components;
 
 [TestSubject(typeof(Thorax))]
-public class ThoraxTests
+public class ThoraxViewedFromLegTests
 {
     public static TheoryData<TestInput> DataFor_GivenXyz_WhenViewedFromLeg_ThenReturnsExpectedXyz()
     {

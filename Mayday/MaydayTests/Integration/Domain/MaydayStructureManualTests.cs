@@ -3,13 +3,13 @@ using LanguageExt;
 using Mayday.Domain;
 using RobotDomain.Geometry;
 using RobotDomain.Time;
-using Test.Utilities;
+using TestSupport;
 using UnitsNet;
 using Xunit;
 using Length = UnitsNet.Length;
-using MaydayTestObjectMother = Test.Integration.MaydayDomain.Base.TestObjectMother;
+using MaydayTestObjectMother = MaydayTests.Integration.Domain.Base.TestObjectMother;
 
-namespace Test.Integration.MaydayDomain;
+namespace MaydayTests.Integration.Domain;
 
 /// <summary>
 /// Moves the real Mayday and asks the person watching whether it moved as expected.

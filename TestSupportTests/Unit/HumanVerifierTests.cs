@@ -1,8 +1,8 @@
 using AwesomeAssertions;
-using Test.Utilities;
+using TestSupport;
 using Xunit;
 
-namespace Test.Unit.Utilities;
+namespace TestSupportTests.Unit;
 
 public class HumanVerifierTests
 {

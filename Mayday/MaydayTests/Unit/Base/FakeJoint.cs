@@ -3,7 +3,7 @@ using RobotDomain.Structures;
 using RobotDomain.Time;
 using UnitsNet;
 
-namespace Test.Unit.RobotDomain.Structures;
+namespace MaydayTests.Unit.Base;
 
 public class FakeJoint(Angle angle) 
     : Joint(

@@ -1,4 +1,4 @@
-﻿namespace Test.Unit;
+﻿namespace TestSupport;
 
 public record TestId(string Value)
 {

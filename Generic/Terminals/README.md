@@ -15,7 +15,7 @@ Provide terminal IO behind a replaceable interface.
   `Write(string? value)`, `WriteLine(string? value)` and `string? ReadLine()`.
 - `Generic.Terminals.SystemTerminal` (`SystemTerminal.cs`): `Terminal` backed by
   `System.Console` (`Console.Write`, `Console.WriteLine`, `Console.ReadLine`).
-- Known other implementation: `Test.Utilities.TestTerminal`
+- Known other implementation: `TestSupport.TestTerminal`
   ([TestSupport/TestTerminal.cs](../../TestSupport/TestTerminal.cs)), a
   test double fed from a `Queue<string>` of input lines.
 

@@ -4,7 +4,7 @@
 
 Unit tests for `Stance`, the stance geometry of
 [Mayday.Domain.MotionPlanning](../../../../Mayday/Domain/MotionPlanning/README.md)
-(namespace `Test.Unit.MaydayDomain.MotionPlanning`). They call the static
+(namespace `MaydayTests.Unit.Domain.MotionPlanning`). They call the static
 `Stance` methods directly: pure geometry, no legs, joints or posture maps.
 
 ## Interface
@@ -62,4 +62,4 @@ Test data records nested in the class:
 
 ## Verification
 
-- Run: `dotnet test Mayday\MaydayTests\MaydayTests.csproj --filter "FullyQualifiedName~Test.Unit.MaydayDomain.MotionPlanning"`
+- Run: `dotnet test Mayday\MaydayTests\MaydayTests.csproj --filter "FullyQualifiedName~MaydayTests.Unit.Domain.MotionPlanning"`

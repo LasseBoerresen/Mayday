@@ -225,7 +225,7 @@ Avoid constructing concrete actuator hardware inside controllers; `Mayday.Robots
 
 - Run: `dotnet build Mayday\Mayday\Mayday.csproj`. No
   hardware-free test covers these controllers.
-- `Test.Integration.Main.MaydayRobotTests` starts the terminal and baby-legs
+- `MaydayTests.Integration.MaydayRobotTests` starts the terminal and baby-legs
   robots on a background task, calls `Stop()` after 0.5 s and returns without
   waiting for `Start()`. The robot stops being driven at `Stop()`, but
   `Start()` keeps running on its thread until the wake-up's sleeps end. Their

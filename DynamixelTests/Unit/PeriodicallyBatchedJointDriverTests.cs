@@ -1,5 +1,5 @@
 ﻿using Dynamixel;
-using Test.Utilities;
+using TestSupport;
 using JetBrains.Annotations;
 using Moq;
 using RobotDomain.Motion;
@@ -9,7 +9,7 @@ using UnitsNet;
 using Xunit;
 using RotationDirection = RobotDomain.Structures.RotationDirection;
 
-namespace Test.Unit.Dynamixel;
+namespace DynamixelTests.Unit;
 
 [TestSubject(typeof(PeriodicallyBatchedJointDriver))]
 public class PeriodicallyBatchedJointDriverTests : IDisposable

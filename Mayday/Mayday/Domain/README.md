@@ -355,12 +355,12 @@ Do not infer physical orientation or safe angles from numeric IDs alone; test us
 
 ## Verification
 
-- Run: `dotnet test Mayday\MaydayTests\MaydayTests.csproj --filter "FullyQualifiedName~Test.Unit.MaydayDomain|FullyQualifiedName~Test.Unit.Components.ThoraxTests"`
+- Run: `dotnet test Mayday\MaydayTests\MaydayTests.csproj --filter "FullyQualifiedName~MaydayTests.Unit.Domain"`
   (hardware-free; echo joints and Moq mocks).
-- `Test.Integration.MaydayDomain` also holds `DefaultMaydayStructureTests` and
+- `MaydayTests.Integration.Domain` also holds `DefaultMaydayStructureTests` and
   `MaydayLegInverseKinematicsTests`: hardware-free, echo joints with the
   posture map the robot uses.
-- `Test.Integration.MaydayDomain.MaydayStructureManualTests` is a
+- `MaydayTests.Integration.Domain.MaydayStructureManualTests` is a
   `ManualRobotFact`: run it by hand only, after the operator confirms the
   robot, port and operating conditions.
 

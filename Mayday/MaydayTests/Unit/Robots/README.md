@@ -3,7 +3,7 @@
 ## Overview
 
 Tests `MaydayRobotFactory` of the [Robots](../../../../Mayday/Mayday/Robots/README.md)
-namespace (test namespace `Test.Unit.Robots.Mayday`). The one test builds the effect
+namespace (test namespace `MaydayTests.Unit.Robots`). The one test builds the effect
 that creates a Mayday robot with the sway behavior but never runs it, so it
 checks little.
 
@@ -18,9 +18,9 @@ File: `MaydayDayRobotFactoryTests.cs`.
 |---|---|
 | `GivenMaydayRobotFactory_WhenCreateWithSwayBehavior__ThenIsNotNull` | `CreateWithSwayBehavior(TimeProvider.System)` returns without throwing. The `NotBeNull` assertion sits inside `Map` on the returned `Eff<MaydayRobot>`, which the test never runs, so the assertion never executes. |
 
-The factory comes from `Test.Integration.Robots.Base.TestObjectMother.MaydayRobotFactory`:
+The factory comes from `MaydayTests.Integration.Robots.Base.TestObjectMother.MaydayRobotFactory`:
 the real factory with the neutral leg posture map
-(`Test.Integration.MaydayDomain.Base.TestObjectMother.LegPostureByPositionMap`)
+(`MaydayTests.Integration.Domain.Base.TestObjectMother.LegPostureByPositionMap`)
 and `FailFastFatalErrorHandler`. A `TODO` in the file plans a test that the
 robot gets the right behavior controller.
 
@@ -44,6 +44,6 @@ robot gets the right behavior controller.
 
 ## Verification
 
-- Run: `dotnet test Mayday\MaydayTests\MaydayTests.csproj --filter "FullyQualifiedName~Test.Unit.Robots.Mayday"`.
+- Run: `dotnet test Mayday\MaydayTests\MaydayTests.csproj --filter "FullyQualifiedName~MaydayTests.Unit.Robots"`.
   No `Tier=Physical` or `Tier=Manual` tests are included, but see Side Effects:
   with the robot's adapter plugged in, the test opens and configures it.

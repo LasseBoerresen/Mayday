@@ -84,7 +84,7 @@ Physical dimensions use explicit units; hardware creation stays outside this lay
 
 ```powershell
 dotnet build RobotDomain\RobotDomain.csproj
-dotnet test RobotDomainTests\RobotDomainTests.csproj --filter "FullyQualifiedName~Test.Unit.RobotDomain"
+dotnet test RobotDomainTests\RobotDomainTests.csproj --filter "FullyQualifiedName~RobotDomainTests.Unit"
 ```
 
 A change here reaches every project that references this one: also build the solution and run the test projects of those dependents, as the **Commands** section of the [root `CLAUDE.md`](../CLAUDE.md) lists.

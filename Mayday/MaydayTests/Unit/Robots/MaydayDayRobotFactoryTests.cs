@@ -1,9 +1,9 @@
 ﻿using AwesomeAssertions;
 using Mayday.Robots;
-using Test.Integration.Robots.Base;
+using MaydayTests.Integration.Robots.Base;
 using Xunit;
 
-namespace Test.Unit.Robots.Mayday;
+namespace MaydayTests.Unit.Robots;
 
 public class MaydayDayRobotFactoryTests
 {

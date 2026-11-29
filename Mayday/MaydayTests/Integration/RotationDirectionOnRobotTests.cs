@@ -3,14 +3,13 @@ using LanguageExt;
 using Mayday.Domain;
 using RobotDomain.Geometry;
 using RobotDomain.Structures;
-using Test.Unit;
-using Test.Utilities;
+using TestSupport;
 using Xunit;
 using Xunit.Abstractions;
-using MaydayTestObjectMother = Test.Integration.MaydayDomain.Base.TestObjectMother;
+using MaydayTestObjectMother = MaydayTests.Integration.Domain.Base.TestObjectMother;
 using RotationDirection = RobotDomain.Structures.RotationDirection;
 
-namespace Test.Integration.Dynamixel;
+namespace MaydayTests.Integration;
 
 /// <summary>
 /// Compares the rotation direction the Mayday model gives each joint with the direction stored in that servo's Drive

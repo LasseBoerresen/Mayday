@@ -1,7 +1,7 @@
 using Xunit.Abstractions;
 using Xunit.Sdk;
 
-namespace Test.Utilities;
+namespace TestSupport;
 
 /// <summary>
 /// Marks a test, or every test in a class, as known to fail for a documented <paramref name="reason"/>.
@@ -12,7 +12,7 @@ namespace Test.Utilities;
 /// starts passing is noticed. Quarantine records a failure, it never changes what a test expects: fix the test or
 /// the code, then remove the attribute.
 /// </remarks>
-[TraitDiscoverer("Test.Utilities.QuarantineTraitDiscoverer", "TestSupport")]
+[TraitDiscoverer("TestSupport.QuarantineTraitDiscoverer", "TestSupport")]
 [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method)]
 public sealed class QuarantineAttribute(string reason) : Attribute, ITraitAttribute
 {

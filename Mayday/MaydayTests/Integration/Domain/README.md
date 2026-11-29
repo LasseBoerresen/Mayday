@@ -89,7 +89,7 @@ Object mother: [Base](./Base/README.md).
 
 ## Verification
 
-- Run: `dotnet test Mayday\MaydayTests\MaydayTests.csproj --filter "FullyQualifiedName~Test.Integration.MaydayDomain"`.
+- Run: `dotnet test Mayday\MaydayTests\MaydayTests.csproj --filter "FullyQualifiedName~MaydayTests.Integration.Domain"`.
   This includes the `Tier=Manual` test, which moves the robot and needs a
   person at it.
-- Hardware-free: `dotnet test Mayday\MaydayTests\MaydayTests.csproj --filter "FullyQualifiedName~Test.Integration.MaydayDomain&Tier!=Physical&Tier!=Manual"`.
+- Hardware-free: `dotnet test Mayday\MaydayTests\MaydayTests.csproj --filter "FullyQualifiedName~MaydayTests.Integration.Domain&Tier!=Physical&Tier!=Manual"`.

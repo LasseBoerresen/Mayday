@@ -6,15 +6,14 @@ using Mayday.Domain.MotionPlanning;
 using RobotDomain.Geometry;
 using RobotDomain.Structures;
 using RobotDomain.Time;
-using Test.Unit;
-using Test.Utilities;
+using TestSupport;
 using Xunit;
 using Xunit.Abstractions;
-using static Test.Unit.TestObjectFactory;
+using static TestSupport.TestObjectFactory;
 using Length = UnitsNet.Length;
-using TestObjectMother = Test.Integration.MaydayDomain.Base.TestObjectMother;
+using TestObjectMother = MaydayTests.Integration.Domain.Base.TestObjectMother;
 
-namespace Test.Integration.Main;
+namespace MaydayTests.Integration;
 
 public class MaydayLegTests
 {

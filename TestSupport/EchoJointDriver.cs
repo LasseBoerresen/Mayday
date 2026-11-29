@@ -4,7 +4,7 @@ using RobotDomain.Time;
 using UnitsNet;
 using RotationDirection = RobotDomain.Structures.RotationDirection;
 
-namespace Test.Unit.Dynamixel;
+namespace TestSupport;
 
 public class EchoJointDriver : JointDriver
 {

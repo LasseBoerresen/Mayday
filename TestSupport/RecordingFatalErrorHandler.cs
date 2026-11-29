@@ -1,7 +1,7 @@
 using System.Collections.Concurrent;
 using RobotDomain.Time;
 
-namespace Test.Utilities;
+namespace TestSupport;
 
 /// <summary>
 /// A <see cref="FatalErrorHandler"/> for tests. It records the exception, where production would end the process, so

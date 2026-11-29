@@ -4,7 +4,7 @@
 
 Unit tests for `LegPostureByPositionMapFileRepo` of
 [Mayday.DataAccess](../../../Mayday/DataAccess/README.md)
-(namespace `Test.Unit.MaydayDataAccess`): loading a leg posture-by-position map
+(namespace `MaydayTests.Unit.DataAccess`): loading a leg posture-by-position map
 from a JSON file. The class also holds a by-hand builder of a new map.
 
 ## Interface
@@ -55,6 +55,6 @@ postures (`CoxaAngle`, `FemurAngle`, `TibiaAngle`, revolutions).
 
 ## Verification
 
-- Run: `dotnet test Mayday\MaydayTests\MaydayTests.csproj --filter "FullyQualifiedName~Test.Unit.MaydayDataAccess"`
+- Run: `dotnet test Mayday\MaydayTests\MaydayTests.csproj --filter "FullyQualifiedName~MaydayTests.Unit.DataAccess"`
   (reports `RebuildDictLegPostureByPositionMap` as skipped).
-- Without the manual builder: `dotnet test Mayday\MaydayTests\MaydayTests.csproj --filter "FullyQualifiedName~Test.Unit.MaydayDataAccess&Tier!=Manual"`
+- Without the manual builder: `dotnet test Mayday\MaydayTests\MaydayTests.csproj --filter "FullyQualifiedName~MaydayTests.Unit.DataAccess&Tier!=Manual"`

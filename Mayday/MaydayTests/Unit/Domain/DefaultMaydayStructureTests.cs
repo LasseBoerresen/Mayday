@@ -1,6 +1,6 @@
 ﻿using System.Collections.ObjectModel;
-using MaydayTestObjectMother = Test.Integration.MaydayDomain.Base.TestObjectMother;
-using Test.Utilities;
+using MaydayTestObjectMother = MaydayTests.Integration.Domain.Base.TestObjectMother;
+using TestSupport;
 using Generic;
 using Mayday.Domain;
 using Mayday.Domain.Components;
@@ -13,7 +13,7 @@ using UnitsNet;
 using Xunit;
 using static Mayday.Domain.MaydayLegId;
 
-namespace Test.Unit.MaydayDomain;
+namespace MaydayTests.Unit.Domain;
 
 public class DefaultMaydayStructureTests
 {

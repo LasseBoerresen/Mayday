@@ -47,7 +47,7 @@ File: `XyzTests.cs`.
 | `GivenCoordinatesBeyondTheRobotsReach_WhenCreate_ThenKeepsTheCoordinates` (inline theory) | `new Xyz(x, y, z)` keeps large coordinates (10 m, -250 m, 1000 m) as meters, without clamping. |
 | `GivenNaNCoordinate_WhenCreate_ThenThrowsArgumentException` | A `NaN` coordinate throws `ArgumentException`. |
 
-The shared helpers come from `Test.Unit.TestObjectFactory`
+The shared helpers come from `TestSupport.TestObjectFactory`
 (`AssertTransformEqual`, `TestMessage`), not from this folder.
 
 ## Invariants
@@ -70,4 +70,4 @@ The shared helpers come from `Test.Unit.TestObjectFactory`
 
 ## Verification
 
-- Run: `dotnet test RobotDomainTests\RobotDomainTests.csproj --filter "FullyQualifiedName~Test.Unit.RobotDomain.Geometry"`
+- Run: `dotnet test RobotDomainTests\RobotDomainTests.csproj --filter "FullyQualifiedName~RobotDomainTests.Unit.Geometry"`

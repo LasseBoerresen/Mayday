@@ -135,9 +135,9 @@ this folder.
 
 ## Verification
 
-- Run: `dotnet test Mayday\MaydayTests\MaydayTests.csproj --filter "FullyQualifiedName~Test.Unit.MaydayDataAccess"`
+- Run: `dotnet test Mayday\MaydayTests\MaydayTests.csproj --filter "FullyQualifiedName~MaydayTests.Unit.DataAccess"`
   (hardware-free; loads the small maps in `Mayday\MaydayTests\Unit\DataAccess\TestData`).
-- `Test.Integration.MaydayDomain` tests load `DefaultLegPostureByPositionMap.json`
+- `MaydayTests.Integration.Domain` tests load `DefaultLegPostureByPositionMap.json`
   from the test output directory through `ForDefaultMapIn`.
 
 ## Related ADRs

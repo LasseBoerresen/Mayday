@@ -4,7 +4,7 @@ using UnitsNet;
 using Xunit;
 using Xunit.Abstractions;
 
-namespace Test.Unit.Dynamixel;
+namespace DynamixelTests.Unit;
 
 /// <remarks>
 /// The XL430-W250 reports and accepts positions 0 to 4,095: 4,096 counts per revolution, 0.088 degrees per count,

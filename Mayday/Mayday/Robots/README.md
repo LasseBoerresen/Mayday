@@ -164,12 +164,12 @@ Treat factory methods returning `Eff<MaydayRobot>` as potentially hardware-affec
 ## Verification
 
 - Run: `dotnet build Mayday\Mayday\Mayday.csproj`.
-- `dotnet test Mayday\MaydayTests\MaydayTests.csproj --filter "FullyQualifiedName~Test.Unit.Robots"`
+- `dotnet test Mayday\MaydayTests\MaydayTests.csproj --filter "FullyQualifiedName~MaydayTests.Unit.Robots"`
   runs `MaydayDayRobotFactoryTests`, which calls `CreateWithSwayBehavior` but
   never runs the returned effect, so its assertion inside `Map` never runs and
   it checks only that creating the effect does not throw. It opens the FTDI
   adapter when that is plugged in (see Side Effects).
-- `Test.Integration.Main.MaydayRobotTests`, despite its namespace, tests
+- `MaydayTests.Integration.MaydayRobotTests`, despite its namespace, tests
   `MaydayRobotFactory` and `MaydayRobot`: it starts the terminal and baby-legs
   robots on a background task, calls `Stop()` after 0.5 s and returns without
   waiting for `Start()`, which ends later. Its tests are `PhysicalRobotFact` and

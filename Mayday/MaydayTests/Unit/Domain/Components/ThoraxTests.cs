@@ -2,7 +2,7 @@
 using RobotDomain.Geometry;
 using Xunit;
 
-namespace Test.Unit.MaydayDomain.Components;
+namespace MaydayTests.Unit.Domain.Components;
 
 public class ThoraxTests
 {

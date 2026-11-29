@@ -1,10 +1,10 @@
 ﻿using Dynamixel;
 using JetBrains.Annotations;
 using LanguageExt;
-using Test.Utilities;
+using TestSupport;
 using Xunit;
 
-namespace Test.Integration.Dynamixel;
+namespace DynamixelTests.Integration;
 
 [TestSubject(typeof(NativeSerialPortCommunicationBus))]
 public class NativeSerialPortCommunicationBusTests

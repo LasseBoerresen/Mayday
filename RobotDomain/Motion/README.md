@@ -86,7 +86,7 @@ Never import native device or vendor operations into shared drivers.
 
 ## Verification
 
-`dotnet test RobotDomainTests\RobotDomainTests.csproj --filter "FullyQualifiedName~Test.Unit.RobotDomain.Motion"`
+`dotnet test RobotDomainTests\RobotDomainTests.csproj --filter "FullyQualifiedName~RobotDomainTests.Unit.Motion"`
 
 ## Architectural Constraints
 

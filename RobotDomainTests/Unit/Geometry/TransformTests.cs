@@ -1,13 +1,13 @@
 ﻿using System.Numerics;
 using JetBrains.Annotations;
-using Test.Utilities;
+using TestSupport;
 using RobotDomain.Geometry;
 using UnitsNet;
 using Xunit;
 using Xunit.Abstractions;
-using static Test.Unit.TestObjectFactory;
+using static TestSupport.TestObjectFactory;
 
-namespace Test.Unit.RobotDomain.Geometry;
+namespace RobotDomainTests.Unit.Geometry;
 
 [TestSubject(typeof(Transform))]
 public class TransformTests

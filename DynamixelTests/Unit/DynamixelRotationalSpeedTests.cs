@@ -1,7 +1,7 @@
 ﻿using Dynamixel;
 using Xunit;
 
-namespace Test.Unit.Dynamixel;
+namespace DynamixelTests.Unit;
 
 public class DynamixelRotationalSpeedTests
 {

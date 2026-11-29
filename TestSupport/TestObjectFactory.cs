@@ -6,7 +6,7 @@ using UnitsNet;
 using Xunit;
 using static RobotDomain.Structures.LinkName;
 
-namespace Test.Unit;
+namespace TestSupport;
 
 public static class TestObjectFactory
 {
