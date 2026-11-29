@@ -1,5 +1,7 @@
 # Finding
 
+**Status:** Resolved. The merge of Mayday's projects into `Mayday/Mayday` (MAY-59) removed the `MaydayDomain` project and its reference to `Dynamixel`. `Mayday/Mayday` references `Dynamixel` for its composition root; no domain code uses it.
+
 ## Description
 
 `MaydayDomain` has a direct project reference to `Dynamixel`, despite the intended stable-core dependency direction. This is an observed exception, not a proposal to change dependencies in this documentation-only task.
@@ -18,7 +20,7 @@ Trace the symbols and tests that require the reference before separating it; pre
 
 ## Related Components
 
-[MaydayDomain](../../MaydayDomain/README.md), [Dynamixel](../../Dynamixel/README.md)
+[MaydayDomain](../../Mayday/Mayday/Domain/README.md), [Dynamixel](../../Dynamixel/README.md)
 
 ## Related Decisions
 

@@ -3,7 +3,7 @@
 ## Overview
 
 Unit tests for `LegPostureByPositionMapFileRepo` of
-[MaydayDataAccess](../../../MaydayDataAccess/README.md)
+[MaydayDataAccess](../../../Mayday/Mayday/DataAccess/README.md)
 (namespace `Test.Unit.MaydayDataAccess`): loading a leg posture-by-position map
 from a JSON file. The class also holds a by-hand builder of a new map.
 
@@ -49,7 +49,7 @@ postures (`CoxaAngle`, `FemurAngle`, `TibiaAngle`, revolutions).
 - File reads: the two JSON files in the output directory.
 - `RebuildDictLegPostureByPositionMap`, only when run by hand: writes
   `DefaultLegPostureByPositionMap.json` to the output `TestData` directory
-  (to be copied into the `MaydayDataAccess` project by hand) and prints every
+  (to be copied into `Mayday/Mayday/DataAccess` by hand) and prints every
   cell to `ITestOutputHelper`.
 - No hardware or user secrets.
 

@@ -3,8 +3,8 @@
 ## Overview
 
 Mayday's behavior controllers: they decide what the robot does next and hand
-it to a `MaydayMotionPlanner`. Despite the project's name, only one of them is
-manual; the other two run on their own once started. Renaming the project to
+it to a `MaydayMotionPlanner`. Despite the namespace's name, only one of them is
+manual; the other two run on their own once started. Renaming the namespace to
 match is planned.
 
 ## Responsibility
@@ -146,8 +146,7 @@ sequencing, sway goal (random lean pulled towards standing still).
 `TerminalBehaviorController`, `PeriodicScheduler`, `FatalErrorHandler`,
 `Timed`, `Transform`, `Xyz`, `LinkName`), `Generic` (`Terminal`, through
 `RobotDomain`'s reference), `UnitsNet` and the `LanguageExt.Sys` package.
-`ManualBehavior.csproj` also references `MaydayDataAccess`, which no code here
-uses.
+No code here uses `MaydayDataAccess`.
 
 ## Dependency Rules
 
@@ -217,14 +216,14 @@ Avoid constructing concrete actuator hardware inside controllers; `Robots` compo
 
 ## Common Pitfalls
 
-- [Physical runs](../knowledge/pitfalls/physical-runs.md); do not assume a behavior test is hardware-free.
-- The project name says "manual", but `SwayBehaviorController` and
+- [Physical runs](../../../knowledge/pitfalls/physical-runs.md); do not assume a behavior test is hardware-free.
+- The namespace name says "manual", but `SwayBehaviorController` and
   `BabyLegsBehaviorController` run without input once started. A rename is
   planned.
 
 ## Verification
 
-- Run: `dotnet build ManualBehavior\ManualBehavior.csproj`. No
+- Run: `dotnet build Mayday\Mayday\Mayday.csproj`. No
   hardware-free test covers these controllers.
 - `Test.Integration.Main.MaydayRobotTests` starts the terminal and baby-legs
   robots on a background task, calls `Stop()` after 0.5 s and returns without
@@ -236,11 +235,11 @@ Avoid constructing concrete actuator hardware inside controllers; `Robots` compo
 
 ## Related ADRs
 
-[Stable abstractions](../docs/adr/0001-stable-robot-abstractions.md).
+[Stable abstractions](../../../docs/adr/0001-stable-robot-abstractions.md).
 
 ## Related Findings
 
-[PeriodicScheduler constructed inside domain classes](../knowledge/findings/scheduler-constructed-inside-domain-classes.md) (`SwayBehaviorController` builds its own scheduler).
+[PeriodicScheduler constructed inside domain classes](../../../knowledge/findings/scheduler-constructed-inside-domain-classes.md) (`SwayBehaviorController` builds its own scheduler).
 
 ## Related Root Causes
 

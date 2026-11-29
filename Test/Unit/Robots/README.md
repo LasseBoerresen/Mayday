@@ -2,7 +2,7 @@
 
 ## Overview
 
-Groups the unit tests of the [Robots](../../../Robots/README.md) project, the
+Groups the unit tests of the [Robots](../../../Mayday/Mayday/Robots/README.md) namespace, the
 Mayday robot assembly and factories. It holds no code itself; its one
 subdirectory covers `MaydayRobotFactory`.
 

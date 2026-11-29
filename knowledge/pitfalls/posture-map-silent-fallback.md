@@ -25,4 +25,4 @@ Before a physical run, do the same motion on an echo copy of the structure with 
 
 ## Related Components
 
-[MaydayDomain](../../MaydayDomain/README.md), [MaydayDataAccess](../../MaydayDataAccess/README.md), [Test](../../Test/README.md)
+[MaydayDomain](../../Mayday/Mayday/Domain/README.md), [MaydayDataAccess](../../Mayday/Mayday/DataAccess/README.md), [Test](../../Test/README.md)

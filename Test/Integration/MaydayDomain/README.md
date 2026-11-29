@@ -2,9 +2,9 @@
 
 ## Overview
 
-Tests of [MaydayDomain](../../../MaydayDomain/README.md) legs and structures,
+Tests of [MaydayDomain](../../../Mayday/Mayday/Domain/README.md) legs and structures,
 most together with the robot's real posture map from
-[MaydayDataAccess](../../../MaydayDataAccess/README.md); the link transform
+[MaydayDataAccess](../../../Mayday/Mayday/DataAccess/README.md); the link transform
 test uses the neutral map, as its physical twin does. Most run on echo
 joints without hardware; one manual test moves the real Mayday and asks the
 person watching.

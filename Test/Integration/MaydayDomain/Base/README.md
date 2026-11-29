@@ -3,8 +3,8 @@
 ## Overview
 
 Builders for the leg posture maps and echo structures that integration tests
-use with [MaydayDomain](../../../../MaydayDomain/README.md) and
-[MaydayDataAccess](../../../../MaydayDataAccess/README.md). It holds no tests.
+use with [MaydayDomain](../../../../Mayday/Mayday/Domain/README.md) and
+[MaydayDataAccess](../../../../Mayday/Mayday/DataAccess/README.md). It holds no tests.
 
 ## Interface
 
@@ -40,7 +40,7 @@ unit tests in `Test/Unit/MaydayDomain`.
   (`Lazy`); `LegPostureByPositionMap` and the echo builders return new
   instances on each call.
 - The default map is read from the test output directory, where
-  `MaydayDataAccess.csproj` copies the JSON file; a missing or empty file
+  `Mayday.csproj` copies the JSON file; a missing or empty file
   throws on first use.
 
 ## Side Effects

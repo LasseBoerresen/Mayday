@@ -25,7 +25,7 @@ A test that moves a tip or looks up a posture uses `DefaultLegPostureByPositionM
 
 ## Related Components
 
-[Test](../../Test/README.md), [MaydayDomain](../../MaydayDomain/README.md)
+[Test](../../Test/README.md), [MaydayDomain](../../Mayday/Mayday/Domain/README.md)
 
 ## Related Tasks
 

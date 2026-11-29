@@ -38,7 +38,7 @@ For multi-value or domain-specific parameterized cases, prefer a test-specific `
 
 ## Dependencies
 
-References Mayday runtime, domain, adapter, behavior, and utility projects, and `TestSupport`.
+References `Mayday/Mayday`, `Dynamixel`, `RobotDomain`, `Generic` and `TestSupport`.
 
 ## Dependency Rules
 
@@ -82,7 +82,7 @@ Do not treat a passing skipped physical test as evidence of real-hardware behavi
   priority and 1 ms Windows timer resolution.
 - `Unit/MaydayDataAccess/TestData/*.json` are copied to the output directory
   and read from there; `DefaultLegPostureByPositionMap.json` comes from
-  `MaydayDataAccess`.
+  `Mayday/Mayday/DataAccess`.
 
 ### System Verification
 

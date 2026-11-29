@@ -2,7 +2,7 @@
 
 ## Overview
 
-Groups integration test helpers for [Robots](../../../Robots/README.md). It
+Groups integration test helpers for [Robots](../../../Mayday/Mayday/Robots/README.md). It
 holds no tests and no direct source files; the tests that start a
 `MaydayRobot` live in [Main](../Main/README.md), namespace
 `Test.Integration.Main`.

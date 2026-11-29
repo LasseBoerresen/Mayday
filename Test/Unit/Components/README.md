@@ -6,7 +6,7 @@ Unit tests of how components attach and how a position is viewed from a leg
 (namespace `Test.Unit.Components`). They cover `Link` and `Attachment` of
 [RobotDomain.Structures](../../../RobotDomain/Structures/README.md) and the
 `ViewedFrom` extension of `Thorax` in
-[MaydayDomain.Components](../../../MaydayDomain/Components/README.md). The
+[MaydayDomain.Components](../../../Mayday/Mayday/Domain/Components/README.md). The
 directory name does not match a production project.
 
 ## Interface

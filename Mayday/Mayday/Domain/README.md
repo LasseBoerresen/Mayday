@@ -247,7 +247,7 @@ the postures whose tip lands in it. Record. File:
 #### `LegPostureByPositionMapRepo`
 
 The interface for storing a map: `Load()` and
-`Store(LegPostureByPositionMapDictImpl)`. Implemented outside this project.
+`Store(LegPostureByPositionMapDictImpl)`. Implemented outside this namespace, in `MaydayDataAccess`.
 File: `LegPostureByPositionMapRepo.cs`.
 
 ## Key Concepts
@@ -256,7 +256,7 @@ Six leg IDs, coxa/femur/tibia links, joint limits, posture-to-tip position mappi
 
 ## Dependencies
 
-`RobotDomain` and currently `Dynamixel` in `MaydayDomain.csproj`. No source file in this project names `Dynamixel`. The TensorFlow packages serve [MotionPlanning](./MotionPlanning/README.md); `Microsoft.ML` and the ONNX packages are referenced but no source file uses them.
+`RobotDomain`, referenced by `Mayday.csproj`. No source file here names `Dynamixel`, and nothing in this folder needs the project's `Dynamixel` reference, which serves the composition root. The TensorFlow packages serve [MotionPlanning](./MotionPlanning/README.md); `Microsoft.ML` and the ONNX packages are referenced but no source file uses them.
 
 ## Dependency Rules
 
@@ -268,7 +268,7 @@ The domain declares the contracts it needs and outer layers implement them: actu
 
 Preserve leg IDs, orientation conventions, dimensions, joint limits, and units.
 
-Right legs are the mirror image of left legs: their coxas turn in reverse, and `MaydayLegFactory` gives them the left-leg posture map through `Internal.MirroredInYLegPostureByPositionMap`, which looks up the target mirrored in Y of the leg's frame ([ADR 0013](../docs/adr/0013-right-legs-reverse-coxa-and-mirrored-posture-lookup.md)).
+Right legs are the mirror image of left legs: their coxas turn in reverse, and `MaydayLegFactory` gives them the left-leg posture map through `Internal.MirroredInYLegPostureByPositionMap`, which looks up the target mirrored in Y of the leg's frame ([ADR 0013](../../../docs/adr/0013-right-legs-reverse-coxa-and-mirrored-posture-lookup.md)).
 
 Joint IDs follow from `MaydayLegId.Value()`: `LeftFront` 1 to 3, `LeftCenter` 4 to 6, `LeftBack` 7 to 9, `RightFront` 10 to 12, `RightCenter` 13 to 15, `RightBack` 16 to 18, each in coxa, femur, tibia order.
 
@@ -286,7 +286,7 @@ A leg's links are ordered coxa motor, coxa, femur motor, femur, tibia motor, tib
   robot.
 - `MaydayLegFactory.CreateLeg` calls `JointFactory.New` three times and
   connects the links it creates. What `New` does to hardware is the factory's
-  contract (see [Dynamixel](../Dynamixel/README.md)).
+  contract (see [Dynamixel](../../../Dynamixel/README.md)).
 - `MaydayStructureFactory.CreateDefault` attaches the leg links to the thorax
   link.
 - `LegPostureByPositionMapDictImpl.GetFor` writes a line to the console when a
@@ -298,7 +298,7 @@ A leg's links are ordered coxa motor, coxa, femur motor, femur, tibia motor, tib
 
 ## Architectural Constraints
 
-The direct Dynamixel project reference is a [documented exception](../knowledge/findings/mayday-domain-hardware-reference.md) to the intended direction.
+`MaydayDomain` must not use `Dynamixel`. Its old project reference to `Dynamixel` was a [documented exception](../../../knowledge/findings/mayday-domain-hardware-reference.md) and went away with the merge into `Mayday/Mayday`.
 
 ## Planned namespace layout
 
@@ -337,7 +337,7 @@ What stands in the way:
 
 ## Common Pitfalls
 
-Do not infer physical orientation or safe angles from numeric IDs alone; test using echo joints first. See [posture lookups that silently keep the current posture](../knowledge/pitfalls/posture-map-silent-fallback.md).
+Do not infer physical orientation or safe angles from numeric IDs alone; test using echo joints first. See [posture lookups that silently keep the current posture](../../../knowledge/pitfalls/posture-map-silent-fallback.md).
 
 - `LegPostureByPositionMapDictImpl.GetFor` does not throw for an unreachable
   tip position, despite the interface's documented exception: a cell without
@@ -361,20 +361,20 @@ Do not infer physical orientation or safe angles from numeric IDs alone; test us
 
 ## Related ADRs
 
-[Stable abstractions](../docs/adr/0001-stable-robot-abstractions.md), [hardware boundary](../docs/adr/0002-hardware-adapter-boundary.md), [right-leg coxa direction and mirrored lookup](../docs/adr/0013-right-legs-reverse-coxa-and-mirrored-posture-lookup.md).
+[Stable abstractions](../../../docs/adr/0001-stable-robot-abstractions.md), [hardware boundary](../../../docs/adr/0002-hardware-adapter-boundary.md), [right-leg coxa direction and mirrored lookup](../../../docs/adr/0013-right-legs-reverse-coxa-and-mirrored-posture-lookup.md).
 
 ## Related Findings
 
-[Hardware reference](../knowledge/findings/mayday-domain-hardware-reference.md), [Scheduler construction](../knowledge/findings/scheduler-constructed-inside-domain-classes.md), [Posture map accuracy](../knowledge/findings/posture-map-accuracy.md), [Right coxa direction mismatch](../knowledge/findings/right-coxa-direction-mismatch.md)
+[Hardware reference](../../../knowledge/findings/mayday-domain-hardware-reference.md), [Scheduler construction](../../../knowledge/findings/scheduler-constructed-inside-domain-classes.md), [Posture map accuracy](../../../knowledge/findings/posture-map-accuracy.md), [Right coxa direction mismatch](../../../knowledge/findings/right-coxa-direction-mismatch.md)
 
 ## Related Root Causes
 
-[Interpolation baseline drift](../knowledge/root-causes/interpolation-baseline-drift.md), [Empty leg posture map](../knowledge/root-causes/empty-leg-posture-map.md), [Rear femur hits the body](../knowledge/root-causes/rear-femur-hits-body.md), [Tip position test used the neutral map](../knowledge/root-causes/tip-position-test-used-neutral-map.md)
+[Interpolation baseline drift](../../../knowledge/root-causes/interpolation-baseline-drift.md), [Empty leg posture map](../../../knowledge/root-causes/empty-leg-posture-map.md), [Rear femur hits the body](../../../knowledge/root-causes/rear-femur-hits-body.md), [Tip position test used the neutral map](../../../knowledge/root-causes/tip-position-test-used-neutral-map.md)
 
 ## Related Lessons Learned
 
-[Goal versus measured state](../knowledge/lessons-learned/goal-versus-measured-state.md), [Predict on echo before hardware](../knowledge/lessons-learned/predict-on-echo-before-hardware.md).
+[Goal versus measured state](../../../knowledge/lessons-learned/goal-versus-measured-state.md), [Predict on echo before hardware](../../../knowledge/lessons-learned/predict-on-echo-before-hardware.md).
 
 ## Related Failed Attempts
 
-[Measured-angle interpolation](../knowledge/failed-attempts/measured-angle-interpolation.md).
+[Measured-angle interpolation](../../../knowledge/failed-attempts/measured-angle-interpolation.md).

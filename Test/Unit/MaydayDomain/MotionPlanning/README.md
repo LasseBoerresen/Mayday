@@ -3,7 +3,7 @@
 ## Overview
 
 Unit tests for `Stance`, the stance geometry of
-[MaydayDomain.MotionPlanning](../../../../MaydayDomain/MotionPlanning/README.md)
+[MaydayDomain.MotionPlanning](../../../../Mayday/Mayday/Domain/MotionPlanning/README.md)
 (namespace `Test.Unit.MaydayDomain.MotionPlanning`). They call the static
 `Stance` methods directly: pure geometry, no legs, joints or posture maps.
 

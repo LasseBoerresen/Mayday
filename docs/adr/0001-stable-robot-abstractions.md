@@ -30,7 +30,7 @@ The root README's dependency-inversion goal and the two distinct application com
 
 ## Related Components
 
-[RobotDomain](../../RobotDomain/README.md), [MaydayDomain](../../MaydayDomain/README.md), [EllieMain](../../Ellie/EllieMain/README.md)
+[RobotDomain](../../RobotDomain/README.md), [MaydayDomain](../../Mayday/Mayday/Domain/README.md), [EllieMain](../../Ellie/EllieMain/README.md)
 
 ## Related ADRs
 

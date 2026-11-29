@@ -4,7 +4,7 @@
 
 Converts tip positions between the domain's units-aware `Xyz` and the string
 keys of the posture map's JSON file. It exists because JSON object keys must be
-strings. Used only by `LegPostureByPositionMapFileRepo` in the parent project.
+strings. Used only by `LegPostureByPositionMapFileRepo` in the parent namespace.
 
 ## Responsibility
 
@@ -70,7 +70,7 @@ Do not deserialize a JSON object directly into non-string coordinate keys.
 
 ## Related ADRs
 
-[Stable abstractions](../../docs/adr/0001-stable-robot-abstractions.md).
+[Stable abstractions](../../../../docs/adr/0001-stable-robot-abstractions.md).
 
 ## Related Findings
 

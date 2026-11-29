@@ -24,7 +24,7 @@ Treat map-based tip moves as accurate to about 1 cm: test moves that are several
 
 ## Related Components
 
-[MaydayDomain](../../MaydayDomain/README.md), [MaydayDataAccess](../../MaydayDataAccess/README.md), [Test](../../Test/README.md)
+[MaydayDomain](../../Mayday/Mayday/Domain/README.md), [MaydayDataAccess](../../Mayday/Mayday/DataAccess/README.md), [Test](../../Test/README.md)
 
 ## Related Decisions
 

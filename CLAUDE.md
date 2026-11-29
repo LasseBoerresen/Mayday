@@ -2,7 +2,7 @@
 
 Mayday is a C# robotics control library and learning platform for two robots: **Mayday**, a hexapod, and **Ellie**, an articulated mobile robot. It covers behavior, motion planning, kinematics, robot structures, actuator control and hardware communication. The goal is reliable abstractions over the physical world, with behavior that is testable and with hardware and algorithms that can be swapped independently.
 
-Projects with special rules have their own `CLAUDE.md` (`Test`, `Dynamixel`, `RobotDomain`, `Ellie`), which loads when you work there. Every project has a `README.md` describing its responsibility, dependencies and invariants: **read it before changing that project.**
+Projects with special rules have their own `CLAUDE.md` (`Test`, `Dynamixel`, `RobotDomain`, `Mayday`, `Ellie`), which loads when you work there. Every project has a `README.md` describing its responsibility, dependencies and invariants: **read it before changing that project.**
 
 ## Solution layout
 
@@ -11,12 +11,8 @@ Projects with special rules have their own `CLAUDE.md` (`Test`, `Dynamixel`, `Ro
 | Project | Role |
 |---|---|
 | `RobotDomain` | Shared foundation: geometry, links, joints, structures, motion, behavior, timing. |
-| `MaydayDomain` | Hexapod structure, legs, postures, joint limits, kinematics, motion planning. |
 | `Dynamixel` | Actuator adapter, register/unit conversions, driver, communication bus. |
-| `ManualBehavior` | Mayday behavior controllers, terminal-driven and automated (sway). |
-| `Robots` | Mayday robot assembly and factories. |
-| `Main` | Mayday executable and composition root. **Starts real hardware.** |
-| `MaydayDataAccess` | Mayday persistence, e.g. leg posture-by-position maps. |
+| `Mayday\Mayday` | Mayday's hexapod structure, legs, postures, joint limits, kinematics and motion planning (`Domain`), behavior controllers (`Behaviors`), persistence such as leg posture-by-position maps (`DataAccess`), robot assembly and factories (`Robots`), and the executable and composition root. **Starts real hardware.** |
 | `Generic` | Shared utilities and terminal abstractions; independent of robot layers. |
 | `Test` | Main xUnit project (`Unit`, `Integration`, `Utilities`). |
 | `TestSupport` | Shared test infrastructure for every test project: tier attributes, test configuration and user secrets, shared assertions and test doubles. |
@@ -51,7 +47,7 @@ A separate, local Claude Code session reviews each pull request and posts a comm
 
 ## Hard rules
 
-- **Physical hardware:** `Main`, `EllieMain` and tests marked `PhysicalRobotFact`/`PhysicalRobotTheory` can move a real robot. Run them only after the user confirms the robot, port and operating conditions in this conversation. The one standing exception is the pre-push gate: the operator's `MAYDAY_ROBOT_IS_CLEAR_TO_MOVE=True` in the TestSupport user secrets is their confirmation for it, so a `git push` of code may move the robot. Never set, change or work around that flag, and never `--no-verify` a push. Verify motion and driver changes with simulation, echo joints or hardware-independent tests.
+- **Physical hardware:** `Mayday/Mayday`, `EllieMain` and tests marked `PhysicalRobotFact`/`PhysicalRobotTheory` can move a real robot. Run them only after the user confirms the robot, port and operating conditions in this conversation. The one standing exception is the pre-push gate: the operator's `MAYDAY_ROBOT_IS_CLEAR_TO_MOVE=True` in the TestSupport user secrets is their confirmation for it, so a `git push` of code may move the robot. Never set, change or work around that flag, and never `--no-verify` a push. Verify motion and driver changes with simulation, echo joints or hardware-independent tests.
 - **Safety limits:** preserve joint limits, velocity limits and other motion constraints when changing motion or driver behavior.
 - **Units:** represent physical quantities with `UnitsNet` types (`Angle`, `Length`, `RotationalSpeed`), never bare numbers.
 - **Focus:** keep each change to its task; leave unrelated formatting, renames and restructuring for their own change.
@@ -63,15 +59,15 @@ Dependencies point inward toward stable abstractions:
 
 ```mermaid
 flowchart LR
-  Composition["Main / Robots / EllieMain<br/>(composition roots)"] --> Behavior["ManualBehavior / Ellie behaviors"]
-  Composition --> Adapters["Dynamixel / DataAccess"]
-  Behavior --> RobotSpecific["MaydayDomain / Ellie structures"]
+  Composition["Mayday Program.cs and Robots / EllieMain<br/>(composition roots)"] --> Behavior["Mayday Behaviors / Ellie behaviors"]
+  Composition --> Adapters["Dynamixel / Mayday DataAccess"]
+  Behavior --> RobotSpecific["Mayday Domain / Ellie structures"]
   RobotSpecific --> Core["RobotDomain"]
   Adapters --> Core
 ```
 
 - `RobotDomain` and `Generic` stay free of robot-specific, startup and hardware-library dependencies. Mayday and Ellie share `RobotDomain` contracts and never reference each other's structure. See [architecture map](docs/architecture/README.md) and its documented exceptions.
-- **Composition roots** (`Main\Program.cs`, `Robots` factories, `Ellie\EllieMain\Program.cs`) construct concrete implementations and own lifecycle resources. Pass dependencies explicitly through constructors; keep hardware initialization in composition roots.
+- **Composition roots** (`Mayday\Mayday\Program.cs`, the factories in `Mayday\Mayday\Robots`, `Ellie\EllieMain\Program.cs`) construct concrete implementations and own lifecycle resources. Pass dependencies explicitly through constructors; keep hardware initialization in composition roots.
 - **Public surface:** types at a namespace root are that namespace's public API. Put implementation details in an `Internal` namespace/folder, and depend only on another namespace's root types. Place each type beside the concept it models.
 - Before adding a project reference, check whether an existing abstraction already provides the dependency.
 

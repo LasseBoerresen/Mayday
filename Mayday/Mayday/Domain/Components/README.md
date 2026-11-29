@@ -141,7 +141,7 @@ The front and back mounts are yawed 0.125 revolutions (45 degrees), which is bel
 
 ## Related ADRs
 
-[Stable abstractions](../../docs/adr/0001-stable-robot-abstractions.md).
+[Stable abstractions](../../../../docs/adr/0001-stable-robot-abstractions.md).
 
 ## Related Findings
 

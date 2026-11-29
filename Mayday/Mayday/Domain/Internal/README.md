@@ -35,7 +35,7 @@ left leg as the reference side is a guide for now, not a fixed rule.
 - `currentPosture` is not mirrored: the same joint values place the mirrored
   leg's tip at the mirror of where they place the original leg's tip, so
   closeness between postures is unchanged
-  ([ADR 0013](../../docs/adr/0013-right-legs-reverse-coxa-and-mirrored-posture-lookup.md)).
+  ([ADR 0013](../../../../docs/adr/0013-right-legs-reverse-coxa-and-mirrored-posture-lookup.md)).
 - Only `Y` is negated; `X` and `Z` of the tip position pass through.
 
 Types in an `Internal` namespace should also have `internal` accessibility.

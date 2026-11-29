@@ -3,7 +3,7 @@
 ## Overview
 
 Unit tests for the `Thorax` record of
-[MaydayDomain.Components](../../../../MaydayDomain/Components/README.md)
+[MaydayDomain.Components](../../../../Mayday/Mayday/Domain/Components/README.md)
 (namespace `Test.Unit.MaydayDomain.Components`). One test so far; the thorax
 mount geometry and `ViewedFrom` are tested in
 [Test/Unit/Components](../../Components/README.md).
