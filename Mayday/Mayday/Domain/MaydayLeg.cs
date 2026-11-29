@@ -6,7 +6,7 @@ using RobotDomain.Structures;
 using RobotDomain.Time;
 using UnitsNet;
 
-namespace MaydayDomain;
+namespace Mayday.Domain;
 
 public class MaydayLeg
 {

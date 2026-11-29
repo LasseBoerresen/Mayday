@@ -1,6 +1,6 @@
 using Dynamixel;
 using LanguageExt;
-using MaydayDomain;
+using Mayday.Domain;
 using RobotDomain.Geometry;
 using RobotDomain.Structures;
 using Test.Unit;

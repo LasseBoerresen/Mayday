@@ -1,7 +1,7 @@
 ﻿using UnitsNet;
 using static System.Math;
 
-namespace MaydayDomain.MotionPlanning;
+namespace Mayday.Domain.MotionPlanning;
 
 public class InverseLegKinematicsOutput
 {

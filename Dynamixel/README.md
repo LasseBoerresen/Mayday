@@ -225,7 +225,7 @@ Opening ports and enabling/moving motors are explicit hardware actions; do not r
 
 ## Related Findings
 
-[MaydayDomain reference](../knowledge/findings/mayday-domain-hardware-reference.md), [Right coxa direction mismatch](../knowledge/findings/right-coxa-direction-mismatch.md).
+[Mayday.Domain reference](../knowledge/findings/mayday-domain-hardware-reference.md), [Right coxa direction mismatch](../knowledge/findings/right-coxa-direction-mismatch.md).
 
 ## Related Root Causes
 

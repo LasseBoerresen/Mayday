@@ -3,12 +3,12 @@
 ## Overview
 
 Everything about Mayday's physical components (namespace
-`MaydayDomain.Components`). A component need not be hardware itself: the
+`Mayday.Domain.Components`). A component need not be hardware itself: the
 namespace is meant to span one coherent set of types that are about the
 physical parts of the robot, including their identity, state and assembly.
 
 Today it holds only the thorax and the leg sections, with their mount
-geometry. The rest still lives at the [MaydayDomain](../README.md) root (see
+geometry. The rest still lives at the [Mayday.Domain](../README.md) root (see
 Planned scope).
 
 ## Responsibility
@@ -18,7 +18,7 @@ Model Mayday's physical components and the types focused on them. Currently: hex
 ## Planned scope
 
 These types are about the components and belong here, but still live at the
-`MaydayDomain` root. Moving them is an idea, not done and not scheduled. It is
+`Mayday.Domain` root. Moving them is an idea, not done and not scheduled. It is
 part of the [planned namespace layout](../README.md#planned-namespace-layout).
 
 | Types | How they relate to the components |
@@ -41,7 +41,7 @@ namespaces.
 
 ## Interface
 
-All types are in namespace `MaydayDomain.Components`. Translations are in
+All types are in namespace `Mayday.Domain.Components`. Translations are in
 meters and yaws in revolutions: the values go through the
 `Xyz(double, double, double)` and `Rpy(double, double, double)` constructors.
 
@@ -106,7 +106,7 @@ Physical leg sections used by Mayday structure and kinematics.
 
 ## Dependencies
 
-Part of `MaydayDomain`; shared geometry from `RobotDomain`.
+Part of `Mayday.Domain`; shared geometry from `RobotDomain`.
 
 ## Dependency Rules
 
@@ -137,7 +137,7 @@ The front and back mounts are yawed 0.125 revolutions (45 degrees), which is bel
 ## Verification
 
 - Run: `dotnet test Test\Test.csproj --filter "FullyQualifiedName~Test.Unit.MaydayDomain.Components|FullyQualifiedName~Test.Unit.Components.ThoraxTests"`
-  (the `ViewedFrom` tests are in `Test.Unit.Components.ThoraxTests`, outside the `MaydayDomain` test namespace).
+  (the `ViewedFrom` tests are in `Test.Unit.Components.ThoraxTests`, outside the `Mayday.Domain` test namespace).
 
 ## Related ADRs
 

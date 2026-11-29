@@ -1,8 +1,8 @@
 ﻿using Generic;
-using MaydayDomain.Components;
+using Mayday.Domain.Components;
 using RobotDomain.Structures;
 
-namespace MaydayDomain;
+namespace Mayday.Domain;
 
 /// <summary>
 /// Factory class for assembling a complex MaydayStructure

@@ -1,11 +1,11 @@
-# MaydayDataAccess
+# DataAccess
 
 ## Overview
 
-Mayday's persistence adapter. It implements `MaydayDomain`'s
+Mayday's persistence adapter. It implements `Mayday.Domain`'s
 `LegPostureByPositionMapRepo` with a JSON file, and ships the posture map the
-robot uses, `DefaultLegPostureByPositionMap.json`. `Main` loads that map at
-startup and hands it to the `Robots` factory; the integration tests load the
+robot uses, `DefaultLegPostureByPositionMap.json`. `Program.cs` loads that map at
+startup and hands it to the `Mayday.Robots` factory; the integration tests load the
 same copy.
 
 ## Responsibility
@@ -18,19 +18,19 @@ Persist and map Mayday leg posture-by-position data.
 
 ## Interface
 
-Namespace `MaydayDataAccess`.
+Namespace `Mayday.DataAccess`.
 
 ### `LegPostureByPositionMapFileRepo`
 
 Loads and stores a `LegPostureByPositionMap` as a JSON file.
 `LegPostureByPositionMapFileRepo(FileInfo mapFileInfo)`, implements
-`MaydayDomain.LegPostureByPositionMapRepo`. File:
+`Mayday.Domain.LegPostureByPositionMapRepo`. File:
 `LegPostureByPositionMapFileRepo.cs`.
 
 | Member | What it does |
 |---|---|
 | `DefaultMapFileName` | `"DefaultLegPostureByPositionMap.json"`, the file name of the map the robot uses. |
-| `ForDefaultMapIn(DirectoryInfo)` | A repo for `DefaultMapFileName` in that directory. `Main` and the tests' `TestObjectMother` pass `AppContext.BaseDirectory`. |
+| `ForDefaultMapIn(DirectoryInfo)` | A repo for `DefaultMapFileName` in that directory. `Program.cs` and the tests' `TestObjectMother` pass `AppContext.BaseDirectory`. |
 | `Load()` | Reads the whole file and returns it as a `LegPostureByPositionMap` (at runtime a `LegPostureByPositionMapDictImpl` backed by a frozen dictionary). |
 | `Store(LegPostureByPositionMapDictImpl)` | Writes the map to the file as indented JSON, sorted by tip position. |
 
@@ -70,7 +70,7 @@ JSON string keys converted to units-aware position keys and frozen lookup maps.
 
 ## Dependencies
 
-`MaydayDomain`, `RobotDomain`, and the `LanguageExt.Sys` package (referenced
+`Mayday.Domain`, `RobotDomain`, and the `LanguageExt.Sys` package (referenced
 by `Mayday.csproj`, but not used directly by this namespace's code).
 The `Map` extension on sequences comes from `Generic`, reached through
 `RobotDomain`.
@@ -123,7 +123,7 @@ The application supplies the file path and owns file availability.
 
 JSON object keys are strings; do not deserialize directly into complex coordinate keys. See [posture lookups that silently keep the current posture](../../../knowledge/pitfalls/posture-map-silent-fallback.md).
 
-`Main` calls `Load` without handling its exceptions (a `TODO` in
+`Program.cs` calls `Load` without handling its exceptions (a `TODO` in
 `CreateMaydayRobotFactory`), so a missing or invalid map stops startup.
 
 The map is rebuilt by hand: the skipped, `Tier=Manual` test

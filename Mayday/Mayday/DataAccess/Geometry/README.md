@@ -12,11 +12,11 @@ Convert domain coordinates to and from serialized JSON map keys.
 
 ## Public APIs
 
-None outside `MaydayDataAccess`: `XyzDao` is `internal`.
+None outside `Mayday.DataAccess`: `XyzDao` is `internal`.
 
 ## Interface
 
-Namespace `MaydayDataAccess.Geometry`.
+Namespace `Mayday.DataAccess.Geometry`.
 
 ### `XyzDao`
 
@@ -36,7 +36,7 @@ JSON object keys must be strings, while domain positions retain units.
 
 ## Dependencies
 
-`MaydayDataAccess` and `RobotDomain.Geometry`.
+`Mayday.DataAccess` and `RobotDomain.Geometry`.
 
 ## Dependency Rules
 

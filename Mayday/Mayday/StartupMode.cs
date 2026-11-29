@@ -1,4 +1,4 @@
-﻿namespace Main;
+﻿namespace Mayday;
 
 public enum StartupMode
 {

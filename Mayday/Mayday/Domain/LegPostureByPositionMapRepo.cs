@@ -1,7 +1,7 @@
 ﻿using LanguageExt;
 using RobotDomain.Geometry;
 
-namespace MaydayDomain;
+namespace Mayday.Domain;
 
 public interface LegPostureByPositionMapRepo
 {

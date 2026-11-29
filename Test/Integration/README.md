@@ -24,8 +24,8 @@ placement rule in [Test/CLAUDE.md](../CLAUDE.md):
 |---|---|---|
 | [Dynamixel](./Dynamixel/README.md) | `NativeSerialPortCommunicationBus` goal-position writes on all 18 servos; servo Drive Mode direction bit against the Mayday model. | `Tier=Physical` only |
 | [Main](./Main/README.md) | `MaydayLegTests` (link transforms; tip sweep) and `MaydayRobotTests` (start and stop of two robots), on the real robot. | `Tier=Physical`, `Tier=Manual` |
-| [MaydayDomain](./MaydayDomain/README.md) | Lean, tip moves and body-frame link transforms of an echo `DefaultMaydayStructure`, echo-leg tip placement, and the manual tips-forward test on the robot. | hardware-free, `Tier=Manual` |
-| [MaydayDomain/Base](./MaydayDomain/Base/README.md) | `TestObjectMother`: neutral and default posture maps, echo structures and legs. | no tests |
+| [Mayday.Domain](./MaydayDomain/README.md) | Lean, tip moves and body-frame link transforms of an echo `DefaultMaydayStructure`, echo-leg tip placement, and the manual tips-forward test on the robot. | hardware-free, `Tier=Manual` |
+| [Mayday.Domain/Base](./MaydayDomain/Base/README.md) | `TestObjectMother`: neutral and default posture maps, echo structures and legs. | no tests |
 | [Robots](./Robots/README.md), [Robots/Base](./Robots/Base/README.md) | `TestObjectMother.MaydayRobotFactory`, the real hardware factory. | no tests |
 
 ## Key Concepts
@@ -55,7 +55,7 @@ opening it.
 
 Physical tests here do not release the serial adapter, except
 `RotationDirectionOnRobotTests` (which closes its bus) and the manual test in
-`MaydayDomain` (which disposes its joint factory but not the bus). Only one
+`Mayday.Domain` (which disposes its joint factory but not the bus). Only one
 owner can open the adapter, so run each physical method in its own process, as
 `gate.ps1 -Physical` does
 ([MAY-81: Need: Mayday physical tests release the robot's port, so they all pass in one test process](https://linear.app/mayday-robot/issue/MAY-81)).

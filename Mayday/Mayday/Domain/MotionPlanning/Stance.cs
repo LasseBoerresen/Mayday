@@ -1,8 +1,8 @@
-﻿using MaydayDomain.Components;
+﻿using Mayday.Domain.Components;
 using RobotDomain.Geometry;
 using UnitsNet;
 
-namespace MaydayDomain.MotionPlanning;
+namespace Mayday.Domain.MotionPlanning;
 
 /// <summary>
 /// Pure geometry for the static part of a motion, meaning the stance radius and

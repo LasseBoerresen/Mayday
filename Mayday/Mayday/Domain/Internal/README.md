@@ -1,14 +1,14 @@
-# MaydayDomain internals
+# Domain internals
 
 ## Overview
 
-The types of `MaydayDomain` that code outside the project must not use
-(namespace `MaydayDomain.Internal`). Grouping them in one namespace keeps the
+The types of `Mayday.Domain` that code outside the project must not use
+(namespace `Mayday.Domain.Internal`). Grouping them in one namespace keeps the
 project's API surface small and makes explicit which types are internal.
 
 Inside the project the repository's namespace rule still applies: another
-namespace, such as `MaydayDomain.MotionPlanning`, depends only on the root
-types of `MaydayDomain`, not on the types here. That rule is stricter than
+namespace, such as `Mayday.Domain.MotionPlanning`, depends only on the root
+types of `Mayday.Domain`, not on the types here. That rule is stricter than
 `internal` accessibility, which only closes the project boundary.
 
 The namespace is recent and holds one type so far.

@@ -1,4 +1,4 @@
-﻿namespace ManualBehavior;
+﻿namespace Mayday.Behaviors;
 
 public enum PostureCommand
 {

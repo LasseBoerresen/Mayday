@@ -1,4 +1,4 @@
-# ManualBehavior
+# Behaviors
 
 ## Overview
 
@@ -19,17 +19,17 @@ into postures, tip movements or motion goals for the motion planner.
 
 ## Interface
 
-All types are in namespace `ManualBehavior`. Each controller implements
+All types are in namespace `Mayday.Behaviors`. Each controller implements
 `RobotDomain.Behavior.BehaviorController`, whose single method `Start()` runs
 the behavior on the calling thread and returns `Unit` when it ends. The
-`Robots` factory `MaydayRobotFactory` constructs them; `MaydayRobot.Start()`
+`Mayday.Robots` factory `MaydayRobotFactory` constructs them; `MaydayRobot.Start()`
 calls `Start()` and `MaydayRobot.Stop()` cancels the token they watch, which
 also stops the joint driver (see Invariants).
 
 | Controller | Kind | Driven by | Factory method |
 |---|---|---|---|
-| `SwayBehaviorController` | Automated | A periodic schedule | `CreateWithSwayBehavior` (`Main`'s `Run` mode) |
-| `BabyLegsBehaviorController` | Automated | A loop of random kicks | `CreateWithBabyLegsBehaviorController` (`Main`'s `Train` mode) |
+| `SwayBehaviorController` | Automated | A periodic schedule | `CreateWithSwayBehavior` (`Program.cs`'s `Run` mode) |
+| `BabyLegsBehaviorController` | Automated | A loop of random kicks | `CreateWithBabyLegsBehaviorController` (`Program.cs`'s `Train` mode) |
 | `TerminalPostureBehaviorController` | Manual | Commands typed in a `Terminal` | `CreateWithTerminalPostureBehaviorController` |
 
 ### Automated behaviors
@@ -141,12 +141,12 @@ sequencing, sway goal (random lean pulled towards standing still).
 
 ## Dependencies
 
-`MaydayDomain` (`MaydayMotionPlanner`, `MaydayLegPosture`, `Motion`,
+`Mayday.Domain` (`MaydayMotionPlanner`, `MaydayLegPosture`, `Motion`,
 `MaydayStructureSet`), `RobotDomain` (`BehaviorController`,
 `TerminalBehaviorController`, `PeriodicScheduler`, `FatalErrorHandler`,
 `Timed`, `Transform`, `Xyz`, `LinkName`), `Generic` (`Terminal`, through
 `RobotDomain`'s reference), `UnitsNet` and the `LanguageExt.Sys` package.
-No code here uses `MaydayDataAccess`.
+No code here uses `Mayday.DataAccess`.
 
 ## Dependency Rules
 
@@ -212,7 +212,7 @@ wake-up. Its wake-up, `TerminalPostureBehaviorController` and
 
 ## Architectural Constraints
 
-Avoid constructing concrete actuator hardware inside controllers; `Robots` composes dependencies.
+Avoid constructing concrete actuator hardware inside controllers; `Mayday.Robots` composes dependencies.
 
 ## Common Pitfalls
 

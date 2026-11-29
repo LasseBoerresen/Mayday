@@ -4,7 +4,7 @@ using Tensorflow;
 using Tensorflow.Keras.Engine;
 using Tensorflow.NumPy;
 
-namespace MaydayDomain.MotionPlanning;
+namespace Mayday.Domain.MotionPlanning;
 
 public class InverseLegKinematicsNeuralNetwortTensorflowNetImpl 
     : InverseLegKinematicsNeuralNetwork

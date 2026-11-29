@@ -30,8 +30,8 @@ The shared assertions `TestObjectFactory` and `TestId` live in
 | [Components](./Components/README.md) | `Link`/`Attachment` wiring and `Thorax.ViewedFrom`; the `TheoryData<TestInput>` pattern. |
 | [Dynamixel](./Dynamixel/README.md) | `StepAngle`, `DynamixelRotationalSpeed`, `Driver`, `DynamixelJointFactory`, `PeriodicallyBatchedJointDriver`. |
 | [Generic](./Generic/README.md) | `UnitsNetExtensions.IsAlmostEqualSingleRotation`. |
-| [MaydayDataAccess](./MaydayDataAccess/README.md) | `LegPostureByPositionMapFileRepo` with the JSON maps in `TestData`. |
-| [MaydayDomain](./MaydayDomain/README.md) | `DefaultMaydayStructure`, `MaydayLeg`, posture maps, `Thorax`, `Stance`. |
+| [Mayday.DataAccess](./MaydayDataAccess/README.md) | `LegPostureByPositionMapFileRepo` with the JSON maps in `TestData`. |
+| [Mayday.Domain](./MaydayDomain/README.md) | `DefaultMaydayStructure`, `MaydayLeg`, posture maps, `Thorax`, `Stance`. |
 | [RobotDomain](./RobotDomain/README.md) | Geometry, motion plans, `PeriodicScheduler`; the `FakeJoint` test double. |
 | [Robots](./Robots/README.md) | `MaydayRobotFactory.CreateWithSwayBehavior`. |
 | [Utilities](./Utilities/README.md) | `HumanVerifier` from `TestSupport`. |
@@ -58,7 +58,7 @@ Keep ordinary unit tests independent of real devices. No unit test carries
 which opens the FTDI adapter (serial number `FT2H2YMW`) to set its latency
 when the adapter is plugged in, without moving the robot.
 
-The only `Tier=Manual` test, `MaydayDataAccess`'s map rebuilder, is also
+The only `Tier=Manual` test, `Mayday.DataAccess`'s map rebuilder, is also
 skipped; it keeps the trait so the pre-push gate does not fail on the skip.
 No unit test is quarantined.
 
@@ -71,7 +71,7 @@ and 0.01 rev (3.6°). A test that needs finer checks passes its own `precision`,
 - `PeriodicScheduler`, used by `RobotDomain/Time` and `Dynamixel` tests, sets
   the test process to high priority and 1 ms Windows timer resolution for the
   rest of the run, and runs a busy-waiting loop thread.
-- `MaydayDataAccess` tests read their JSON maps from the output directory.
+- `Mayday.DataAccess` tests read their JSON maps from the output directory.
 - `Robots/Mayday` opens and closes the FTDI adapter when it is plugged in.
 - Otherwise none: no serial port, user secrets or windows.
 

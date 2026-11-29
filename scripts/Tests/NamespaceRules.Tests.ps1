@@ -52,12 +52,12 @@ Describe 'Mayday namespace rules' {
     It 'GivenConfig_WhenItsRulesAreRead_ThenItDeniesExactlyTheDirectionsTheFormerProjectsForbade' {
         # Given
         $expected = @(
-            'MaydayDomain.* -> Main', 'MaydayDomain.* -> ManualBehavior.*', 'MaydayDomain.* -> MaydayDataAccess.*',
-            'MaydayDomain.* -> Robots.*', 'MaydayDomain.* -> Dynamixel.*',
-            'ManualBehavior.* -> Main', 'ManualBehavior.* -> MaydayDataAccess.*', 'ManualBehavior.* -> Robots.*',
-            'ManualBehavior.* -> Dynamixel.*',
-            'MaydayDataAccess.* -> Main', 'MaydayDataAccess.* -> ManualBehavior.*', 'MaydayDataAccess.* -> Robots.*',
-            'Robots.* -> Main'
+            'Mayday.Domain.* -> Mayday', 'Mayday.Domain.* -> Mayday.Behaviors.*', 'Mayday.Domain.* -> Mayday.DataAccess.*',
+            'Mayday.Domain.* -> Mayday.Robots.*', 'Mayday.Domain.* -> Dynamixel.*',
+            'Mayday.Behaviors.* -> Mayday', 'Mayday.Behaviors.* -> Mayday.DataAccess.*', 'Mayday.Behaviors.* -> Mayday.Robots.*',
+            'Mayday.Behaviors.* -> Dynamixel.*',
+            'Mayday.DataAccess.* -> Mayday', 'Mayday.DataAccess.* -> Mayday.Behaviors.*', 'Mayday.DataAccess.* -> Mayday.Robots.*',
+            'Mayday.Robots.* -> Mayday'
         )
 
         # When

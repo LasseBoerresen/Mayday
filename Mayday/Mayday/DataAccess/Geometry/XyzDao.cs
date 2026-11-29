@@ -2,7 +2,7 @@
 using RobotDomain.Geometry;
 using UnitsNet;
 
-namespace MaydayDataAccess.Geometry;
+namespace Mayday.DataAccess.Geometry;
 
 internal readonly record struct XyzDao(double X, double Y, double Z)
 {

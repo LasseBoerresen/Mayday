@@ -1,9 +1,9 @@
 using System.Collections;
 using Generic;
 using RobotDomain.Time;
-using static MaydayDomain.MaydayLegId;
+using static Mayday.Domain.MaydayLegId;
 
-namespace MaydayDomain;
+namespace Mayday.Domain;
 
 public record MaydayStructureSet<T>(T RF, T RC, T RB, T LF, T LC, T LB) : IEnumerable<T>
 {

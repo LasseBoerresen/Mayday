@@ -6,20 +6,20 @@
 <NsDepCopConfig>
   <Allowed From="*" To="*" />
   <!-- Domain: nothing above it, no hardware -->
-  <Disallowed From="MaydayDomain.*" To="Main" />
-  <Disallowed From="MaydayDomain.*" To="ManualBehavior.*" />
-  <Disallowed From="MaydayDomain.*" To="MaydayDataAccess.*" />
-  <Disallowed From="MaydayDomain.*" To="Robots.*" />
-  <Disallowed From="MaydayDomain.*" To="Dynamixel.*" />
+  <Disallowed From="Mayday.Domain.*" To="Mayday" />
+  <Disallowed From="Mayday.Domain.*" To="Mayday.Behaviors.*" />
+  <Disallowed From="Mayday.Domain.*" To="Mayday.DataAccess.*" />
+  <Disallowed From="Mayday.Domain.*" To="Mayday.Robots.*" />
+  <Disallowed From="Mayday.Domain.*" To="Dynamixel.*" />
   <!-- Behavior: domain only; infrastructure through ports -->
-  <Disallowed From="ManualBehavior.*" To="Main" />
-  <Disallowed From="ManualBehavior.*" To="MaydayDataAccess.*" />
-  <Disallowed From="ManualBehavior.*" To="Robots.*" />
-  <Disallowed From="ManualBehavior.*" To="Dynamixel.*" />
+  <Disallowed From="Mayday.Behaviors.*" To="Mayday" />
+  <Disallowed From="Mayday.Behaviors.*" To="Mayday.DataAccess.*" />
+  <Disallowed From="Mayday.Behaviors.*" To="Mayday.Robots.*" />
+  <Disallowed From="Mayday.Behaviors.*" To="Dynamixel.*" />
   <!-- Data access: Dynamixel stays allowed, as the old references allowed it; no code uses it -->
-  <Disallowed From="MaydayDataAccess.*" To="Main" />
-  <Disallowed From="MaydayDataAccess.*" To="ManualBehavior.*" />
-  <Disallowed From="MaydayDataAccess.*" To="Robots.*" />
-  <!-- Robots: everything except the composition root's namespace -->
-  <Disallowed From="Robots.*" To="Main" />
+  <Disallowed From="Mayday.DataAccess.*" To="Mayday" />
+  <Disallowed From="Mayday.DataAccess.*" To="Mayday.Behaviors.*" />
+  <Disallowed From="Mayday.DataAccess.*" To="Mayday.Robots.*" />
+  <!-- Robots: everything except the root namespace, which holds StartupMode -->
+  <Disallowed From="Mayday.Robots.*" To="Mayday" />
 </NsDepCopConfig>

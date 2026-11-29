@@ -1,9 +1,9 @@
-﻿using MaydayDomain.MotionPlanning;
+﻿using Mayday.Domain.MotionPlanning;
 using RobotDomain.Geometry;
 using RobotDomain.Structures;
 using RobotDomain.Time;
 
-namespace MaydayDomain;
+namespace Mayday.Domain;
 
 public interface MaydayStructure
 {

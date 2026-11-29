@@ -1,5 +1,5 @@
 ﻿using AwesomeAssertions;
-using Robots;
+using Mayday.Robots;
 using Test.Integration.Robots.Base;
 using Xunit;
 

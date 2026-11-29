@@ -1,4 +1,4 @@
-﻿using MaydayDomain;
+﻿using Mayday.Domain;
 using MaydayTestObjectMother = Test.Integration.MaydayDomain.Base.TestObjectMother;
 using Moq;
 using RobotDomain.Geometry;

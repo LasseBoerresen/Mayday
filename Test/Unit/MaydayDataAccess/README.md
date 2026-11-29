@@ -1,9 +1,9 @@
-# MaydayDataAccess unit tests
+# Mayday.DataAccess unit tests
 
 ## Overview
 
 Unit tests for `LegPostureByPositionMapFileRepo` of
-[MaydayDataAccess](../../../Mayday/Mayday/DataAccess/README.md)
+[Mayday.DataAccess](../../../Mayday/Mayday/DataAccess/README.md)
 (namespace `Test.Unit.MaydayDataAccess`): loading a leg posture-by-position map
 from a JSON file. The class also holds a by-hand builder of a new map.
 

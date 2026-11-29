@@ -5,7 +5,7 @@
 The `Mayday/Mayday` project: the whole Mayday robot application in one
 executable, like `Ellie/EllieMain` for Ellie. Each of its folders holds one
 namespace (see [Folders](#folders)); this README covers the executable and its
-composition root, which sit at the project root (namespace `Main` and the
+composition root, which sit at the project root (namespace `Mayday` and the
 top-level statements in `Program.cs`).
 
 The composition root It loads the leg posture map,
@@ -49,7 +49,7 @@ statements in `Program.cs`. In order, it:
 
 #### `StartupMode`
 
-Names the behavior the executable starts. Enum in namespace `Main`:
+Names the behavior the executable starts. Enum in namespace `Mayday`:
 `Run` (0), `Train` (1). File: `StartupMode.cs`.
 
 #### `mayday_startup_mode`
@@ -81,10 +81,10 @@ the output directory of each referencing project.
 
 | Folder | Namespace | What it holds |
 |---|---|---|
-| [Domain](./Domain/README.md) | `MaydayDomain` and its sub-namespaces | Hexapod structure, legs, postures, joint limits, kinematics, motion planning. |
-| [Behaviors](./Behaviors/README.md) | `ManualBehavior` | Behavior controllers, terminal-driven and automated. |
-| [DataAccess](./DataAccess/README.md) | `MaydayDataAccess`, `MaydayDataAccess.Geometry` | The leg posture-by-position map file. |
-| [Robots](./Robots/README.md) | `Robots`, `Robots.Base` | The robot factory and `MaydayRobot`. |
+| [Domain](./Domain/README.md) | `Mayday.Domain` and its sub-namespaces | Hexapod structure, legs, postures, joint limits, kinematics, motion planning. |
+| [Behaviors](./Behaviors/README.md) | `Mayday.Behaviors` | Behavior controllers, terminal-driven and automated. |
+| [DataAccess](./DataAccess/README.md) | `Mayday.DataAccess`, `Mayday.DataAccess.Geometry` | The leg posture-by-position map file. |
+| [Robots](./Robots/README.md) | `Mayday.Robots`, `Mayday.Robots.Base` | The robot factory and `MaydayRobot`. |
 
 ## Key Concepts
 
@@ -92,8 +92,8 @@ the output directory of each referencing project.
 
 ## Dependencies
 
-`Program.cs` uses `Robots` (`MaydayRobotFactory`, `MaydayRobot`),
-`MaydayDataAccess` (`LegPostureByPositionMapFileRepo`), `RobotDomain`
+`Program.cs` uses `Mayday.Robots` (`MaydayRobotFactory`, `MaydayRobot`),
+`Mayday.DataAccess` (`LegPostureByPositionMapFileRepo`), `RobotDomain`
 (`FailFastFatalErrorHandler`) and the `LanguageExt.Sys` package.
 `Mayday.csproj` references the projects `Dynamixel`, `Generic` and
 `RobotDomain`, and the packages its namespaces use: `LanguageExt.Sys`,
@@ -114,10 +114,10 @@ and both types:
 
 | From | Must not use |
 |---|---|
-| `MaydayDomain` and its sub-namespaces | `Main`, `ManualBehavior`, `MaydayDataAccess`, `Robots`, `Dynamixel` |
-| `ManualBehavior` | `Main`, `MaydayDataAccess`, `Robots`, `Dynamixel` |
-| `MaydayDataAccess` and `MaydayDataAccess.Geometry` | `Main`, `ManualBehavior`, `Robots` |
-| `Robots` and `Robots.Base` | `Main` |
+| `Mayday.Domain` and its sub-namespaces | `Mayday`, `Mayday.Behaviors`, `Mayday.DataAccess`, `Mayday.Robots`, `Dynamixel` |
+| `Mayday.Behaviors` | `Mayday`, `Mayday.DataAccess`, `Mayday.Robots`, `Dynamixel` |
+| `Mayday.DataAccess` and `Mayday.DataAccess.Geometry` | `Mayday`, `Mayday.Behaviors`, `Mayday.Robots` |
+| `Mayday.Robots` and `Mayday.Robots.Base` | `Mayday` (the root namespace, which holds `StartupMode`) |
 
 These are the directions the former projects' references forbade, plus three
 they allowed but no code used: behavior using data access, and domain or
@@ -174,7 +174,7 @@ Fatal errors in the robot's periodic tasks end the process
   high-resolution Windows timer (`HighResolutionWindowsTimerSetting`).
 - `Run` moves the robot: it sits, stands wide, then sways on a periodic
   schedule. `Train` sets the neutral posture, then kicks the legs in a loop.
-- `Start()` blocks the main thread. Nothing in `Main` cancels the robot, calls
+- `Start()` blocks the main thread. Nothing in `Program.cs` cancels the robot, calls
   `MaydayRobot.Stop()` or disposes the joint factory, so the behavior runs and
   the port stays open until the process is ended.
 - `Train` builds and compiles a TensorFlow.NET model and prints its summary to
@@ -196,7 +196,7 @@ Starting the executable can open a port and move real actuators.
 
 - Run: `dotnet build Mayday\Mayday\Mayday.csproj`. No hardware-free test covers
   `Program.cs` or `StartupMode`.
-- The factory methods `Main` calls have tests in `Test`.
+- The factory methods `Program.cs` calls have tests in `Test`.
   `dotnet test Test\Test.csproj --filter "FullyQualifiedName~Test.Unit.Robots"`
   calls `CreateWithSwayBehavior` but never runs the returned effect, so it
   checks little. It does not move the robot or open the serial port, but it is
@@ -205,7 +205,7 @@ Starting the executable can open a port and move real actuators.
   adapter is plugged in. `Test.Integration.Main.MaydayRobotTests`,
   despite its namespace, tests `MaydayRobotFactory` and `MaydayRobot`; its
   tests are `PhysicalRobotFact` and move the robot.
-- Running `Main` itself moves the robot: run it only after the operator
+- Running `Mayday/Mayday` itself moves the robot: run it only after the operator
   confirms the robot, port and operating conditions.
 
 ## Related ADRs

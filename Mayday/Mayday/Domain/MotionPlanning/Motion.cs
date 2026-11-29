@@ -1,7 +1,7 @@
 ﻿using RobotDomain.Geometry;
 using UnitsNet;
 
-namespace MaydayDomain.MotionPlanning;
+namespace Mayday.Domain.MotionPlanning;
 
 /// <param name="Twist">Movement away from the current spot.</param>
 /// <param name="Lean">Pose of the thorax relative to the ground.</param>

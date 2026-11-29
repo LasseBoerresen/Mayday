@@ -4,7 +4,7 @@ using RobotDomain.Motion;
 using RobotDomain.Structures;
 using RobotDomain.Time;
 
-namespace MaydayDomain.MotionPlanning;
+namespace Mayday.Domain.MotionPlanning;
 
 public interface MaydayMotionPlanner : MotionPlanner<Motion>
 {

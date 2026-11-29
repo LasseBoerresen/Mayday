@@ -1,8 +1,8 @@
 ﻿using Generic.Terminals;
 using JetBrains.Annotations;
 using LanguageExt;
-using Robots;
-using Robots.Base;
+using Mayday.Robots;
+using Mayday.Robots.Base;
 using Test.Integration.Robots;
 using Test.Integration.Robots.Base;
 using Test.Utilities;

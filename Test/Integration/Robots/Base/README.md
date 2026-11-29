@@ -15,7 +15,7 @@ Builds a `MaydayRobotFactory` for tests. Class `internal` in namespace
 
 | Member | What it does |
 |---|---|
-| `MaydayRobotFactory` | A new `MaydayRobotFactory` with the neutral map (`Test.Integration.MaydayDomain.Base.TestObjectMother.LegPostureByPositionMap`, see [MaydayDomain/Base](../../MaydayDomain/Base/README.md)) and a `FailFastFatalErrorHandler`. |
+| `MaydayRobotFactory` | A new `MaydayRobotFactory` with the neutral map (`Test.Integration.MaydayDomain.Base.TestObjectMother.LegPostureByPositionMap`, see [Mayday.Domain/Base](../../MaydayDomain/Base/README.md)) and a `FailFastFatalErrorHandler`. |
 
 Users: `Test.Integration.Main.MaydayRobotTests` ([Main](../../Main/README.md))
 and `Test/Unit/Robots/Mayday/MaydayDayRobotFactoryTests.cs`.

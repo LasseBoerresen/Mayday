@@ -1,6 +1,6 @@
 ﻿using AwesomeAssertions;
-using MaydayDataAccess;
-using MaydayDomain;
+using Mayday.DataAccess;
+using Mayday.Domain;
 using RobotDomain.Geometry;
 using Xunit;
 using Xunit.Abstractions;

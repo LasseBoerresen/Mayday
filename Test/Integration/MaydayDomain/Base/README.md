@@ -1,10 +1,10 @@
-# MaydayDomain integration test object mother
+# Mayday.Domain integration test object mother
 
 ## Overview
 
 Builders for the leg posture maps and echo structures that integration tests
-use with [MaydayDomain](../../../../Mayday/Mayday/Domain/README.md) and
-[MaydayDataAccess](../../../../Mayday/Mayday/DataAccess/README.md). It holds no tests.
+use with [Mayday.Domain](../../../../Mayday/Mayday/Domain/README.md) and
+[Mayday.DataAccess](../../../../Mayday/Mayday/DataAccess/README.md). It holds no tests.
 
 ## Interface
 
@@ -22,7 +22,7 @@ marker interface `Test.Unit.Base.TestObjectMother`. File: `TestObjectMother.cs`.
 | `CreateEchoLegWithDefaultMap(legId)` | A new `MaydayLeg` for `legId` from `MaydayLegFactory` with `EchoJointFactory` joints and the default map. |
 
 All members are `internal static`. Users: the tests in
-[MaydayDomain](../README.md), [Dynamixel](../../Dynamixel/README.md),
+[Mayday.Domain](../README.md), [Dynamixel](../../Dynamixel/README.md),
 [Main](../../Main/README.md), [Robots/Base](../../Robots/Base/README.md), and
 unit tests in `Test/Unit/MaydayDomain`.
 

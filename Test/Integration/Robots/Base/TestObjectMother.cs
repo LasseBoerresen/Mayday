@@ -1,4 +1,4 @@
-﻿using Robots;
+﻿using Mayday.Robots;
 using RobotDomain.Time;
 
 namespace Test.Integration.Robots.Base;

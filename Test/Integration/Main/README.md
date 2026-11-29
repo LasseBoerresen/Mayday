@@ -4,7 +4,7 @@
 
 Physical tests that assemble Mayday the way the composition root does:
 [Robots](../../../Mayday/Mayday/Robots/README.md) factories and
-[MaydayDomain](../../../Mayday/Mayday/Domain/README.md) structures over real
+[Mayday.Domain](../../../Mayday/Mayday/Domain/README.md) structures over real
 [Dynamixel](../../../Dynamixel/README.md) joints. Despite the namespace, no
 test here uses a type from [Main](../../../Mayday/Mayday/README.md); every test moves
 the robot.
@@ -20,7 +20,7 @@ types: `DynamixelJointFactory`, `MaydayLegFactory`, `MaydayStructureFactory`,
 
 | Test | What it checks |
 |---|---|
-| `GivenLegWithJointsAtZero_WhenGetLinkTransform_ThenReturnsExpected` (`[PhysicalRobotTheory]`, rows from `TestObjectFactory.DataFor_GivenLegWithJointsAtZero_WhenGetLinkTransform_ThenReturnsExpected`) | Sets `MaydayLegPosture.Neutral` over 1 s, waits 1 s, and compares the LF leg's transform of each link from `GetTransformsOf`, which is in the body frame, with the leg-frame row placed at the LF mount (`Thorax.LeftFrontTransform + row`), within 1 cm and 0.01 rev. Its echo prediction is in [MaydayDomain](../MaydayDomain/README.md). |
+| `GivenLegWithJointsAtZero_WhenGetLinkTransform_ThenReturnsExpected` (`[PhysicalRobotTheory]`, rows from `TestObjectFactory.DataFor_GivenLegWithJointsAtZero_WhenGetLinkTransform_ThenReturnsExpected`) | Sets `MaydayLegPosture.Neutral` over 1 s, waits 1 s, and compares the LF leg's transform of each link from `GetTransformsOf`, which is in the body frame, with the leg-frame row placed at the LF mount (`Thorax.LeftFrontTransform + row`), within 1 cm and 0.01 rev. Its echo prediction is in [Mayday.Domain](../MaydayDomain/README.md). |
 | `GivenTipsAtStanceWidth_WhenMoveAllTipsDownThenUp_ThenAllTipsMoveVertically` (`[ManualRobotFact]`) | Sets all tips with `SetTipPositionsForLegs` to (0.125, 0, z) m, in 1 cm steps of 0.125 s: z from 0.18 m down to about −0.21 m, then from −0.22 m up to about 0.17 m (each loop stops before its bound), then asserts the human confirms all six tips moved straight down about 40 cm and back up. |
 
 ### `MaydayRobotTests`
@@ -44,7 +44,7 @@ is not observed by the test.
   `MAYDAY_HUMAN_IS_PRESENT` = `True`. Neither checks that the robot is
   connected.
 - Both classes use the neutral map (`LegPostureByPositionMap` of
-  [MaydayDomain/Base](../MaydayDomain/Base/README.md)), which finds a posture
+  [Mayday.Domain/Base](../MaydayDomain/Base/README.md)), which finds a posture
   only for the origin. The manual tip test therefore depends on posture
   lookups the neutral map cannot answer
   ([pitfall](../../../knowledge/pitfalls/posture-map-silent-fallback.md)).

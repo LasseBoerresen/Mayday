@@ -1,6 +1,6 @@
 using AwesomeAssertions;
 using JetBrains.Annotations;
-using MaydayDomain;
+using Mayday.Domain;
 using RobotDomain.Geometry;
 using Xunit;
 

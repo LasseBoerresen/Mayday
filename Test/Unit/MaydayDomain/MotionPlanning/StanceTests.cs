@@ -1,10 +1,10 @@
-using MaydayDomain;
-using MaydayDomain.Components;
-using MaydayDomain.MotionPlanning;
+using Mayday.Domain;
+using Mayday.Domain.Components;
+using Mayday.Domain.MotionPlanning;
 using RobotDomain.Geometry;
 using UnitsNet;
 using Xunit;
-using static MaydayDomain.MaydayLegId;
+using static Mayday.Domain.MaydayLegId;
 
 namespace Test.Unit.MaydayDomain.MotionPlanning;
 

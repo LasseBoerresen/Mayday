@@ -2,10 +2,10 @@
 using RobotDomain.Time;
 using LanguageExt.Common;
 using LanguageExt.Sys.Live;
-using Main;
-using MaydayDataAccess;
-using Robots;
-using Robots.Base;
+using Mayday;
+using Mayday.DataAccess;
+using Mayday.Robots;
+using Mayday.Robots.Base;
 
 Main().Run(Runtime.New())
     .ThrowIfFail();

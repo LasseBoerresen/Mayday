@@ -4,7 +4,7 @@
 
 Builds a runnable Mayday robot: it wires the Dynamixel joints, the default
 hexapod structure, a motion planner and one behavior controller into a
-`MaydayRobot` that can be started and stopped. `Main` calls it at startup and
+`MaydayRobot` that can be started and stopped. `Program.cs` calls it at startup and
 the tests in `Test` call it to drive the real robot.
 
 ## Responsibility
@@ -13,7 +13,7 @@ Assemble Mayday structures, planners, behavior, and actuator factory into a runn
 
 Robots knows what Mayday is made of, not how it is used: it does not know
 which program starts it, from where its configuration comes or how the
-process runs. That is why it is a namespace of its own, apart from `Main`,
+process runs. That is why it is a namespace of its own, apart from the composition root in `Program.cs`,
 which faces the outside world.
 
 ## Public APIs
@@ -25,7 +25,7 @@ which faces the outside world.
 ### `MaydayRobotFactory`
 
 Creates Mayday robots, each with its own hardware connection. Class in
-namespace `Robots`. File: `MaydayRobotFactory.cs`.
+namespace `Mayday.Robots`. File: `MaydayRobotFactory.cs`.
 
 Constructor: `(LegPostureByPositionMap LegPostureByPositionMap,
 FatalErrorHandler fatalErrorHandler)`. The map goes to every leg; the handler
@@ -56,14 +56,14 @@ holds it (see Invariants), so it does not give a second robot.
 |---|---|---|---|
 | `CreateWithTerminalPostureBehaviorController(Terminal, TimeProvider)` | `TrackingMaydayMotionPlanner` | `TerminalPostureBehaviorController`, reading commands from the `Terminal` | Tests only |
 | `CreateWithBabyLegsBehaviorController(TimeProvider)` | `StepByStepLearningMaydayMotionPlanner` with `InverseLegKinematicsNeuralNetwortTensorflowNetImpl` | `BabyLegsBehaviorController` | `Main` (`Train`), tests |
-| `CreateWithSwayBehavior(TimeProvider)` | `TrackingMaydayMotionPlanner` | `SwayBehaviorController` | `Main` (`Run`), tests |
+| `CreateWithSwayBehavior(TimeProvider)` | `TrackingMaydayMotionPlanner` | `SwayBehaviorController` | `Program.cs` (`Run`), tests |
 
-The behaviors are described in [ManualBehavior](../Behaviors/README.md).
+The behaviors are described in [Mayday.Behaviors](../Behaviors/README.md).
 
 ### `MaydayRobot`
 
 A composed robot: starts its behavior and stops it. Class in namespace
-`Robots.Base`. File: `Base/MaydayRobot.cs`.
+`Mayday.Robots.Base`. File: `Base/MaydayRobot.cs`.
 
 Constructor: `(BehaviorController behaviorController, CancellationTokenSource
 cancelTokenSource)`.
@@ -81,12 +81,12 @@ Concrete composition, cancellation token ownership, alternative behavior configu
 
 ## Dependencies
 
-`ManualBehavior` directly and its transitive domain/adapter/data-access
+`Mayday.Behaviors` directly and its transitive domain/adapter/data-access
 dependencies. The code uses `Dynamixel` (`DynamixelJointFactory`),
-`MaydayDomain` (`LegPostureByPositionMap` and the leg, structure and planner
+`Mayday.Domain` (`LegPostureByPositionMap` and the leg, structure and planner
 types), `RobotDomain` (`BehaviorController`, `FatalErrorHandler`), `Generic`
 (`Terminal`) and `LanguageExt` (`Eff`, `Unit`). `MaydayRobotFactory.cs` has a
-`using MaydayDataAccess;` that no code uses. `Main` (`Program.cs`) and `Test`
+`using Mayday.DataAccess;` that no code uses. `Program.cs` and `Test`
 use it.
 
 ## Dependency Rules
@@ -96,7 +96,7 @@ Compose concrete objects here rather than in the shared domain.
 Take everything that depends on how the robot is used as a constructor or
 method parameter: today the leg posture map, the `FatalErrorHandler`, the
 `TimeProvider` and the `Terminal`. Startup IO and process concerns belong in
-the caller (`Main`): reading files, environment variables and launch
+the caller (`Program.cs`): reading files, environment variables and launch
 settings, choosing the behavior, and how the process blocks and ends. The
 actuator hardware is the exception today: every factory method creates the
 Dynamixel joints itself through `DynamixelJointFactory.Create`, and with them
@@ -114,7 +114,7 @@ another adapter or the normal process priority through this namespace.
   end within one 20 ms period, and the behavior ends after its current step,
   which for the terminal robot means after the next input line. It is not an
   emergency stop: the robot holds its last commanded position (see
-  [ManualBehavior invariants](../Behaviors/README.md#invariants)).
+  [Mayday.Behaviors invariants](../Behaviors/README.md#invariants)).
 - A stopped robot cannot be restarted: the token stays cancelled, so its joint
   driver no longer writes to the servos.
 - Every run of a factory effect opens the serial port again and creates a new

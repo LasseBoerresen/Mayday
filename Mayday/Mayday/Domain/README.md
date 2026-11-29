@@ -1,4 +1,4 @@
-# MaydayDomain
+# Domain
 
 ## Overview
 
@@ -16,7 +16,7 @@ Mayday's hexapod structure, leg geometry, posture, limits, kinematics, and motio
 
 ## Interface
 
-All types are in namespace `MaydayDomain`. Each heading below is one type; the
+All types are in namespace `Mayday.Domain`. Each heading below is one type; the
 line under it says what the type is for, and the table lists what a caller can
 do with it.
 
@@ -247,7 +247,7 @@ the postures whose tip lands in it. Record. File:
 #### `LegPostureByPositionMapRepo`
 
 The interface for storing a map: `Load()` and
-`Store(LegPostureByPositionMapDictImpl)`. Implemented outside this namespace, in `MaydayDataAccess`.
+`Store(LegPostureByPositionMapDictImpl)`. Implemented outside this namespace, in `Mayday.DataAccess`.
 File: `LegPostureByPositionMapRepo.cs`.
 
 ## Key Concepts
@@ -262,7 +262,7 @@ Six leg IDs, coxa/femur/tibia links, joint limits, posture-to-tip position mappi
 
 Keep shared robot concepts in `RobotDomain`; trace the existing hardware reference before changing it.
 
-The domain declares the contracts it needs and outer layers implement them: actuators come in as a `JointFactory` (implemented by `Dynamixel`, or by `EchoJointFactory` for hardware-free use), and stored posture maps through `LegPostureByPositionMapRepo` (implemented by `MaydayDataAccess`). Composition roots wire the implementations in.
+The domain declares the contracts it needs and outer layers implement them: actuators come in as a `JointFactory` (implemented by `Dynamixel`, or by `EchoJointFactory` for hardware-free use), and stored posture maps through `LegPostureByPositionMapRepo` (implemented by `Mayday.DataAccess`). Composition roots wire the implementations in.
 
 ## Invariants
 
@@ -298,9 +298,14 @@ A leg's links are ordered coxa motor, coxa, femur motor, femur, tibia motor, tib
 
 ## Architectural Constraints
 
-`MaydayDomain` must not use `Dynamixel`. Its old project reference to `Dynamixel` was a [documented exception](../../../knowledge/findings/mayday-domain-hardware-reference.md) and went away with the merge into `Mayday/Mayday`.
+`Mayday.Domain` must not use `Dynamixel`; the build fails if it does ([namespace rules](../README.md#namespace-rules)). The former `MaydayDomain` project's reference to `Dynamixel` was a [documented exception](../../../knowledge/findings/mayday-domain-hardware-reference.md) and went away with the merge into `Mayday/Mayday`.
 
 ## Planned namespace layout
+
+Re-laying out Mayday's namespaces in Ellie's shape is a non-goal of the
+[MAY-59 design](../../../docs/designs/may-59-project-structure.md#non-goals) that
+moved this code into `Mayday/Mayday`; it can follow type by type as the
+stricter namespace rules land.
 
 An idea for where the root types should go. Nothing below is done or
 scheduled; today all of these types sit in the root namespace.

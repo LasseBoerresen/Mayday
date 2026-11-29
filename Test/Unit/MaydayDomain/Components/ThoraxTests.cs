@@ -1,4 +1,4 @@
-﻿using MaydayDomain.Components;
+﻿using Mayday.Domain.Components;
 using RobotDomain.Geometry;
 using Xunit;
 

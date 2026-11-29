@@ -2,14 +2,14 @@
 using RobotDomain.Time;
 using Generic.Terminals;
 using LanguageExt;
-using ManualBehavior;
-using MaydayDataAccess;
-using MaydayDomain;
-using MaydayDomain.MotionPlanning;
+using Mayday.Behaviors;
+using Mayday.DataAccess;
+using Mayday.Domain;
+using Mayday.Domain.MotionPlanning;
 using RobotDomain.Behavior;
-using Robots.Base;
+using Mayday.Robots.Base;
 
-namespace Robots;
+namespace Mayday.Robots;
 
 public class MaydayRobotFactory(LegPostureByPositionMap LegPostureByPositionMap, FatalErrorHandler fatalErrorHandler)
 {
