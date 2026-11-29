@@ -61,10 +61,3 @@ static Eff<MaydayRobotFactory> CreateMaydayRobotFactory<RT>()
 
     return Eff<MaydayRobotFactory>.Pure(new(legPostureByPositionMap, new FailFastFatalErrorHandler()));
 }
-
-Unit PrintErrorToConsole(Error error)
-{
-    Console.WriteLine(error.ToString());
-    
-    return Unit.Default;
-}
