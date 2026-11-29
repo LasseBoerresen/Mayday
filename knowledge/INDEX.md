@@ -65,6 +65,7 @@ Start here before significant work. Read [CLAUDE.md](../CLAUDE.md), the affected
 - [The model and the robot disagreed on the right coxa direction (resolved, ADR 0013)](findings/right-coxa-direction-mismatch.md)
 - [Worktrees share the main checkout's hooks](findings/absolute-hooks-path-shared-by-worktrees.md)
 - [Claude Code background tasks and hooks](findings/claude-code-background-tasks-and-hooks.md)
+- [$PSScriptRoot is empty in a script's parameter defaults under Windows PowerShell](findings/psscriptroot-empty-in-param-defaults.md)
 
 ## Recent Lessons Learned
 
@@ -76,6 +77,7 @@ Start here before significant work. Read [CLAUDE.md](../CLAUDE.md), the affected
 
 ## Recently Completed Tasks
 
+- [Mayday has Ellie's project structure, with namespace rules checked (MAY-59)](task-summaries/may-59-project-structure.md)
 - [Quarantine cleanup and right-leg mirroring (MAY-75, MAY-77, MAY-78, MAY-79)](task-summaries/quarantine-cleanup-and-right-leg-mirroring.md)
 - [Physical pre-push gate (MAY-80)](task-summaries/physical-pre-push-gate.md)
 - [Lean test and manual robot tests](task-summaries/lean-test-and-manual-robot-tests.md)
