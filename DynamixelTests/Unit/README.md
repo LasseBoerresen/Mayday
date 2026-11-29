@@ -51,7 +51,8 @@ File: `DriverTests.cs`.
 ### `NativeSerialPortCommunicationBusTests`
 
 Checks what `NativeSerialPortCommunicationBus` reports from the SDK's
-communication results, on `FakeDynamixelPort` (`FakeDynamixelPort.cs`), a
+communication results, and that a failed transfer other than a ping is only
+logged, on `FakeDynamixelPort` (`FakeDynamixelPort.cs`), a
 `DynamixelPort` in which every actuator answers except the IDs in `SilentIds`,
 whose transfers time out (`COMM_RX_TIMEOUT`, -3001).
 File: `NativeSerialPortCommunicationBusTests.cs`.
@@ -62,6 +63,9 @@ File: `NativeSerialPortCommunicationBusTests.cs`.
 | `GivenActuatorAnswers_WhenPing_ThenReturnsTrue` | `Ping` returns `true` for an actuator that answers. |
 | `GivenActuatorAnswersWithHardwareAlert_WhenPing_ThenReturnsTrue` | An answer with the hardware alert bit (bit 7) set in its error byte still counts as answered. |
 | `GivenOtherActuatorDoesNotAnswer_WhenPing_ThenReturnsTrue` | Another silent actuator does not make the ping of an answering one fail. |
+| `GivenActuatorDoesNotAnswer_WhenWriteToIt_ThenDoesNotThrow` | A single write to a silent actuator only logs the failure. |
+| `GivenActuatorDoesNotAnswer_WhenReadFromIt_ThenDoesNotThrow` | A single read from a silent actuator only logs the failure. |
+| `GivenActuatorAnswersWithHardwareAlert_WhenGroupWriteGoalPositions_ThenDoesNotThrow` | A group write of goal positions while the last status packet reports a hardware alert only logs it. |
 
 ### `DynamixelJointFactoryTests`
 

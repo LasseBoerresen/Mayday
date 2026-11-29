@@ -56,6 +56,50 @@ public class NativeSerialPortCommunicationBusTests
     }
 
     [Fact]
+    public void GivenActuatorDoesNotAnswer_WhenWriteToIt_ThenDoesNotThrow()
+    {
+        // Given
+        _port.SilentIds.Add(_id);
+        var bus = CreateBus();
+
+        // When
+        var write = () => bus.Write(_id, ControlRegister.TorqueEnable, 1);
+
+        // Then
+        write.Should().NotThrow();
+    }
+
+    [Fact]
+    public void GivenActuatorDoesNotAnswer_WhenReadFromIt_ThenDoesNotThrow()
+    {
+        // Given
+        _port.SilentIds.Add(_id);
+        var bus = CreateBus();
+
+        // When
+        var read = () => bus.Read(_id, ControlRegister.PresentPosition);
+
+        // Then
+        read.Should().NotThrow();
+    }
+
+    [Fact]
+    public void GivenActuatorAnswersWithHardwareAlert_WhenGroupWriteGoalPositions_ThenDoesNotThrow()
+    {
+        // Given
+        _port.RxPacketErrorOfAnswers = 0b1000_0000;
+        var bus = CreateBus();
+
+        // When
+        var write = () => bus.Write(
+            new Dictionary<Id, uint> { [_id] = StepAngle.StepCenter, [new Id(2)] = StepAngle.StepCenter },
+            ControlRegister.GoalPosition);
+
+        // Then
+        write.Should().NotThrow();
+    }
+
+    [Fact]
     public void GivenOtherActuatorDoesNotAnswer_WhenPing_ThenReturnsTrue()
     {
         // Given
