@@ -13,5 +13,12 @@ public interface CommunicationBus : IDisposable
     public void Write(Id id, ControlRegister cr, uint value);
     public uint Read(Id id, ControlRegister cr);
     public void Reboot(Id id);
+    /// <summary>
+    /// Sends a ping to the actuator with <paramref name="id"/>.
+    /// </summary>
+    /// <returns>
+    /// Whether the actuator answered. An answer that reports an actuator error, such as a hardware alert, still counts
+    /// as answered.
+    /// </returns>
     public bool Ping(Id id);
 }

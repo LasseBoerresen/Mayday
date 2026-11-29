@@ -4,9 +4,10 @@
 
 Unit tests of the `Dynamixel` actuator adapter
 ([production README](../../Dynamixel/README.md)): unit conversions, the
-`Driver`, `DynamixelJointFactory`, and `PeriodicallyBatchedJointDriver` (from
-`RobotDomain.Motion`) running on a `Driver`. The bus is a Moq mock of
-`CommunicationBus`, so no serial port is opened.
+`Driver`, `DynamixelJointFactory`, `PeriodicallyBatchedJointDriver` (from
+`RobotDomain.Motion`) running on a `Driver`, and
+`NativeSerialPortCommunicationBus` over a fake port. The other tests' bus is a
+Moq mock of `CommunicationBus`, so no serial port is opened.
 
 ## Interface
 
@@ -44,6 +45,21 @@ File: `DriverTests.cs`.
 |---|---|
 | `GivenDriveMode_WhenInitializeWithRotationDirection_ThenWritesExpectedDriveMode` (theory, `TheoryData<TestInput>`) | Whatever Drive Mode the servo reports, `Initialize` writes `0b0001` for `RotationDirection.Reverse` and `0b0000` for `Forward` to `ControlRegister.DriveMode`, once: the direction bit is set and the time-based-profile and torque-on-goal bits are cleared. |
 
+### `NativeSerialPortCommunicationBusTests`
+
+Checks what `NativeSerialPortCommunicationBus` reports from the SDK's
+communication results, on `FakeDynamixelPort` (`FakeDynamixelPort.cs`), a
+`DynamixelPort` in which every actuator answers except the IDs in `SilentIds`,
+whose transfers time out (`COMM_RX_TIMEOUT`, -3001).
+File: `NativeSerialPortCommunicationBusTests.cs`.
+
+| Test | What it checks |
+|---|---|
+| `GivenActuatorDoesNotAnswer_WhenPing_ThenReturnsFalse` | `Ping` returns `false` for a silent actuator. |
+| `GivenActuatorAnswers_WhenPing_ThenReturnsTrue` | `Ping` returns `true` for an actuator that answers. |
+| `GivenActuatorAnswersWithHardwareAlert_WhenPing_ThenReturnsTrue` | An answer with the hardware alert bit (bit 7) set in its error byte still counts as answered. |
+| `GivenOtherActuatorDoesNotAnswer_WhenPing_ThenReturnsTrue` | Another silent actuator does not make the ping of an answering one fail. |
+
 ### `DynamixelJointFactoryTests`
 
 Checks that joints from `DynamixelJointFactory` delegate to the `JointDriver`.
@@ -70,7 +86,8 @@ File: `PeriodicallyBatchedJointDriverTests.cs`.
 
 ## Invariants
 
-- No test opens a port: every `Driver` gets a `Mock<CommunicationBus>`. Every
+- No test opens a port: every `Driver` gets a `Mock<CommunicationBus>`, and
+  every `NativeSerialPortCommunicationBus` a `FakeDynamixelPort`. Every
   test that calls `Initialize` sets its `Ping` to return `true`, so
   `Initialize` does not reboot. The `failingBusMock` of
   `GivenBusReadThrows_WhenDriverRuns_ThenFatalErrorHandlerReceivesTheException`

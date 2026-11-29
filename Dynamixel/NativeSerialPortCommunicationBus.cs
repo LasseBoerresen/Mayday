@@ -180,16 +180,8 @@ public class NativeSerialPortCommunicationBus : CommunicationBus
         {
             _port.Ping(id);
 
-            try
-            {
-                CheckCommunicationResults(nameof(Ping), id, Option<ControlRegister>.None);
-            }
-            catch (Exception e)
-            {
-                return false;
-            }
-
-            return true;
+            // The actuator answered when its status packet arrived, even if that packet reports an error.
+            return CheckCommunicationResults(nameof(Ping), id, Option<ControlRegister>.None);
         }
     }
 
@@ -226,10 +218,14 @@ public class NativeSerialPortCommunicationBus : CommunicationBus
         }
     }
 
+    /// <summary>
+    /// Logs a failed transfer or an error in the received status packet, without throwing.
+    /// </summary>
+    /// <returns>Whether the last transfer succeeded, that is whether its packets were sent and any answer arrived.</returns>
     /// <remarks>
     /// Must be used withing the lock of the original communication
     /// </remarks>
-    void CheckCommunicationResults(
+    bool CheckCommunicationResults(
         string mode, // TODO mode should clearly not be a string, but TransmissionMode, write or read. 
         Option<Id> id = default,
         Option<ControlRegister> cr = default,
@@ -250,8 +246,10 @@ public class NativeSerialPortCommunicationBus : CommunicationBus
 
         var lastRxPacketError = _port.LastRxPacketError();
         if (lastRxPacketError != CommunicationSuccessCode)
-            WriteLine($"{DateTime.UtcNow}: RxPacketError != SuccessCode: " + errorMessage + _port.DescribeRxPacketError(lastRxPacketError));    
+            WriteLine($"{DateTime.UtcNow}: RxPacketError != SuccessCode: " + errorMessage + _port.DescribeRxPacketError(lastRxPacketError));
             // throw new(errorMessage + _port.DescribeRxPacketError(lastRxPacketError));
+
+        return lastTxRxResult == CommunicationSuccessCode;
     }
     
     static Eff<Unit> OpenPort(PortNumber portNumber)
