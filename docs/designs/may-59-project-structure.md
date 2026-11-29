@@ -1,7 +1,7 @@
 # Mayday has Ellie's project structure, with namespace rules checked on every build
 
 *   **Author:** LB
-*   **Status:** Proposed
+*   **Status:** Implemented ([ADR 0016](../adr/0016-projects-are-deployment-units-and-namespaces-are-checked.md))
 *   **Date:** 2026-11-29
 *   **Issue:** [MAY-59: Mayday and Ellie have a cleaner project structure before continuing features.](https://linear.app/mayday-robot/issue/MAY-59/mayday-and-ellie-have-a-cleaner-project-structure-before-continuing)
 
