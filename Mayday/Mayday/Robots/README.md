@@ -5,7 +5,7 @@
 Builds a runnable Mayday robot: it wires the Dynamixel joints, the default
 hexapod structure, a motion planner and one behavior controller into a
 `MaydayRobot` that can be started and stopped. `Program.cs` calls it at startup and
-the tests in `Test` call it to drive the real robot.
+the tests in `MaydayTests` call it to drive the real robot.
 
 ## Responsibility
 
@@ -86,7 +86,7 @@ dependencies. The code uses `Dynamixel` (`DynamixelJointFactory`),
 `Mayday.Domain` (`LegPostureByPositionMap` and the leg, structure and planner
 types), `RobotDomain` (`BehaviorController`, `FatalErrorHandler`), `Generic`
 (`Terminal`) and `LanguageExt` (`Eff`, `Unit`). `MaydayRobotFactory.cs` has a
-`using Mayday.DataAccess;` that no code uses. `Program.cs` and `Test`
+`using Mayday.DataAccess;` that no code uses. `Program.cs` and `MaydayTests`
 use it.
 
 ## Dependency Rules
@@ -164,7 +164,7 @@ Treat factory methods returning `Eff<MaydayRobot>` as potentially hardware-affec
 ## Verification
 
 - Run: `dotnet build Mayday\Mayday\Mayday.csproj`.
-- `dotnet test Test\Test.csproj --filter "FullyQualifiedName~Test.Unit.Robots"`
+- `dotnet test Mayday\MaydayTests\MaydayTests.csproj --filter "FullyQualifiedName~Test.Unit.Robots"`
   runs `MaydayDayRobotFactoryTests`, which calls `CreateWithSwayBehavior` but
   never runs the returned effect, so its assertion inside `Map` never runs and
   it checks only that creating the effect does not throw. It opens the FTDI

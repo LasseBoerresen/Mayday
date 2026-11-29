@@ -23,11 +23,13 @@ BeforeAll {
     function Invoke-Gate(
         [string] $Configuration = 'Release',
         [string] $Build = 'param($c) Add-Content -Path ''LOG'' -Value "build $c"',
-        [string] $Test = 'param($c) Add-Content -Path ''LOG'' -Value "test $c"',
+        [string] $Test = 'param($p, $c) Add-Content -Path ''LOG'' -Value "test $c"',
+        [string[]] $Projects = @('Only/OnlyTests.csproj'),
         [switch] $Force) {
         $forceArg = if ($Force) { '-Force' } else { '' }
+        $projectsArg = ($Projects | ForEach-Object { "'$_'" }) -join ','
         $body = @"
-& '$script:Gate' -RepoRoot '$script:Repo' -Configuration $Configuration $forceArg ``
+& '$script:Gate' -RepoRoot '$script:Repo' -Configuration $Configuration $forceArg -TestProjects $projectsArg ``
     -BuildCommand { $Build } -TestCommand { $Test } -ScriptTestCommand { }
 exit `$LASTEXITCODE
 "@.Replace('LOG', $script:Log)
@@ -65,12 +67,12 @@ Describe 'gate.ps1' {
         $other = Join-Path $TestDrive "other-$([guid]::NewGuid().ToString('N'))"
         git init -q $other
         $otherGitDir = Join-Path $other '.git'
-        $test = 'param($c) Add-Content -Path ''LOG'' -Value "git_dir=$env:GIT_DIR"'.Replace('LOG', $script:Log)
+        $test = 'param($p, $c) Add-Content -Path ''LOG'' -Value "git_dir=$env:GIT_DIR"'.Replace('LOG', $script:Log)
 
         # When
         $result = Invoke-Wrapper @"
 `$env:GIT_DIR = '$otherGitDir'
-& '$script:Gate' -RepoRoot '$script:Repo' -BuildCommand { } -TestCommand { $test } -ScriptTestCommand { }
+& '$script:Gate' -RepoRoot '$script:Repo' -TestProjects 'Only/OnlyTests.csproj' -BuildCommand { } -TestCommand { $test } -ScriptTestCommand { }
 exit `$LASTEXITCODE
 "@
 
@@ -189,16 +191,38 @@ exit `$LASTEXITCODE
 
     It 'GivenFailingTests_WhenRun_ThenExitsNonZero' {
         # When
-        $result = Invoke-Gate -Test 'param($c) cmd /c exit 1'
+        $result = Invoke-Gate -Test 'param($p, $c) cmd /c exit 1'
 
         # Then
         $result.ExitCode | Should -Be 1
         $result.Output | Should -Match 'FAILED'
     }
 
+    It 'GivenSeveralTestProjectsAndTheFirstFails_WhenRun_ThenRunsEveryProjectAndFailsNamingIt' {
+        # When
+        $result = Invoke-Gate -Projects 'A/ATests.csproj', 'B/BTests.csproj' `
+            -Test 'param($p, $c) Add-Content -Path ''LOG'' -Value "test $p $c"; if ($p -like ''A/*'') { cmd /c exit 1 }'
+
+        # Then
+        $result.ExitCode | Should -Not -Be 0
+        Get-Steps | Should -Be @('build Release', 'test A/ATests.csproj Release', 'test B/BTests.csproj Release')
+        $result.Output | Should -Match 'Failed in: A/ATests\.csproj'
+        $result.Output | Should -Not -Match 'FAILED.*B/BTests'
+    }
+
+    It 'GivenSeveralTestProjectsThatPass_WhenRun_ThenRunsEachWithItsProject' {
+        # When
+        $result = Invoke-Gate -Projects 'A/ATests.csproj', 'B/BTests.csproj' `
+            -Test 'param($p, $c) Add-Content -Path ''LOG'' -Value "test $p $c"'
+
+        # Then
+        $result.ExitCode | Should -Be 0
+        Get-Steps | Should -Be @('build Release', 'test A/ATests.csproj Release', 'test B/BTests.csproj Release')
+    }
+
     It 'GivenFailedRun_WhenRerunOnUnchangedTree_ThenDoesNotSkip' {
         # Given
-        Invoke-Gate -Test 'param($c) cmd /c exit 1' | Out-Null
+        Invoke-Gate -Test 'param($p, $c) cmd /c exit 1' | Out-Null
 
         # When
         $result = Invoke-Gate
@@ -213,7 +237,7 @@ exit `$LASTEXITCODE
         $env:MAYDAY_ROBOT_IS_CLEAR_TO_MOVE = 'True'
         try {
             # When
-            Invoke-Gate -Test 'param($c) Add-Content -Path ''LOG'' -Value "robot=$env:MAYDAY_ROBOT_IS_CLEAR_TO_MOVE"' | Out-Null
+            Invoke-Gate -Test 'param($p, $c) Add-Content -Path ''LOG'' -Value "robot=$env:MAYDAY_ROBOT_IS_CLEAR_TO_MOVE"' | Out-Null
         }
         finally { Remove-Item Env:MAYDAY_ROBOT_IS_CLEAR_TO_MOVE }
 
@@ -271,16 +295,18 @@ Describe 'gate.ps1 -Physical' {
         # child process can call them; they log every run, so a test can see which filters ran and in which order.
         $script:FakeList = Join-Path $TestDrive 'fake-list.ps1'
         Set-Content -Path $script:FakeList -Value @'
-param($Configuration, $Filter, $Scenario)
+param($Project, $Configuration, $Filter, $Scenario)
 $scenarioData = Get-Content -Path $Scenario -Raw | ConvertFrom-Json
-@($scenarioData.lists.$Filter) | Where-Object { $_ }
+$key = "$Project|$Filter"
+$listed = if ($scenarioData.lists.PSObject.Properties.Name -contains $key) { $scenarioData.lists.$key } else { $scenarioData.lists.$Filter }
+@($listed) | Where-Object { $_ }
 $exit = $scenarioData.listExits.$Filter
 if ($exit) { exit $exit }
 '@
         $script:FakeRun = Join-Path $TestDrive 'fake-run.ps1'
         Set-Content -Path $script:FakeRun -Value @'
-param($Configuration, $Filter, $ResultsFile, $Scenario, $Log)
-Add-Content -Path $Log -Value "run $Filter robot=$env:MAYDAY_ROBOT_IS_CLEAR_TO_MOVE"
+param($Project, $Configuration, $Filter, $ResultsFile, $Scenario, $Log)
+Add-Content -Path $Log -Value "run $Filter project=$Project file=$(Split-Path -Leaf $ResultsFile) robot=$env:MAYDAY_ROBOT_IS_CLEAR_TO_MOVE"
 $results = @((Get-Content -Path $Scenario -Raw | ConvertFrom-Json).runs.$Filter) | Where-Object { $_ }
 New-Item -ItemType Directory -Force -Path (Split-Path $ResultsFile) | Out-Null
 $rows = $results | ForEach-Object { "<UnitTestResult testName=`"$($_.name)`" outcome=`"$($_.outcome)`" />" }
@@ -325,19 +351,21 @@ exit 0
             [string] $Connected = '$global:LASTEXITCODE = 0',
             [string] $Ratchet = '$global:LASTEXITCODE = 0',
             [string] $Prelude = '',
-            [string] $Redirect = '') {
+            [string] $Redirect = '',
+            [string[]] $Projects = @('Only/OnlyTests.csproj')) {
             $scenarioFile = Join-Path $TestDrive "scenario-$([guid]::NewGuid().ToString('N')).json"
             $Scenario | ConvertTo-Json -Depth 5 | Set-Content -Path $scenarioFile
+            $projectsArg = ($Projects | ForEach-Object { "'$_'" }) -join ','
             Invoke-Wrapper @"
 $Prelude
-& '$script:Gate' -RepoRoot '$script:Repo' -Physical ``
+& '$script:Gate' -RepoRoot '$script:Repo' -Physical -TestProjects $projectsArg ``
     -BuildCommand { param(`$c) Add-Content -Path '$script:Log' -Value "build `$c" } ``
     -ScriptTestCommand { } ``
     -RatchetCommand { $Ratchet } ``
     -ClearToMoveCommand { $ClearToMove } ``
     -ConnectedCommand { $Connected } ``
-    -ListTestsCommand { param(`$c, `$f) & '$script:FakeList' `$c `$f '$scenarioFile' } ``
-    -TestRunCommand { param(`$c, `$f, `$r) & '$script:FakeRun' `$c `$f `$r '$scenarioFile' '$script:Log' } $Redirect
+    -ListTestsCommand { param(`$p, `$c, `$f) & '$script:FakeList' `$p `$c `$f '$scenarioFile' } ``
+    -TestRunCommand { param(`$p, `$c, `$f, `$r) & '$script:FakeRun' `$p `$c `$f `$r '$scenarioFile' '$script:Log' } $Redirect
 exit `$LASTEXITCODE
 "@
         }
@@ -423,6 +451,42 @@ exit `$LASTEXITCODE
 
         # When
         $result = Invoke-PhysicalGate $scenario
+
+        # Then
+        $result.ExitCode | Should -Not -Be 0
+        $result.Output | Should -Match 'No physical test is listed'
+        Get-Runs | Should -BeNullOrEmpty
+    }
+
+    It 'GivenTwoProjectsAndOnlyTheSecondListsAPhysicalTest_WhenRun_ThenRunsItWithItsProjectAndPasses' {
+        # Given: most test projects have no physical test
+        $scenario = New-Scenario
+        $scenario.lists[$script:PhysicalList] = @()
+        $scenario.lists[$script:QuarantinedPhysicalList] = @()
+        $scenario.lists["B/BTests.csproj|$script:PhysicalList"] = @('T.Bus.Moves')
+
+        # When
+        $result = Invoke-PhysicalGate $scenario -Projects 'A/ATests.csproj', 'B/BTests.csproj'
+
+        # Then: each project runs its hardware-free sets, and the physical method runs once, with its own project
+        $result.ExitCode | Should -Be 0
+        $runs = @(Get-Steps | Where-Object { $_ -like 'run *' })
+        $runs | Where-Object { $_ -like 'run FullyQualifiedName=T.Bus.Moves *' } | Should -HaveCount 1
+        $runs | Where-Object { $_ -like 'run FullyQualifiedName=T.Bus.Moves *' } | Should -Match 'project=B/BTests\.csproj'
+        $runs | Where-Object { $_ -like "run $script:HardwareFree *" } | Should -HaveCount 2
+        $runs | ForEach-Object { ($_ -split 'project=')[1] } | ForEach-Object {
+            $project, $file = ($_ -replace ' robot=.*$', '') -split ' file='
+            $file | Should -Match "^$([IO.Path]::GetFileNameWithoutExtension($project))-run-\d+\.trx$"
+        }
+    }
+
+    It 'GivenTwoProjectsAndNeitherListsAPhysicalTest_WhenRun_ThenFailsInsteadOfPassingWithoutTheRobot' {
+        # Given
+        $scenario = New-Scenario
+        $scenario.lists[$script:PhysicalList] = @()
+
+        # When
+        $result = Invoke-PhysicalGate $scenario -Projects 'A/ATests.csproj', 'B/BTests.csproj'
 
         # Then
         $result.ExitCode | Should -Not -Be 0

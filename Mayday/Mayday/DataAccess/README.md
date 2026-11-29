@@ -129,14 +129,14 @@ JSON object keys are strings; do not deserialize directly into complex coordinat
 The map is rebuilt by hand: the skipped, `Tier=Manual` test
 `LegPostureByPositionMapFileRepoTests.RebuildDictLegPostureByPositionMap`
 stores a new map in
-`<test output>\Unit\MaydayDataAccess\TestData\DefaultLegPostureByPositionMap.json`,
+`<MaydayTests output>\Unit\DataAccess\TestData\DefaultLegPostureByPositionMap.json`,
 and that file must then be copied over `DefaultLegPostureByPositionMap.json` in
 this folder.
 
 ## Verification
 
-- Run: `dotnet test Test\Test.csproj --filter "FullyQualifiedName~Test.Unit.MaydayDataAccess"`
-  (hardware-free; loads the small maps in `Test\Unit\MaydayDataAccess\TestData`).
+- Run: `dotnet test Mayday\MaydayTests\MaydayTests.csproj --filter "FullyQualifiedName~Test.Unit.MaydayDataAccess"`
+  (hardware-free; loads the small maps in `Mayday\MaydayTests\Unit\DataAccess\TestData`).
 - `Test.Integration.MaydayDomain` tests load `DefaultLegPostureByPositionMap.json`
   from the test output directory through `ForDefaultMapIn`.
 

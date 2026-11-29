@@ -355,7 +355,7 @@ Do not infer physical orientation or safe angles from numeric IDs alone; test us
 
 ## Verification
 
-- Run: `dotnet test Test\Test.csproj --filter "FullyQualifiedName~Test.Unit.MaydayDomain|FullyQualifiedName~Test.Unit.Components.ThoraxTests"`
+- Run: `dotnet test Mayday\MaydayTests\MaydayTests.csproj --filter "FullyQualifiedName~Test.Unit.MaydayDomain|FullyQualifiedName~Test.Unit.Components.ThoraxTests"`
   (hardware-free; echo joints and Moq mocks).
 - `Test.Integration.MaydayDomain` also holds `DefaultMaydayStructureTests` and
   `MaydayLegInverseKinematicsTests`: hardware-free, echo joints with the

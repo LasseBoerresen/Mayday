@@ -25,7 +25,7 @@ When a check has to agree with what a compiler or test runner decides, derive it
 
 ## Related Components
 
-[scripts](../../scripts/README.md), [Test](../../Test/README.md)
+[scripts](../../scripts/README.md), [Test](../../TestSupport/README.md)
 
 ## Related Tasks
 

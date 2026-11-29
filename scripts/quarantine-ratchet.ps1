@@ -3,7 +3,9 @@
     Fails when the committed branch quarantines or skips a test that already exists where it left the upstream.
 
 .DESCRIPTION
-    Compares the C# files under Test/ at HEAD with those at the merge-base of HEAD and -Upstream. The set of
+    Compares the C# files of the test projects at HEAD with those at the merge-base of HEAD and -Upstream: the files
+    under the folder of each project in -TestProjects, and under Test/, where the tests lived before they were split
+    into a project per production project, so a test moved out of Test/ keeps its history. The set of
     quarantined and skipped tests may only shrink (MAY-80, ADR 0011):
 
     - A test, or test class, that exists at the merge-base may not gain [Quarantine(...)], [Trait("Quarantine", ...)]
@@ -22,15 +24,25 @@
 
 .PARAMETER Upstream
     The branch HEAD is compared with, at their merge-base. Defaults to origin/master.
+
+.PARAMETER TestProjects
+    The test projects whose folders are read, as paths relative to the repository root. Defaults to
+    $GatedTestProjects in scripts/test-projects.ps1.
 #>
 [CmdletBinding()]
 param(
     [string] $RepoRoot,
-    [string] $Upstream = 'origin/master'
+    [string] $Upstream = 'origin/master',
+    [string[]] $TestProjects
 )
 
 $ErrorActionPreference = 'Stop'
 if (-not $RepoRoot) { $RepoRoot = Split-Path -Parent $PSScriptRoot }
+# Read here, not as the parameter's default: Windows PowerShell leaves $PSScriptRoot empty there.
+if (-not $PSBoundParameters.ContainsKey('TestProjects')) {
+    . (Join-Path $PSScriptRoot 'test-projects.ps1')
+    $TestProjects = $GatedTestProjects
+}
 Set-Location $RepoRoot
 
 $keywords = 'return|await|new|throw|else|if|while|for|foreach|using|yield|case|var|nameof|typeof|lock|switch|catch'
@@ -156,7 +168,8 @@ function Read-TestFile([string[]] $Lines) {
 }
 
 function Read-TestTree([string] $Revision) {
-    $files = git ls-tree -r --name-only $Revision -- Test | Where-Object { $_ -match '\.cs$' }
+    $folders = @('Test') + @($TestProjects | ForEach-Object { (Split-Path -Parent $_).Replace('\', '/') }) | Sort-Object -Unique
+    $files = git ls-tree -r --name-only $Revision -- @folders | Where-Object { $_ -match '\.cs$' }
     $declared = [System.Collections.Generic.HashSet[string]]::new()
     $marks = [System.Collections.Generic.List[object]]::new()
     foreach ($file in $files) {

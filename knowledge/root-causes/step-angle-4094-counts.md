@@ -28,7 +28,7 @@ Test round trips across the whole range and at both ends, with a tolerance far b
 
 ## Related Components
 
-[Dynamixel](../../Dynamixel/README.md), [Test](../../Test/README.md)
+[Dynamixel](../../Dynamixel/README.md), [Test](../../TestSupport/README.md)
 
 ## Related Tasks
 

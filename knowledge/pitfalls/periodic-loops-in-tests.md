@@ -18,4 +18,4 @@ Configure every bus read the loop and `Initialize` use (`Read` for several ids a
 
 ## Related Components
 
-[RobotDomain/Motion](../../RobotDomain/Motion/README.md), [RobotDomain/Time](../../RobotDomain/Time/README.md), [Test](../../Test/README.md)
+[RobotDomain/Motion](../../RobotDomain/Motion/README.md), [RobotDomain/Time](../../RobotDomain/Time/README.md), [Test](../../TestSupport/README.md)

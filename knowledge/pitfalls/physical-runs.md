@@ -20,4 +20,4 @@ Use echo joints, mocks, or hardware-independent tests first. Before any `dotnet 
 
 ## Related Components
 
-[Dynamixel](../../Dynamixel/README.md), [Test](../../Test/README.md), [Main](../../Mayday/Mayday/README.md), [EllieMain](../../Ellie/EllieMain/README.md)
+[Dynamixel](../../Dynamixel/README.md), [Test](../../TestSupport/README.md), [Main](../../Mayday/Mayday/README.md), [EllieMain](../../Ellie/EllieMain/README.md)

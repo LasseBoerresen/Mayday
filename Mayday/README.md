@@ -17,7 +17,7 @@ only other projects are the ones it shares with Ellie (`Generic`, `RobotDomain`,
 
 ## Dependencies
 
-`Mayday/Mayday` references `Generic`, `RobotDomain` and `Dynamixel`. Its tests live in the `Test` project.
+`Mayday/Mayday` references `Generic`, `RobotDomain` and `Dynamixel`. Its tests live in its test project, [MaydayTests](MaydayTests/README.md).
 
 ## Dependency Rules
 

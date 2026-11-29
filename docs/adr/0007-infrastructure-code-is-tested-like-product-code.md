@@ -30,7 +30,7 @@ The tests were checked the way [tests must discriminate](../../knowledge/lessons
 
 ## Related Components
 
-[scripts](../../scripts/README.md), [Test](../../Test/README.md)
+[scripts](../../scripts/README.md), [Test](../../TestSupport/README.md)
 
 ## Related ADRs
 

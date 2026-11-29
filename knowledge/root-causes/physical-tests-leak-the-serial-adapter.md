@@ -27,7 +27,7 @@ Give every physical test an owner for the bus or joint factory it creates (`usin
 
 ## Related Components
 
-[Dynamixel](../../Dynamixel/README.md), [Test](../../Test/README.md), [scripts](../../scripts/README.md)
+[Dynamixel](../../Dynamixel/README.md), [Test](../../TestSupport/README.md), [scripts](../../scripts/README.md)
 
 ## Related Tasks
 

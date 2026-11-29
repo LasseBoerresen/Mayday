@@ -22,7 +22,7 @@ Executable entry point in `Program.cs`; `StartupMode` selects Run or Train.
 
 ## Interface
 
-`Mayday/Mayday` is an executable: `Test.csproj` references it to test the
+`Mayday/Mayday` is an executable: `MaydayTests.csproj` references it to test the
 namespaces below, and no test uses the types at its root. Its interface is the process start, the
 environment variable it reads and the launch profiles that set it.
 
@@ -196,8 +196,8 @@ Starting the executable can open a port and move real actuators.
 
 - Run: `dotnet build Mayday\Mayday\Mayday.csproj`. No hardware-free test covers
   `Program.cs` or `StartupMode`.
-- The factory methods `Program.cs` calls have tests in `Test`.
-  `dotnet test Test\Test.csproj --filter "FullyQualifiedName~Test.Unit.Robots"`
+- The factory methods `Program.cs` calls have tests in `MaydayTests`.
+  `dotnet test Mayday\MaydayTests\MaydayTests.csproj --filter "FullyQualifiedName~Test.Unit.Robots"`
   calls `CreateWithSwayBehavior` but never runs the returned effect, so it
   checks little. It does not move the robot or open the serial port, but it is
   not hardware-free: building the effect already opens the FTDI adapter (serial

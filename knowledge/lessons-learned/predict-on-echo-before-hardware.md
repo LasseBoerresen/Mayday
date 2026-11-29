@@ -17,7 +17,7 @@ Before a physical run, run the same motion on the echo model and record the expe
 
 ## Related Components
 
-[MaydayDomain](../../Mayday/Mayday/Domain/README.md), [Test](../../Test/README.md)
+[MaydayDomain](../../Mayday/Mayday/Domain/README.md), [Test](../../TestSupport/README.md)
 
 ## Related Tasks
 

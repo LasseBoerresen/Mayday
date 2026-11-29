@@ -2,7 +2,7 @@
 
 Mayday is a C# robotics control library and learning platform for two robots: **Mayday**, a hexapod, and **Ellie**, an articulated mobile robot. It covers behavior, motion planning, kinematics, robot structures, actuator control and hardware communication. The goal is reliable abstractions over the physical world, with behavior that is testable and with hardware and algorithms that can be swapped independently.
 
-Projects with special rules have their own `CLAUDE.md` (`Test`, `Dynamixel`, `RobotDomain`, `Mayday`, `Ellie`), which loads when you work there. Every project has a `README.md` describing its responsibility, dependencies and invariants: **read it before changing that project.**
+Projects with special rules have their own `CLAUDE.md` (`TestSupport`, `Dynamixel`, `RobotDomain`, `Mayday`, `Ellie`), which loads when you work there. Every project has a `README.md` describing its responsibility, dependencies and invariants: **read it before changing that project.**
 
 ## Solution layout
 
@@ -14,8 +14,8 @@ Projects with special rules have their own `CLAUDE.md` (`Test`, `Dynamixel`, `Ro
 | `Dynamixel` | Actuator adapter, register/unit conversions, driver, communication bus. |
 | `Mayday\Mayday` | Mayday's hexapod structure, legs, postures, joint limits, kinematics and motion planning (`Domain`), behavior controllers (`Behaviors`), persistence such as leg posture-by-position maps (`DataAccess`), robot assembly and factories (`Robots`), and the executable and composition root. **Starts real hardware.** |
 | `Generic` | Shared utilities and terminal abstractions; independent of robot layers. |
-| `Test` | Main xUnit project (`Unit`, `Integration`, `Utilities`). |
-| `TestSupport` | Shared test infrastructure for every test project: tier attributes, test configuration and user secrets, shared assertions and test doubles. |
+| `GenericTests`, `RobotDomainTests`, `DynamixelTests`, `Mayday\MaydayTests`, `TestSupportTests` | One xUnit project per production project (`Unit`, `Integration`), each listed in `scripts\test-projects.ps1` and run by the gate. |
+| `TestSupport` | Shared test infrastructure for every test project: tier attributes, test configuration and user secrets, shared assertions and test doubles; the shared test props and test conventions. |
 | `Ellie\EllieMain` | Ellie structure, behavior, planning, composition and executable. **Starts real hardware.** |
 | `Ellie\EllieMainTests` | Ellie end-to-end tests. |
 
@@ -23,7 +23,11 @@ Projects with special rules have their own `CLAUDE.md` (`Test`, `Dynamixel`, `Ro
 
 ```powershell
 dotnet build Mayday.sln
-dotnet test Test\Test.csproj
+dotnet test GenericTests\GenericTests.csproj
+dotnet test RobotDomainTests\RobotDomainTests.csproj
+dotnet test DynamixelTests\DynamixelTests.csproj
+dotnet test Mayday\MaydayTests\MaydayTests.csproj
+dotnet test TestSupportTests\TestSupportTests.csproj
 dotnet test Ellie\EllieMainTests\EllieMainTests.csproj
 ```
 
@@ -85,7 +89,7 @@ Tests are a second, independent **ledger** of behavior:
 
 Scripts, hooks, CI configuration and other infrastructure code are code: they get tests too (Pester under `scripts\Tests` for PowerShell), by the same rules. Without a second ledger of their behavior they drift unnoticed, and everything else depends on them.
 
-Details on test conventions are in `Test/CLAUDE.md`.
+Details on test conventions are in `TestSupport/CLAUDE.md`, which each test project's `CLAUDE.md` imports.
 
 ## Documentation
 

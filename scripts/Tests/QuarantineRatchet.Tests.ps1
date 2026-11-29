@@ -242,6 +242,42 @@ Describe 'quarantine-ratchet.ps1' {
         $result.ExitCode | Should -Be 0
     }
 
+    It 'GivenExistingTestInAGatedTestProjectGainsQuarantine_WhenChecked_ThenFailsNamingIt' {
+        # Given: a second test project, from the gated list, with a test on master
+        Set-TestFile ($script:MasterTests -replace 'namespace Test.Unit;', 'namespace GenericTests.Unit;') 'GenericTests/Unit/LegTests.cs'
+        Save-Commit
+        git -C $script:Repo checkout -q master
+        git -C $script:Repo merge -q --ff-only feature
+        git -C $script:Repo checkout -q feature
+        $quarantined = $script:MasterTests -replace 'namespace Test.Unit;', 'namespace GenericTests.Unit;' `
+            -replace '(\[Fact\]\s+public void GivenLeg_WhenMove)', "[Fact]`n    [Quarantine(`"Flaky (MAY-2).`")]`n    public void GivenLeg_WhenMove"
+        Set-TestFile $quarantined 'GenericTests/Unit/LegTests.cs'
+        Save-Commit
+
+        # When
+        $result = Invoke-Ratchet
+
+        # Then
+        $result.ExitCode | Should -Be 1
+        $result.Output | Should -Match 'GenericTests\.Unit\.LegTests\.GivenLeg_WhenMove_ThenMoves'
+    }
+
+    It 'GivenTestMovedFromTestToAGatedTestProjectThenQuarantined_WhenChecked_ThenFailsBecauseItExistedOnMaster' {
+        # Given: the move keeps the namespace, so the test keeps its name
+        Remove-Item (Join-Path $script:Repo 'Test/Unit/LegTests.cs')
+        $quarantined = $script:MasterTests `
+            -replace '(\[Fact\]\s+public void GivenLeg_WhenMove)', "[Fact]`n    [Quarantine(`"Flaky (MAY-2).`")]`n    public void GivenLeg_WhenMove"
+        Set-TestFile $quarantined 'Mayday/MaydayTests/Unit/LegTests.cs'
+        Save-Commit
+
+        # When
+        $result = Invoke-Ratchet
+
+        # Then
+        $result.ExitCode | Should -Be 1
+        $result.Output | Should -Match 'Test\.Unit\.LegTests\.GivenLeg_WhenMove_ThenMoves .*existed on master'
+    }
+
     It 'GivenSkipAssignedInAConstructorBody_WhenChecked_ThenIsNotATestMark' {
         # Given: physical test attributes set Skip in their constructors; that is not a skipped test
         Set-TestFile -Path 'Test/Utilities/RobotFactAttribute.cs' -Content @'

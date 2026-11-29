@@ -49,7 +49,7 @@ Preserve cancellation and start lifecycle when implementing controllers.
 
 ## Verification
 
-No dedicated tests; the controllers are exercised only indirectly, through the robot factory and integration tests. Run `dotnet test Test\Test.csproj`.
+No dedicated tests; the controllers are exercised only indirectly, through the robot factory and integration tests in `Mayday\MaydayTests`. Run `dotnet test Mayday\MaydayTests\MaydayTests.csproj --filter "Tier!=Physical&Tier!=Manual&Quarantine!=true"`.
 
 ## Architectural Constraints
 

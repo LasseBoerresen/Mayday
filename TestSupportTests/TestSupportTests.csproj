@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <Import Project="..\TestSupport\TestProject.props" />
+
+    <ItemGroup>
+      <ProjectReference Include="..\TestSupport\TestSupport.csproj" />
+    </ItemGroup>
+
+</Project>

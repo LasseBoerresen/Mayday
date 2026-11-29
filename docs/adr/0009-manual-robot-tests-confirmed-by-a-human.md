@@ -37,7 +37,7 @@ A recorded yes/no from the person at the robot is the only evidence of physical 
 
 ## Related Components
 
-[Test](../../Test/README.md), [Dynamixel](../../Dynamixel/README.md)
+[Test](../../TestSupport/README.md), [Dynamixel](../../Dynamixel/README.md)
 
 ## Related ADRs
 

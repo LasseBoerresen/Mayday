@@ -65,7 +65,7 @@ Preserve coordinate and angle conventions for composition and kinematics.
 
 ## Verification
 
-`dotnet test Test\Test.csproj --filter "FullyQualifiedName~Test.Unit.RobotDomain.Geometry"`
+`dotnet test RobotDomainTests\RobotDomainTests.csproj --filter "FullyQualifiedName~Test.Unit.RobotDomain.Geometry"`
 
 ## Architectural Constraints
 

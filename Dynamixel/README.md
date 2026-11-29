@@ -211,7 +211,7 @@ Opening ports and enabling/moving motors are explicit hardware actions; do not r
 
 ## Verification
 
-- Run: `dotnet test Test\Test.csproj --filter "FullyQualifiedName~Test.Unit.Dynamixel"`
+- Run: `dotnet test DynamixelTests\DynamixelTests.csproj --filter "FullyQualifiedName~Test.Unit.Dynamixel"`
   (hardware-free; uses Moq mocks of `CommunicationBus`). `EchoJointDriver`, a
   hardware-free `JointDriver` for other tests, lives in
   [TestSupport](../TestSupport/README.md).
