@@ -30,6 +30,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "EllieMain", "Ellie\EllieMai
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "EllieMainTests", "Ellie\EllieMainTests\EllieMainTests.csproj", "{6A299237-05B8-4C97-A1F3-E3CFA040A9B9}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TestSupport", "TestSupport\TestSupport.csproj", "{22872707-FB14-417D-BE3C-B830E467EB9B}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -80,6 +82,10 @@ Global
 		{6A299237-05B8-4C97-A1F3-E3CFA040A9B9}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{6A299237-05B8-4C97-A1F3-E3CFA040A9B9}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{6A299237-05B8-4C97-A1F3-E3CFA040A9B9}.Release|Any CPU.Build.0 = Release|Any CPU
+		{22872707-FB14-417D-BE3C-B830E467EB9B}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{22872707-FB14-417D-BE3C-B830E467EB9B}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{22872707-FB14-417D-BE3C-B830E467EB9B}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{22872707-FB14-417D-BE3C-B830E467EB9B}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{4ABBAEE0-FEE4-4B49-9DE9-3DEF9929892F} = {CA115E02-0DBA-41FB-809B-0D203069893B}

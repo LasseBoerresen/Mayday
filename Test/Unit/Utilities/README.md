@@ -3,7 +3,7 @@
 ## Overview
 
 Unit tests of the shared test infrastructure in
-[Test/Utilities](../../Utilities/README.md) (namespace `Test.Unit.Utilities`).
+[TestSupport](../../../TestSupport/README.md) (namespace `Test.Unit.Utilities`).
 Today they cover only `HumanVerifier`, through a scripted prompt instead of a
 real window.
 

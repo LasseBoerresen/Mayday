@@ -6,8 +6,7 @@ Unit tests of the `Dynamixel` actuator adapter
 ([production README](../../../Dynamixel/README.md)): unit conversions, the
 `Driver`, `DynamixelJointFactory`, and `PeriodicallyBatchedJointDriver` (from
 `RobotDomain.Motion`) running on a `Driver`. The bus is a Moq mock of
-`CommunicationBus`, so no serial port is opened. The folder also holds the
-`EchoJointDriver` test double.
+`CommunicationBus`, so no serial port is opened.
 
 ## Interface
 
@@ -69,22 +68,6 @@ File: `PeriodicallyBatchedJointDriverTests.cs`.
 | `GivenInitializedJoint_WhenSetGoalAngle_ThenBatchWriteContainsStepsForThatJoint` | After `SetGoalAngleFor` with 30°, a batch write to `ControlRegister.GoalPosition` eventually (within 1 s) holds `StepAngle.ToSteps(30°)` for the joint. |
 | `GivenBusReadThrows_WhenDriverRuns_ThenFatalErrorHandlerReceivesTheException` | An exception from the bus's batch `Read` in the loop reaches the injected `RecordingFatalErrorHandler`. |
 
-### `EchoJointDriver` (helper)
-
-A hardware-free `JointDriver` whose joints report the target of their last
-goal as their angle.
-File: `EchoJointDriver.cs`.
-
-| Member | What it does |
-|---|---|
-| Constructor `(state)` | Sets the `JointState` every joint starts with. |
-| `SetGoalAngleFor(id, goal)` | Stores `goal` as the joint's `AngleGoal` and its `Target` as `Angle`. |
-| `GetState(id)` | Returns the stored state, or the initial state for a joint not yet seen. |
-| `Initialize(id, rotationDirection)`, `Dispose()` | Do nothing. |
-
-[Test/CLAUDE.md](../../CLAUDE.md) and the Dynamixel `CLAUDE.md` point to it for
-hardware-free checks; no test in the repository uses it today.
-
 ## Invariants
 
 - No test opens a port: every `Driver` gets a `Mock<CommunicationBus>`. Every
@@ -112,8 +95,7 @@ hardware-free checks; no test in the repository uses it today.
   test process sets the process priority to `High` and requests a 1 ms Windows
   timer resolution for the rest of the run (see
   [RobotDomain time tests](../RobotDomain/Time/README.md#side-effects)).
-- No serial port, file or hardware access. `EchoJointDriver` keeps its state in
-  memory.
+- No serial port, file or hardware access.
 
 ## Verification
 

@@ -22,7 +22,7 @@
 
     <ItemGroup>
       <ProjectReference Include="..\..\Dynamixel\Dynamixel.csproj" />
-      <ProjectReference Include="..\..\Test\Test.csproj" />
+      <ProjectReference Include="..\..\TestSupport\TestSupport.csproj" />
       <ProjectReference Include="..\EllieMain\EllieMain.csproj" />
     </ItemGroup>
 

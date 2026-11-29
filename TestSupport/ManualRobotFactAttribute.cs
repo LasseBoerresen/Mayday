@@ -12,7 +12,7 @@ namespace Test.Utilities;
 /// Skips unless both <see cref="TestConfiguration.IsRobotClearToMove"/> and <see cref="TestConfiguration.IsHumanPresent"/>
 /// hold. Carries the trait <c>Tier=Manual</c>, so <c>dotnet test --filter "Tier=Manual"</c> runs only these tests.
 /// </remarks>
-[TraitDiscoverer("Test.Utilities.ManualRobotTraitDiscoverer", "Test")]
+[TraitDiscoverer("Test.Utilities.ManualRobotTraitDiscoverer", "TestSupport")]
 [AttributeUsage(AttributeTargets.Method)]
 public sealed class ManualRobotFactAttribute : FactAttribute, ITraitAttribute
 {

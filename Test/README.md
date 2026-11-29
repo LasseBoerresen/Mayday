@@ -3,19 +3,17 @@
 ## System Overview
 
 The main xUnit project of the repository: unit and integration tests of the
-Mayday and shared-layer projects, and the test infrastructure that decides
-which tests may move the real robot. `Ellie/EllieMainTests` references this
-project only for the test doubles `TestTerminal` and
-`RecordingFatalErrorHandler`; it uses no tier attribute, so its tests are not
-gated by `Tier`.
+Mayday and shared-layer projects. The test infrastructure that decides which
+tests may move the real robot lives in [TestSupport](../TestSupport/README.md),
+which this project and `Ellie/EllieMainTests` both reference.
 
 ## Subdirectories & System Boundaries
 
 | Folder | What it holds |
 |---|---|
-| [Unit](./Unit/README.md) | One collaborator at a time, hardware-free except one FTDI latency call; shared assertions `TestObjectFactory` and `TestId`. |
+| [Unit](./Unit/README.md) | One collaborator at a time, hardware-free except one FTDI latency call. |
 | [Integration](./Integration/README.md) | Several real components together: echo-joint tests with the default posture map, and the physical and manual tests that move the robot. |
-| [Utilities](./Utilities/README.md) | The tier attributes (`PhysicalRobotFact`, `PhysicalRobotTheory`, `ManualRobotFact`, `Quarantine`), `TestConfiguration`, `HumanVerifier`, `RealClockCollection` (runs real-clock timing tests alone, after the parallel tests), `RecordingFatalErrorHandler`, `TestTerminal`. |
+| [Utilities](./Utilities/README.md) | `RealClockCollection` (runs real-clock timing tests alone, after the parallel tests). The tier attributes, `TestConfiguration`, `HumanVerifier`, the shared assertions and test doubles are in [TestSupport](../TestSupport/README.md). |
 
 Each folder under `Unit` and `Integration` mirrors a production project and
 links its own README.
@@ -32,15 +30,15 @@ Mayday and shared-layer xUnit unit/integration tests and test utilities.
 
 Hardware-independent tests by default; physical tests explicitly marked `PhysicalRobotFact`/`PhysicalRobotTheory`, which carry the trait `Tier=Physical`. The Claude Code Stop hook's gate excludes `Tier=Physical` and `Tier=Manual`. The pre-push gate runs `Tier=Physical` on the robot, each test method in its own process, and fails on any skipped test outside `Tier=Manual` ([ADR 0011](../docs/adr/0011-pre-push-gate-drives-the-robot.md)). By hand: `dotnet test Test\Test.csproj --filter "Tier=Physical"`.
 
-Manual tests (`[ManualRobotFact]`, trait `Tier=Manual`) drive the real robot and ask the person watching a yes/no question through `Utilities/HumanVerifier.cs`, which opens a prompt window (`Utilities/HumanPrompt.cs`, Windows only). They skip unless both `MAYDAY_ROBOT_IS_CLEAR_TO_MOVE` and `MAYDAY_HUMAN_IS_PRESENT` are `True`; run them with `dotnet test Test\Test.csproj --filter "Tier=Manual"`. See [ADR 0009](../docs/adr/0009-manual-robot-tests-confirmed-by-a-human.md).
+Manual tests (`[ManualRobotFact]`, trait `Tier=Manual`) drive the real robot and ask the person watching a yes/no question through `TestSupport/HumanVerifier.cs`, which opens a prompt window (`TestSupport/HumanPrompt.cs`, Windows only). They skip unless both `MAYDAY_ROBOT_IS_CLEAR_TO_MOVE` and `MAYDAY_HUMAN_IS_PRESENT` are `True`; run them with `dotnet test Test\Test.csproj --filter "Tier=Manual"`. See [ADR 0009](../docs/adr/0009-manual-robot-tests-confirmed-by-a-human.md).
 
-A test known to fail is marked `[Quarantine("reason")]` (`Utilities/QuarantineAttribute.cs`), on the method or the class. It gets the trait `Quarantine=true`, so `dotnet test --filter "Quarantine!=true"` is the blocking run and `--filter "Quarantine=true"` lists what is still broken. Quarantine records a failure with its cause; it never changes what a test expects. Fix the test or the code, then remove the attribute: the pre-push gate fails while a quarantined test passes.
+A test known to fail is marked `[Quarantine("reason")]` (`TestSupport/QuarantineAttribute.cs`), on the method or the class. It gets the trait `Quarantine=true`, so `dotnet test --filter "Quarantine!=true"` is the blocking run and `--filter "Quarantine=true"` lists what is still broken. Quarantine records a failure with its cause; it never changes what a test expects. Fix the test or the code, then remove the attribute: the pre-push gate fails while a quarantined test passes.
 
 For multi-value or domain-specific parameterized cases, prefer a test-specific `TheoryData<TestInput>` with named `TestInput` members over positional `[InlineData]`. See [ThoraxTests](Unit/Components/ThoraxTests.cs) and the [test guidance](CLAUDE.md).
 
 ## Dependencies
 
-References Mayday runtime, domain, adapter, behavior, and utility projects.
+References Mayday runtime, domain, adapter, behavior, and utility projects, and `TestSupport`.
 
 ## Dependency Rules
 
@@ -55,9 +53,9 @@ Do not treat a passing skipped physical test as evidence of real-hardware behavi
 - A test that may move the robot carries `Tier=Physical` or `Tier=Manual`
   through its attribute; the gates select tests by these traits and by
   `Quarantine=true`. The trait discoverers are named by string in
-  `Utilities`, so renaming or moving them drops the traits silently.
+  `TestSupport`, so renaming or moving them drops the traits silently.
 - `TestConfiguration` reads environment variables, then the user secrets of
-  `Test.csproj` (`UserSecretsId` `de615b0d-591a-44e6-8040-6f9239d5d5dc`), and
+  `TestSupport.csproj` (`UserSecretsId` `de615b0d-591a-44e6-8040-6f9239d5d5dc`), and
   the secrets win. A physical test runs only when
   `MAYDAY_ROBOT_IS_CLEAR_TO_MOVE` is exactly `True` (case-sensitive), a manual
   test only when `MAYDAY_HUMAN_IS_PRESENT` is also exactly `True`. The skip

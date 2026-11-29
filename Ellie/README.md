@@ -14,7 +14,7 @@ Articulated steering and wheel-driven motion, separate from Mayday's legged stru
 
 ## Dependencies
 
-`EllieMain` references `RobotDomain` and `Dynamixel`; test dependencies are described in `EllieMainTests`.
+`EllieMain` references `RobotDomain` and `Dynamixel`; `EllieMainTests` references `EllieMain`, `Dynamixel` and the shared `TestSupport`, not Mayday's projects.
 
 ## Dependency Rules
 

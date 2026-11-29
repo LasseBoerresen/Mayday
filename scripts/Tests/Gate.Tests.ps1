@@ -639,8 +639,8 @@ Describe 'gate.ps1 default clear-to-move check' {
 
     BeforeEach {
         $script:Root = Join-Path $TestDrive "root-$([guid]::NewGuid().ToString('N'))"
-        New-Item -ItemType Directory -Force -Path (Join-Path $script:Root 'Test') | Out-Null
-        Set-Content -Path (Join-Path $script:Root 'Test/Test.csproj') -Value '<Project><PropertyGroup><UserSecretsId>abc-123</UserSecretsId></PropertyGroup></Project>'
+        New-Item -ItemType Directory -Force -Path (Join-Path $script:Root 'TestSupport') | Out-Null
+        Set-Content -Path (Join-Path $script:Root 'TestSupport/TestSupport.csproj') -Value '<Project><PropertyGroup><UserSecretsId>abc-123</UserSecretsId></PropertyGroup></Project>'
         $script:OldAppData = $env:APPDATA
         $env:APPDATA = Join-Path $TestDrive "appdata-$([guid]::NewGuid().ToString('N'))"
         $script:Secrets = Join-Path $env:APPDATA 'Microsoft/UserSecrets/abc-123/secrets.json'
