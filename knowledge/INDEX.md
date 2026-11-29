@@ -19,10 +19,11 @@ Start here before significant work. Read [CLAUDE.md](../CLAUDE.md), the affected
 - [ADR 0013: Right legs reverse the coxa and look up the left-leg map mirrored in Y](../docs/adr/0013-right-legs-reverse-coxa-and-mirrored-posture-lookup.md)
 - [ADR 0014: The authoring session follows the PR review](../docs/adr/0014-authoring-session-follows-the-review.md) (amends ADR 0010's review start)
 - [ADR 0015: PR descriptions set a risk level and list test changes](../docs/adr/0015-pr-descriptions-set-a-risk-level.md) (amends ADR 0010's reviewer prompt and ADR 0014's review loop)
+- [ADR 0016: Projects are deployment units, and Mayday's namespace directions are checked by the build](../docs/adr/0016-projects-are-deployment-units-and-namespaces-are-checked.md) (amends ADR 0001's enforcement inside Mayday)
 
 ## Architectural Constraints
 
-- Dependencies should point toward stable shared contracts, not from `RobotDomain` into robot-specific projects ([architecture map](../docs/architecture/README.md)). `MaydayDomain`'s former reference to `Dynamixel` was a [documented exception](findings/mayday-domain-hardware-reference.md), resolved by the merge into `Mayday/Mayday`.
+- Dependencies should point toward stable shared contracts, not from `RobotDomain` into robot-specific projects ([architecture map](../docs/architecture/README.md)). `MaydayDomain`'s former reference to `Dynamixel` was a [documented exception](findings/mayday-domain-hardware-reference.md), resolved by the merge into `Mayday/Mayday`. Inside `Mayday/Mayday`, the build fails on a namespace dependency its former projects forbade ([ADR 0016](../docs/adr/0016-projects-are-deployment-units-and-namespaces-are-checked.md)).
 - Physical tests and startup can move real hardware: [physical-run pitfall](pitfalls/physical-runs.md).
 - Port access must remain serialized and scheduler changes require timing/safety review ([Dynamixel](../Dynamixel/README.md), [RobotDomain/Time](../RobotDomain/Time/README.md)).
 - Methods may not exceed cyclomatic complexity 12: CA1502 fails the build, with early feedback from a Claude Code hook ([ADR 0008](../docs/adr/0008-cyclomatic-complexity-gate-with-ca1502.md), [quality-gates](../quality-gates/README.md)).
