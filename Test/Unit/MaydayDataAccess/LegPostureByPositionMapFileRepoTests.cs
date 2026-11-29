@@ -53,7 +53,7 @@ public class LegPostureByPositionMapFileRepoTests(ITestOutputHelper testOutputHe
     [Trait("Tier", "Manual")]
     [Fact(Skip = 
         $"Run only to rebuild and store {nameof(LegPostureByPositionMap)}, "
-        + $"by manual copy from bin to MaydayDataAccess project")]
+        + $"by manual copy from bin to Mayday/Mayday/DataAccess")]
     // [Fact]
     public void RebuildDictLegPostureByPositionMap()
     {

@@ -246,7 +246,7 @@ Under consideration: a sub-namespace of its own, for example
   `MaydayStructure.SetStance` every 0.2 s while a plan exists. With hardware
   joints this moves the robot.
 - `Start` constructs a `PeriodicScheduler`
-  ([RobotDomain time](../../RobotDomain/Time/README.md)). The first one
+  ([RobotDomain time](../../../../RobotDomain/Time/README.md)). The first one
   constructed in a process sets the process priority to High and turns on the
   high-resolution Windows timer. If the tracking action throws, the exception
   goes to the `FatalErrorHandler`; a handler used on a real robot ends the
@@ -261,7 +261,7 @@ Under consideration: a sub-namespace of its own, for example
 
 ## Architectural Constraints
 
-The enclosing project currently references `Dynamixel`; [trace this exception](../../knowledge/findings/mayday-domain-hardware-reference.md) before restructuring.
+Motion planning must not use `Dynamixel`, although `Mayday/Mayday` references it for its composition root ([finding](../../../../knowledge/findings/mayday-domain-hardware-reference.md)).
 
 ## Common Pitfalls
 
@@ -271,7 +271,7 @@ Do not train or drive a real leg as an ordinary unit test.
   `StartFemurSin`, `StartTibiaSin`, then the cosines); the output interleaves
   them per joint (`CoxaSin`, `CoxaCos`, ...).
 - `Start` constructs its own `PeriodicScheduler`; see
-  [Scheduler construction](../../knowledge/findings/scheduler-constructed-inside-domain-classes.md).
+  [Scheduler construction](../../../../knowledge/findings/scheduler-constructed-inside-domain-classes.md).
 
 ## Verification
 
@@ -280,11 +280,11 @@ Do not train or drive a real leg as an ordinary unit test.
 
 ## Related ADRs
 
-[Stable abstractions](../../docs/adr/0001-stable-robot-abstractions.md).
+[Stable abstractions](../../../../docs/adr/0001-stable-robot-abstractions.md).
 
 ## Related Findings
 
-[Hardware reference](../../knowledge/findings/mayday-domain-hardware-reference.md), [Scheduler construction](../../knowledge/findings/scheduler-constructed-inside-domain-classes.md).
+[Hardware reference](../../../../knowledge/findings/mayday-domain-hardware-reference.md), [Scheduler construction](../../../../knowledge/findings/scheduler-constructed-inside-domain-classes.md).
 
 ## Related Root Causes
 

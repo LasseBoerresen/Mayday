@@ -30,7 +30,7 @@ A test suite that is red hides real defects behind one cheap, shared cause, so f
 
 ## Related Components
 
-[MaydayDomain](../../MaydayDomain/README.md), [Test](../../Test/README.md)
+[MaydayDomain](../../Mayday/Mayday/Domain/README.md), [Test](../../Test/README.md)
 
 ## Related Tasks
 

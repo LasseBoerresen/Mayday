@@ -31,7 +31,7 @@ Keep the model, the servos and the lookup on one convention ([ADR 0013](../../do
 
 ## Related Components
 
-[MaydayDomain](../../MaydayDomain/README.md), [Dynamixel](../../Dynamixel/README.md)
+[MaydayDomain](../../Mayday/Mayday/Domain/README.md), [Dynamixel](../../Dynamixel/README.md)
 
 ## Related Decisions
 

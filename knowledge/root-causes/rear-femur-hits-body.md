@@ -27,7 +27,7 @@ Do not rely on joint limits for collision safety. When a motion pulls tips towar
 
 ## Related Components
 
-[MaydayDomain](../../MaydayDomain/README.md), [Test](../../Test/README.md)
+[MaydayDomain](../../Mayday/Mayday/Domain/README.md), [Test](../../Test/README.md)
 
 ## Related Tasks
 

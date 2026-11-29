@@ -42,10 +42,14 @@
       "Bash(dotnet user-secrets set *)",
       "Bash(*Main.exe*)",
       "Bash(*Main.dll*)",
+      "Bash(*Mayday.exe*)",
+      "Bash(*Mayday.dll*)",
       "PowerShell(dotnet run *)",
       "PowerShell(dotnet user-secrets set *)",
       "PowerShell(*Main.exe*)",
-      "PowerShell(*Main.dll*)"
+      "PowerShell(*Main.dll*)",
+      "PowerShell(*Mayday.exe*)",
+      "PowerShell(*Mayday.dll*)"
     ]
   }
 }

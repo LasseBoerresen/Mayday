@@ -37,7 +37,7 @@ Mirroring the lookup is a few lines in the composition of a leg, keeps one map, 
 
 ## Related Components
 
-[MaydayDomain](../../MaydayDomain/README.md), [Dynamixel](../../Dynamixel/README.md)
+[MaydayDomain](../../Mayday/Mayday/Domain/README.md), [Dynamixel](../../Dynamixel/README.md)
 
 ## Related ADRs
 

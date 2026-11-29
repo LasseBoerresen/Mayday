@@ -25,7 +25,7 @@ The owner chose to pass a fatal-error handler through the constructors from the 
 
 ## Related Components
 
-[RobotDomain/Time](../../RobotDomain/Time/README.md), [RobotDomain/Motion](../../RobotDomain/Motion/README.md), [MaydayDomain](../../MaydayDomain/README.md), [ManualBehavior](../../ManualBehavior/README.md), [EllieMain](../../Ellie/EllieMain/README.md)
+[RobotDomain/Time](../../RobotDomain/Time/README.md), [RobotDomain/Motion](../../RobotDomain/Motion/README.md), [MaydayDomain](../../Mayday/Mayday/Domain/README.md), [ManualBehavior](../../Mayday/Mayday/Behaviors/README.md), [EllieMain](../../Ellie/EllieMain/README.md)
 
 ## Related Decisions
 

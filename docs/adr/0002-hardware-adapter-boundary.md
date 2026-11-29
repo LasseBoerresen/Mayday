@@ -30,7 +30,7 @@ Use `CommunicationBus` for Dynamixel IO, `JointFactory` and driver contracts at 
 
 ## Related Components
 
-[Dynamixel](../../Dynamixel/README.md), [Robots](../../Robots/README.md), [EllieMain](../../Ellie/EllieMain/README.md)
+[Dynamixel](../../Dynamixel/README.md), [Robots](../../Mayday/Mayday/Robots/README.md), [EllieMain](../../Ellie/EllieMain/README.md)
 
 ## Related ADRs
 

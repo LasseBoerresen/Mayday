@@ -59,9 +59,10 @@ put the tip there, with angles in revolutions:
 ### Non-code assets
 
 `DefaultLegPostureByPositionMap.json` (about 5 MB), built by
-`LegPostureByPositionMapDictImpl.BuildNew()`. The project file copies it to the
-output directory (`PreserveNewest`), so it also lands beside the binaries of
-every project that references this one.
+`LegPostureByPositionMapDictImpl.BuildNew()`. `Mayday.csproj` copies it to the
+root of the output directory (`PreserveNewest`, linked as
+`DefaultLegPostureByPositionMap.json`), so it also lands beside the binaries of
+every project that references `Mayday/Mayday`.
 
 ## Key Concepts
 
@@ -69,8 +70,8 @@ JSON string keys converted to units-aware position keys and frozen lookup maps.
 
 ## Dependencies
 
-`MaydayDomain`, `RobotDomain`, and the `LanguageExt.Sys` package (referenced,
-but not used directly by this project's code); see `MaydayDataAccess.csproj`.
+`MaydayDomain`, `RobotDomain`, and the `LanguageExt.Sys` package (referenced
+by `Mayday.csproj`, but not used directly by this namespace's code).
 The `Map` extension on sequences comes from `Generic`, reached through
 `RobotDomain`.
 
@@ -120,7 +121,7 @@ The application supplies the file path and owns file availability.
 
 ## Common Pitfalls
 
-JSON object keys are strings; do not deserialize directly into complex coordinate keys. See [posture lookups that silently keep the current posture](../knowledge/pitfalls/posture-map-silent-fallback.md).
+JSON object keys are strings; do not deserialize directly into complex coordinate keys. See [posture lookups that silently keep the current posture](../../../knowledge/pitfalls/posture-map-silent-fallback.md).
 
 `Main` calls `Load` without handling its exceptions (a `TODO` in
 `CreateMaydayRobotFactory`), so a missing or invalid map stops startup.
@@ -130,7 +131,7 @@ The map is rebuilt by hand: the skipped, `Tier=Manual` test
 stores a new map in
 `<test output>\Unit\MaydayDataAccess\TestData\DefaultLegPostureByPositionMap.json`,
 and that file must then be copied over `DefaultLegPostureByPositionMap.json` in
-this project.
+this folder.
 
 ## Verification
 
@@ -141,11 +142,11 @@ this project.
 
 ## Related ADRs
 
-[Stable abstractions](../docs/adr/0001-stable-robot-abstractions.md).
+[Stable abstractions](../../../docs/adr/0001-stable-robot-abstractions.md).
 
 ## Related Findings
 
-[Posture map accuracy](../knowledge/findings/posture-map-accuracy.md).
+[Posture map accuracy](../../../knowledge/findings/posture-map-accuracy.md).
 
 ## Related Root Causes
 

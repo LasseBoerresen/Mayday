@@ -2,8 +2,8 @@
 
 ## Overview
 
-Tests `MaydayRobotFactory` of the [Robots](../../../../Robots/README.md)
-project (namespace `Test.Unit.Robots.Mayday`). The one test builds the effect
+Tests `MaydayRobotFactory` of the [Robots](../../../../Mayday/Mayday/Robots/README.md)
+namespace (test namespace `Test.Unit.Robots.Mayday`). The one test builds the effect
 that creates a Mayday robot with the sway behavior but never runs it, so it
 checks little.
 

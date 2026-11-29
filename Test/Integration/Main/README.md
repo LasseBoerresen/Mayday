@@ -3,10 +3,10 @@
 ## Overview
 
 Physical tests that assemble Mayday the way the composition root does:
-[Robots](../../../Robots/README.md) factories and
-[MaydayDomain](../../../MaydayDomain/README.md) structures over real
+[Robots](../../../Mayday/Mayday/Robots/README.md) factories and
+[MaydayDomain](../../../Mayday/Mayday/Domain/README.md) structures over real
 [Dynamixel](../../../Dynamixel/README.md) joints. Despite the namespace, no
-test here uses a type from [Main](../../../Main/README.md); every test moves
+test here uses a type from [Main](../../../Mayday/Mayday/README.md); every test moves
 the robot.
 
 ## Interface

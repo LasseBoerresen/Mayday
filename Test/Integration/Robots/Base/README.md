@@ -2,7 +2,7 @@
 
 ## Overview
 
-Gives tests the real [Robots](../../../../Robots/README.md) factory for
+Gives tests the real [Robots](../../../../Mayday/Mayday/Robots/README.md) factory for
 Mayday. It holds no tests, but what it builds opens the serial port when its
 methods run.
 

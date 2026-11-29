@@ -13,7 +13,7 @@ Assemble Mayday structures, planners, behavior, and actuator factory into a runn
 
 Robots knows what Mayday is made of, not how it is used: it does not know
 which program starts it, from where its configuration comes or how the
-process runs. That is why it is a project of its own, apart from `Main`,
+process runs. That is why it is a namespace of its own, apart from `Main`,
 which faces the outside world.
 
 ## Public APIs
@@ -58,7 +58,7 @@ holds it (see Invariants), so it does not give a second robot.
 | `CreateWithBabyLegsBehaviorController(TimeProvider)` | `StepByStepLearningMaydayMotionPlanner` with `InverseLegKinematicsNeuralNetwortTensorflowNetImpl` | `BabyLegsBehaviorController` | `Main` (`Train`), tests |
 | `CreateWithSwayBehavior(TimeProvider)` | `TrackingMaydayMotionPlanner` | `SwayBehaviorController` | `Main` (`Run`), tests |
 
-The behaviors are described in [ManualBehavior](../ManualBehavior/README.md).
+The behaviors are described in [ManualBehavior](../Behaviors/README.md).
 
 ### `MaydayRobot`
 
@@ -86,8 +86,8 @@ dependencies. The code uses `Dynamixel` (`DynamixelJointFactory`),
 `MaydayDomain` (`LegPostureByPositionMap` and the leg, structure and planner
 types), `RobotDomain` (`BehaviorController`, `FatalErrorHandler`), `Generic`
 (`Terminal`) and `LanguageExt` (`Eff`, `Unit`). `MaydayRobotFactory.cs` has a
-`using MaydayDataAccess;` that no code uses. `Main` and `Test` reference this
-project.
+`using MaydayDataAccess;` that no code uses. `Main` (`Program.cs`) and `Test`
+use it.
 
 ## Dependency Rules
 
@@ -102,7 +102,7 @@ actuator hardware is the exception today: every factory method creates the
 Dynamixel joints itself through `DynamixelJointFactory.Create`, and with them
 the hard-coded adapter serial number `FT2H2YMW` and the `High` process
 priority their driver loop sets. So a caller cannot choose other joints,
-another adapter or the normal process priority through this project.
+another adapter or the normal process priority through this namespace.
 
 ## Invariants
 
@@ -114,7 +114,7 @@ another adapter or the normal process priority through this project.
   end within one 20 ms period, and the behavior ends after its current step,
   which for the terminal robot means after the next input line. It is not an
   emergency stop: the robot holds its last commanded position (see
-  [ManualBehavior invariants](../ManualBehavior/README.md#invariants)).
+  [ManualBehavior invariants](../Behaviors/README.md#invariants)).
 - A stopped robot cannot be restarted: the token stays cancelled, so its joint
   driver no longer writes to the servos.
 - Every run of a factory effect opens the serial port again and creates a new
@@ -144,7 +144,7 @@ another adapter or the normal process priority through this project.
   it to `ProcessPriorityClass.High`. It then initializes every joint of the
   default structure through `Driver.Initialize`, which writes the actuators'
   configuration registers and enables torque (see
-  [Dynamixel](../Dynamixel/README.md)). The port open and baud rate are logged
+  [Dynamixel](../../../Dynamixel/README.md)). The port open and baud rate are logged
   to the console.
 - `CreateWithBabyLegsBehaviorController` also builds and compiles a
   TensorFlow.NET model and prints its summary to the console.
@@ -157,13 +157,13 @@ Treat factory methods returning `Eff<MaydayRobot>` as potentially hardware-affec
 
 ## Common Pitfalls
 
-- [Physical runs](../knowledge/pitfalls/physical-runs.md); do not call creation just to inspect configuration.
+- [Physical runs](../../../knowledge/pitfalls/physical-runs.md); do not call creation just to inspect configuration.
 - Creating the effect is not hardware-free: it already opens and closes the
   FTDI adapter, even when the effect is never run.
 
 ## Verification
 
-- Run: `dotnet build Robots\Robots.csproj`.
+- Run: `dotnet build Mayday\Mayday\Mayday.csproj`.
 - `dotnet test Test\Test.csproj --filter "FullyQualifiedName~Test.Unit.Robots"`
   runs `MaydayDayRobotFactoryTests`, which calls `CreateWithSwayBehavior` but
   never runs the returned effect, so its assertion inside `Map` never runs and
@@ -178,15 +178,15 @@ Treat factory methods returning `Eff<MaydayRobot>` as potentially hardware-affec
 
 ## Related ADRs
 
-[Hardware boundary](../docs/adr/0002-hardware-adapter-boundary.md).
+[Hardware boundary](../../../docs/adr/0002-hardware-adapter-boundary.md).
 
 ## Related Findings
 
-[Current domain reference](../knowledge/findings/mayday-domain-hardware-reference.md).
+[Current domain reference](../../../knowledge/findings/mayday-domain-hardware-reference.md).
 
 ## Related Root Causes
 
-[Physical tests leak the serial adapter](../knowledge/root-causes/physical-tests-leak-the-serial-adapter.md) (why the port stays open).
+[Physical tests leak the serial adapter](../../../knowledge/root-causes/physical-tests-leak-the-serial-adapter.md) (why the port stays open).
 
 ## Related Lessons Learned
 

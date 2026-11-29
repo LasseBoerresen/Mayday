@@ -1,8 +1,14 @@
-# Main
+# Mayday
 
 ## Overview
 
-The Mayday executable and its composition root. It loads the leg posture map,
+The `Mayday/Mayday` project: the whole Mayday robot application in one
+executable, like `Ellie/EllieMain` for Ellie. Each of its folders holds one
+namespace (see [Folders](#folders)); this README covers the executable and its
+composition root, which sit at the project root (namespace `Main` and the
+top-level statements in `Program.cs`).
+
+The composition root It loads the leg posture map,
 reads the startup mode and starts the real robot with the behavior that mode
 selects.
 
@@ -16,8 +22,8 @@ Executable entry point in `Program.cs`; `StartupMode` selects Run or Train.
 
 ## Interface
 
-`Main` is an executable, not a library: nothing references its types except
-`Test.csproj`, and no test uses them. Its interface is the process start, the
+`Mayday/Mayday` is an executable: `Test.csproj` references it to test the
+namespaces below, and no test uses the types at its root. Its interface is the process start, the
 environment variable it reads and the launch profiles that set it.
 
 ### Startup
@@ -65,10 +71,20 @@ whitespace is ignored.
 | File | What it does |
 |---|---|
 | `Properties/launchSettings.json` | Launch profiles `Run` and `Train`, each setting `mayday_startup_mode` to its name. |
-| `appsettings.json` | Logging levels. No code reads it, and `Main.csproj` does not copy it to the output. |
+| `appsettings.json` | Logging levels. No code reads it, and `Mayday.csproj` does not copy it to the output. |
 
-`DefaultLegPostureByPositionMap.json` lives in `MaydayDataAccess`, whose
-project file copies it to the output directory of each referencing project.
+`DefaultLegPostureByPositionMap.json` lives in [DataAccess](./DataAccess/README.md);
+`Mayday.csproj` copies it to the root of the output directory, and with it to
+the output directory of each referencing project.
+
+## Folders
+
+| Folder | Namespace | What it holds |
+|---|---|---|
+| [Domain](./Domain/README.md) | `MaydayDomain` and its sub-namespaces | Hexapod structure, legs, postures, joint limits, kinematics, motion planning. |
+| [Behaviors](./Behaviors/README.md) | `ManualBehavior` | Behavior controllers, terminal-driven and automated. |
+| [DataAccess](./DataAccess/README.md) | `MaydayDataAccess`, `MaydayDataAccess.Geometry` | The leg posture-by-position map file. |
+| [Robots](./Robots/README.md) | `Robots`, `Robots.Base` | The robot factory and `MaydayRobot`. |
 
 ## Key Concepts
 
@@ -77,12 +93,12 @@ project file copies it to the output directory of each referencing project.
 ## Dependencies
 
 `Program.cs` uses `Robots` (`MaydayRobotFactory`, `MaydayRobot`),
-`MaydayDataAccess` (`LegPostureByPositionMapFileRepo`, reached through
-`Robots`' references, not a direct one), `RobotDomain`
+`MaydayDataAccess` (`LegPostureByPositionMapFileRepo`), `RobotDomain`
 (`FailFastFatalErrorHandler`) and the `LanguageExt.Sys` package.
-`Main.csproj` also references the projects `Dynamixel`, `Generic`,
-`ManualBehavior` and `MaydayDomain` and the package `JetBrains.Annotations`,
-which no code in `Main` uses directly.
+`Mayday.csproj` references the projects `Dynamixel`, `Generic` and
+`RobotDomain`, and the packages its namespaces use: `LanguageExt.Sys`,
+`JetBrains.Annotations`, and the TensorFlow, `Microsoft.ML` and ONNX packages
+of [Domain](./Domain/README.md#dependencies).
 
 ## Dependency Rules
 
@@ -133,13 +149,13 @@ Starting the executable can open a port and move real actuators.
 
 ## Common Pitfalls
 
-- [Physical runs](../knowledge/pitfalls/physical-runs.md); verify environment and map before execution.
+- [Physical runs](../../knowledge/pitfalls/physical-runs.md); verify environment and map before execution.
 - A numeric `mayday_startup_mode` such as `0`, or `Run,Train`, is accepted,
   and a lower-case `run` is not.
 
 ## Verification
 
-- Run: `dotnet build Main\Main.csproj`. No hardware-free test covers
+- Run: `dotnet build Mayday\Mayday\Mayday.csproj`. No hardware-free test covers
   `Program.cs` or `StartupMode`.
 - The factory methods `Main` calls have tests in `Test`.
   `dotnet test Test\Test.csproj --filter "FullyQualifiedName~Test.Unit.Robots"`
@@ -155,7 +171,7 @@ Starting the executable can open a port and move real actuators.
 
 ## Related ADRs
 
-[Hardware boundary](../docs/adr/0002-hardware-adapter-boundary.md), [Test tiers](../docs/adr/0005-test-tiers-for-physical-and-simulated-runs.md).
+[Hardware boundary](../../docs/adr/0002-hardware-adapter-boundary.md), [Test tiers](../../docs/adr/0005-test-tiers-for-physical-and-simulated-runs.md).
 
 ## Related Findings
 
@@ -163,7 +179,7 @@ None recorded.
 
 ## Related Root Causes
 
-[Empty leg posture map](../knowledge/root-causes/empty-leg-posture-map.md) (why `Load` rejects an empty map).
+[Empty leg posture map](../../knowledge/root-causes/empty-leg-posture-map.md) (why `Load` rejects an empty map).
 
 ## Related Lessons Learned
 

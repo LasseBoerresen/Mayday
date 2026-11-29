@@ -117,7 +117,7 @@ that cover the affected boundaries, and knowledge/INDEX.md. Review against those
 Look for, in order of importance:
 - Correctness bugs and missed edge cases.
 - Physical safety: weakened joint limits, velocity limits or other motion constraints; code or tests that could start
-  or move real hardware (Main, EllieMain, PhysicalRobotFact/PhysicalRobotTheory).
+  or move real hardware (Mayday/Mayday, EllieMain, PhysicalRobotFact/PhysicalRobotTheory).
 - Physical quantities as bare numbers instead of UnitsNet types.
 - Architecture: dependencies pointing outward, robot-specific or hardware dependencies in RobotDomain or Generic,
   reaching into another namespace's Internal types, boundary changes without an ADR.

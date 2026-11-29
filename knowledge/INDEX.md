@@ -22,7 +22,7 @@ Start here before significant work. Read [CLAUDE.md](../CLAUDE.md), the affected
 
 ## Architectural Constraints
 
-- Dependencies should point toward stable shared contracts, not from `RobotDomain` into robot-specific projects ([architecture map](../docs/architecture/README.md)). The current `MaydayDomain` hardware reference is a [documented exception](findings/mayday-domain-hardware-reference.md).
+- Dependencies should point toward stable shared contracts, not from `RobotDomain` into robot-specific projects ([architecture map](../docs/architecture/README.md)). `MaydayDomain`'s former reference to `Dynamixel` was a [documented exception](findings/mayday-domain-hardware-reference.md), resolved by the merge into `Mayday/Mayday`.
 - Physical tests and startup can move real hardware: [physical-run pitfall](pitfalls/physical-runs.md).
 - Port access must remain serialized and scheduler changes require timing/safety review ([Dynamixel](../Dynamixel/README.md), [RobotDomain/Time](../RobotDomain/Time/README.md)).
 - Methods may not exceed cyclomatic complexity 12: CA1502 fails the build, with early feedback from a Claude Code hook ([ADR 0008](../docs/adr/0008-cyclomatic-complexity-gate-with-ca1502.md), [quality-gates](../quality-gates/README.md)).
@@ -56,7 +56,7 @@ Start here before significant work. Read [CLAUDE.md](../CLAUDE.md), the affected
 
 ## Frequently Used Findings
 
-- [MaydayDomain currently references Dynamixel](findings/mayday-domain-hardware-reference.md)
+- [MaydayDomain referenced Dynamixel (resolved)](findings/mayday-domain-hardware-reference.md)
 - [PeriodicScheduler is constructed inside four production classes](findings/scheduler-constructed-inside-domain-classes.md)
 - [PeriodicScheduler.Wait ignores cancellation](findings/periodic-scheduler-wait-ignores-cancellation.md)
 - [PeriodicScheduler cannot be stepped under a fake clock](findings/periodic-scheduler-not-steppable-under-fake-time.md)
@@ -87,10 +87,10 @@ Start here before significant work. Read [CLAUDE.md](../CLAUDE.md), the affected
 | Area | Documentation |
 |---|---|
 | Shared | [Generic](../Generic/README.md) ([Terminals](../Generic/Terminals/README.md)), [RobotDomain](../RobotDomain/README.md) ([Behavior](../RobotDomain/Behavior/README.md), [Geometry](../RobotDomain/Geometry/README.md), [System.Numerics](../RobotDomain/Geometry/SystemNumerics/README.md), [Motion](../RobotDomain/Motion/README.md), [Physics](../RobotDomain/Physics/README.md), [Structures](../RobotDomain/Structures/README.md), [Time](../RobotDomain/Time/README.md)) |
-| Mayday | [MaydayDomain](../MaydayDomain/README.md) ([Components](../MaydayDomain/Components/README.md), [MotionPlanning](../MaydayDomain/MotionPlanning/README.md), [Internal](../MaydayDomain/Internal/README.md)), [ManualBehavior](../ManualBehavior/README.md), [MaydayDataAccess](../MaydayDataAccess/README.md) ([Geometry](../MaydayDataAccess/Geometry/README.md)), [Robots](../Robots/README.md), [Main](../Main/README.md) |
+| Mayday | [Mayday](../Mayday/README.md): [Mayday/Mayday](../Mayday/Mayday/README.md) ([Domain](../Mayday/Mayday/Domain/README.md) ([Components](../Mayday/Mayday/Domain/Components/README.md), [MotionPlanning](../Mayday/Mayday/Domain/MotionPlanning/README.md), [Internal](../Mayday/Mayday/Domain/Internal/README.md)), [Behaviors](../Mayday/Mayday/Behaviors/README.md), [DataAccess](../Mayday/Mayday/DataAccess/README.md) ([Geometry](../Mayday/Mayday/DataAccess/Geometry/README.md)), [Robots](../Mayday/Mayday/Robots/README.md)) |
 | Hardware | [Dynamixel](../Dynamixel/README.md) |
 | Ellie | [Ellie](../Ellie/README.md): [EllieMain](../Ellie/EllieMain/README.md) ([Base](../Ellie/EllieMain/Base/README.md), [Behaviors](../Ellie/EllieMain/Behaviors/README.md), [MotionPlanning](../Ellie/EllieMain/MotionPlanning/README.md), [Structures](../Ellie/EllieMain/Structures/README.md)), [EllieMainTests](../Ellie/EllieMainTests/README.md) |
-| Tests and other projects | [scripts](../scripts/README.md), [quality-gates](../quality-gates/README.md), [Test](../Test/README.md) ([Unit](../Test/Unit/README.md), [Integration](../Test/Integration/README.md)), [DataAccess](../DataAccess/README.md), [Ternimal](../Ternimal/README.md) |
+| Tests and other projects | [scripts](../scripts/README.md), [quality-gates](../quality-gates/README.md), [Test](../Test/README.md) ([Unit](../Test/Unit/README.md), [Integration](../Test/Integration/README.md)), [TestSupport](../TestSupport/README.md), [DataAccess](../DataAccess/README.md), [Ternimal](../Ternimal/README.md) |
 
 ## Documentation Structure
 
