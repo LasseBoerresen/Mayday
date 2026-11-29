@@ -91,7 +91,7 @@ Start here before significant work. Read [CLAUDE.md](../CLAUDE.md), the affected
 | Mayday | [Mayday](../Mayday/README.md): [Mayday/Mayday](../Mayday/Mayday/README.md) ([Domain](../Mayday/Mayday/Domain/README.md) ([Components](../Mayday/Mayday/Domain/Components/README.md), [MotionPlanning](../Mayday/Mayday/Domain/MotionPlanning/README.md), [Internal](../Mayday/Mayday/Domain/Internal/README.md)), [Behaviors](../Mayday/Mayday/Behaviors/README.md), [DataAccess](../Mayday/Mayday/DataAccess/README.md) ([Geometry](../Mayday/Mayday/DataAccess/Geometry/README.md)), [Robots](../Mayday/Mayday/Robots/README.md)) |
 | Hardware | [Dynamixel](../Dynamixel/README.md) |
 | Ellie | [Ellie](../Ellie/README.md): [EllieMain](../Ellie/EllieMain/README.md) ([Base](../Ellie/EllieMain/Base/README.md), [Behaviors](../Ellie/EllieMain/Behaviors/README.md), [MotionPlanning](../Ellie/EllieMain/MotionPlanning/README.md), [Structures](../Ellie/EllieMain/Structures/README.md)), [EllieMainTests](../Ellie/EllieMainTests/README.md) |
-| Tests and other projects | [scripts](../scripts/README.md), [quality-gates](../quality-gates/README.md), [Test](../Test/README.md) ([Unit](../Test/Unit/README.md), [Integration](../Test/Integration/README.md)), [TestSupport](../TestSupport/README.md), [DataAccess](../DataAccess/README.md), [Ternimal](../Ternimal/README.md) |
+| Tests and other projects | [scripts](../scripts/README.md), [quality-gates](../quality-gates/README.md), [Test](../Test/README.md) ([Unit](../Test/Unit/README.md), [Integration](../Test/Integration/README.md)), [TestSupport](../TestSupport/README.md) |
 
 ## Documentation Structure
 

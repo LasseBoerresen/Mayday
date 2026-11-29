@@ -18,7 +18,6 @@ Projects with special rules have their own `CLAUDE.md` (`Test`, `Dynamixel`, `Ro
 | `TestSupport` | Shared test infrastructure for every test project: tier attributes, test configuration and user secrets, shared assertions and test doubles. |
 | `Ellie\EllieMain` | Ellie structure, behavior, planning, composition and executable. **Starts real hardware.** |
 | `Ellie\EllieMainTests` | Ellie end-to-end tests. |
-| `DataAccess`, `Ternimal` | Ancillary; inspect their code and references before relying on them. |
 
 ## Commands
 
