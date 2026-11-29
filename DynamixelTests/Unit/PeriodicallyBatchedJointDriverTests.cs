@@ -1,4 +1,5 @@
-﻿using Dynamixel;
+﻿using AwesomeAssertions;
+using Dynamixel;
 using TestSupport;
 using JetBrains.Annotations;
 using Moq;
@@ -77,6 +78,44 @@ public class PeriodicallyBatchedJointDriverTests : IDisposable
 
         // Then
         Assert.Contains(failure, fatalErrorHandler.Exceptions);
+    }
+
+    /// <summary>
+    /// MAY-110: one actuator that stops answering, on the native bus, must not stop the robot. The loop keeps measuring
+    /// the others and writing goals, and nothing reaches the fatal error handler.
+    /// </summary>
+    [Fact]
+    void GivenActuatorStopsAnsweringOnNativeBus_WhenDriverRuns_ThenKeepsMeasuringTheOtherAndWritingGoals()
+    {
+        // Given
+        FakeDynamixelPort port = new();
+        var answeringId = Id.FromBase(_id);
+        RecordingFatalErrorHandler fatalErrorHandler = new();
+        using PeriodicallyBatchedJointDriver driver = new(
+            new Driver(new NativeSerialPortCommunicationBus(port)),
+            new JointStateCacheDictImpl(),
+            new CancellationTokenSource(),
+            _timeProvider,
+            fatalErrorHandler,
+            _updatePeriod);
+        JointId silentId = new(2);
+        driver.Initialize(_id, RotationDirection.Forward);
+        driver.Initialize(silentId, RotationDirection.Forward);
+
+        // When
+        port.Silence(Id.FromBase(silentId));
+        var goalWritesWhenSilenced = port.GroupWritesSent;
+        var movedSteps = StepAngle.StepCenter + 100;
+        port.SetValue(answeringId, ControlRegister.PresentPosition, movedSteps);
+
+        // Then
+        var expectedAngle = StepAngle.ToAngle(movedSteps);
+        var kept = SpinWait.SpinUntil(
+            () => (port.GroupWritesSent >= goalWritesWhenSilenced + 10 && driver.GetState(_id).Angle.Equals(expectedAngle, Angle.FromDegrees(0.01)))
+                  || fatalErrorHandler.Exceptions.Count > 0,
+            TimeSpan.FromSeconds(5));
+        fatalErrorHandler.Exceptions.Should().BeEmpty();
+        kept.Should().BeTrue("the loop should keep measuring the answering joint and writing goals");
     }
 
     // The driver runs a periodic update loop from construction. Stop it, or it outlives the test and can fail-fast

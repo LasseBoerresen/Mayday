@@ -49,7 +49,8 @@ All types are in namespace `Dynamixel`.
     torque, writes `ProfileVelocity` (0.5 rev/s, rounded up to whole steps), the
     `DriveMode` direction bit, position P/I/D gains (500, 200, 4000) and
     `ReturnDelayTime` 0, then enables torque.
-  - `ReadAngles(IEnumerable<ActuatorId>)`: one group read of `PresentPosition`.
+  - `ReadAngles(IEnumerable<ActuatorId>)`: one group read of `PresentPosition`;
+    an actuator that did not answer is left out of the result.
   - `SetGoalAngles(IReadOnlyDictionary<ActuatorId, Angle>)`: one group write of
     `GoalPosition`.
   - `ReadAngle`, `ReadAngleGoal`, `ReadSpeed`, `ReadTemperature`,
@@ -78,7 +79,11 @@ All types are in namespace `Dynamixel`.
     created on first use. An empty group write or read touches no port; the
     read returns an empty dictionary. A group write throws `Exception` when an
     ID cannot be added to the group; a group read throws `Exception` when an ID
-    cannot be added or no data is available for it after the transfer.
+    cannot be added. When the group transfer fails (the SDK then makes no
+    actuator's data available, even of those that answered), the read falls
+    back to one single read per actuator and leaves out, and logs, each one that
+    does not answer, so one silent actuator does not stop the periodic joint
+    driver or freeze the other joints' angles.
   - Single reads and writes support 1, 2 and 4 byte registers and throw
     `NotSupportedException` for other sizes.
   - `Dispose()`: closes the port.
@@ -202,9 +207,12 @@ Opening ports and enabling/moving motors are explicit hardware actions; do not r
 
 - [Physical runs](../knowledge/pitfalls/physical-runs.md); uncoordinated port access can corrupt communication.
 - `CheckCommunicationResults` logs a failed transmission or packet error to the
-  console and does not throw, so one failed read or write does not stop the
-  robot. A failed single read returns whatever the SDK returned. Only `Ping`
-  acts on the result: it returns `false` when the transfer failed.
+  console and does not throw, and a group read leaves out an actuator that did
+  not answer, so one failed read or write does not stop the robot. The
+  periodic joint driver then keeps that joint's last measured angle, with
+  nothing in the joint state saying it is stale. A failed single read returns
+  whatever the SDK returned. Only `Ping` and the group read act on the result:
+  `Ping` returns `false`, and the group read falls back to single reads.
 - `StepSpeed.ToSpeed` and `Driver.ReadLoadRatio` take the raw `uint` register
   value; `ToSpeed` applies no sign conversion.
 - The interop class's remarks name SDK v3.8.4; the bundled library is

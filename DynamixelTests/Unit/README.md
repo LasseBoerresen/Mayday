@@ -53,8 +53,10 @@ File: `DriverTests.cs`.
 Checks what `NativeSerialPortCommunicationBus` reports from the SDK's
 communication results, and that a failed transfer other than a ping is only
 logged, on `FakeDynamixelPort` (`FakeDynamixelPort.cs`), a
-`DynamixelPort` in which every actuator answers except the IDs in `SilentIds`,
-whose transfers time out (`COMM_RX_TIMEOUT`, -3001).
+`DynamixelPort` in which every actuator answers except the IDs passed to
+`Silence`, whose transfers time out (`COMM_RX_TIMEOUT`, -3001). Like the SDK, one silent
+actuator in a group read makes no actuator's data available. Reads return the
+value set with `SetValue`, or 0.
 File: `NativeSerialPortCommunicationBusTests.cs`.
 
 | Test | What it checks |
@@ -62,6 +64,8 @@ File: `NativeSerialPortCommunicationBusTests.cs`.
 | `GivenActuatorDoesNotAnswer_WhenPing_ThenReturnsFalse` | `Ping` returns `false` for a silent actuator. |
 | `GivenActuatorAnswers_WhenPing_ThenReturnsTrue` | `Ping` returns `true` for an actuator that answers. |
 | `GivenActuatorAnswersWithHardwareAlert_WhenPing_ThenReturnsTrue` | An answer with the hardware alert bit (bit 7) set in its error byte still counts as answered. |
+| `GivenOneOfTwoActuatorsDoesNotAnswer_WhenGroupRead_ThenReturnsTheAnsweringActuatorsValue` | After the group transfer fails, the read returns the answering actuator's value and leaves out the silent one, without throwing. |
+| `GivenEveryActuatorAnswers_WhenGroupRead_ThenReturnsEveryValue` | A successful group read returns each actuator's value. |
 | `GivenOtherActuatorDoesNotAnswer_WhenPing_ThenReturnsTrue` | Another silent actuator does not make the ping of an answering one fail. |
 | `GivenActuatorDoesNotAnswer_WhenWriteToIt_ThenDoesNotThrow` | A single write to a silent actuator only logs the failure. |
 | `GivenActuatorDoesNotAnswer_WhenReadFromIt_ThenDoesNotThrow` | A single read from a silent actuator only logs the failure. |
@@ -90,6 +94,7 @@ File: `PeriodicallyBatchedJointDriverTests.cs`.
 | `Given_WhenInitialize_ThenCallsCommunicationBusWriteVelocityLimit` | `Initialize` writes `ControlRegister.ProfileVelocity`, once. |
 | `GivenInitializedJoint_WhenSetGoalAngle_ThenBatchWriteContainsStepsForThatJoint` | After `SetGoalAngleFor` with 30°, a batch write to `ControlRegister.GoalPosition` eventually (within 1 s) holds `StepAngle.ToSteps(30°)` for the joint. |
 | `GivenBusReadThrows_WhenDriverRuns_ThenFatalErrorHandlerReceivesTheException` | An exception from the bus's batch `Read` in the loop reaches the injected `RecordingFatalErrorHandler`. |
+| `GivenActuatorStopsAnsweringOnNativeBus_WhenDriverRuns_ThenKeepsMeasuringTheOtherAndWritingGoals` | On a real `Driver` and `NativeSerialPortCommunicationBus` over `FakeDynamixelPort`, with two initialized joints, silencing one leaves the loop measuring the other (its moved angle reaches the joint state) and writing goals (10 more group writes), within 5 s, and nothing reaches the `RecordingFatalErrorHandler` (MAY-110). |
 
 ## Invariants
 
