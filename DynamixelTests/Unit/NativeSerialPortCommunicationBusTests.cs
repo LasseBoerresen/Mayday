@@ -17,7 +17,7 @@ public class NativeSerialPortCommunicationBusTests
     public void GivenActuatorDoesNotAnswer_WhenPing_ThenReturnsFalse()
     {
         // Given
-        _port.SilentIds.Add(_id);
+        _port.Silence(_id);
         var bus = CreateBus();
 
         // When
@@ -59,7 +59,7 @@ public class NativeSerialPortCommunicationBusTests
     public void GivenActuatorDoesNotAnswer_WhenWriteToIt_ThenDoesNotThrow()
     {
         // Given
-        _port.SilentIds.Add(_id);
+        _port.Silence(_id);
         var bus = CreateBus();
 
         // When
@@ -73,7 +73,7 @@ public class NativeSerialPortCommunicationBusTests
     public void GivenActuatorDoesNotAnswer_WhenReadFromIt_ThenDoesNotThrow()
     {
         // Given
-        _port.SilentIds.Add(_id);
+        _port.Silence(_id);
         var bus = CreateBus();
 
         // When
@@ -100,10 +100,43 @@ public class NativeSerialPortCommunicationBusTests
     }
 
     [Fact]
+    public void GivenOneOfTwoActuatorsDoesNotAnswer_WhenGroupRead_ThenReturnsTheAnsweringActuatorsValue()
+    {
+        // Given
+        // In the SDK, one silent actuator makes the whole group read fail: no actuator's data is available.
+        Id silentId = new(2);
+        _port.SetValue(_id, ControlRegister.PresentPosition, 1234);
+        _port.Silence(silentId);
+        var bus = CreateBus();
+
+        // When
+        var valuesById = bus.Read([_id, silentId], ControlRegister.PresentPosition);
+
+        // Then
+        valuesById.Should().Equal(new Dictionary<Id, uint> { [_id] = 1234 });
+    }
+
+    [Fact]
+    public void GivenEveryActuatorAnswers_WhenGroupRead_ThenReturnsEveryValue()
+    {
+        // Given
+        Id otherId = new(2);
+        _port.SetValue(_id, ControlRegister.PresentPosition, 1234);
+        _port.SetValue(otherId, ControlRegister.PresentPosition, 2345);
+        var bus = CreateBus();
+
+        // When
+        var valuesById = bus.Read([_id, otherId], ControlRegister.PresentPosition);
+
+        // Then
+        valuesById.Should().Equal(new Dictionary<Id, uint> { [_id] = 1234, [otherId] = 2345 });
+    }
+
+    [Fact]
     public void GivenOtherActuatorDoesNotAnswer_WhenPing_ThenReturnsTrue()
     {
         // Given
-        _port.SilentIds.Add(new Id(2));
+        _port.Silence(new Id(2));
         var bus = CreateBus();
 
         // When

@@ -90,24 +90,46 @@ public class NativeSerialPortCommunicationBus : CommunicationBus
             });
             
             _port.GroupSyncReadTxRxPacket(group.Value);
-            CheckCommunicationResults(mode: nameof(Read), cr: cr);
+            if (!CheckCommunicationResults(mode: nameof(Read), cr: cr))
+                return ReadEachThatAnswers(ids, cr);
 
-            ids.ForEach(
-                EnsureDataIsAvailableFor);
-            
             var result = ids
+                .Where(IsDataAvailableFor)
                 .Select(id => (id, _port.GroupSyncReadGetData(group.Value, id, cr.Address, cr.SizeInBytes)))
                 .ToDictionary();
 
             return result;
 
             // Local func
-            void EnsureDataIsAvailableFor(Id id)
+            bool IsDataAvailableFor(Id id)
             {
-                if (!_port.GroupSyncReadIsAvailable(group.Value, id, cr.Address, cr.SizeInBytes)) 
-                    throw new Exception($"No data available for dxl_id {id} and control register {cr}");
+                var isAvailable = _port.GroupSyncReadIsAvailable(group.Value, id, cr.Address, cr.SizeInBytes);
+                if (!isAvailable)
+                    WriteLine($"{DateTime.UtcNow}: No data available for dxl_id {id} and control register {cr}");
+
+                return isAvailable;
             }
         }
+    }
+
+    /// <remarks>
+    /// Must be used within the lock of the original communication.
+    /// </remarks>
+    Dictionary<Id, uint> ReadEachThatAnswers(IEnumerable<Id> ids, ControlRegister cr)
+    {
+        // After a failed group read the SDK makes no actuator's data available, not even of those that answered: it
+        // stops at the first missing status packet. So read each actuator on its own and leave out, and log, those
+        // that do not answer, rather than throw, so one silent actuator does not stop the periodic joint driver. This
+        // costs one round-trip per actuator, but only while a group read fails.
+        Dictionary<Id, uint> valuesById = [];
+        foreach (var id in ids)
+        {
+            var value = ReadBySize(id, cr);
+            if (CheckCommunicationResults(nameof(Read), id, cr))
+                valuesById[id] = value;
+        }
+
+        return valuesById;
     }
 
     GroupNumber GetWriteGroupFor(ControlRegister cr)

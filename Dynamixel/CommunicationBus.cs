@@ -9,6 +9,13 @@
 public interface CommunicationBus : IDisposable
 {
     public void Write(IReadOnlyDictionary<Id, uint> valuesById, ControlRegister cr);
+    /// <summary>
+    /// Reads <paramref name="cr"/> from every actuator in <paramref name="ids"/> in one transfer.
+    /// </summary>
+    /// <returns>
+    /// The value of each actuator that answered, by ID. An actuator that did not answer is left out, so the result can
+    /// hold fewer IDs than were asked for.
+    /// </returns>
     public IReadOnlyDictionary<Id, uint> Read(IEnumerable<Id> ids, ControlRegister cr);
     public void Write(Id id, ControlRegister cr, uint value);
     public uint Read(Id id, ControlRegister cr);
