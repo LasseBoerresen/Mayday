@@ -45,8 +45,7 @@ All types are in namespace `Dynamixel`.
 
 - `Driver(CommunicationBus)` (`Driver.cs`): `ActuatorDriver` in actuator units.
   - `Initialize(ActuatorId, RobotDomain.Structures.RotationDirection)`: reboots
-    the actuator if `CommunicationBus.Ping` returns `false` (never with
-    `NativeSerialPortCommunicationBus`; see Common Pitfalls), logs a non-zero `HardwareErrorStatus`, disables
+    the actuator if `CommunicationBus.Ping` returns `false`, logs a non-zero `HardwareErrorStatus`, disables
     torque, writes `ProfileVelocity` (0.5 rev/s, rounded up to whole steps), the
     `DriveMode` direction bit, position P/I/D gains (500, 200, 4000) and
     `ReturnDelayTime` 0, then enables torque.
@@ -64,7 +63,8 @@ All types are in namespace `Dynamixel`.
   register access: group `Write(IReadOnlyDictionary<Id, uint>, ControlRegister)`
   and `Read(IEnumerable<Id>, ControlRegister)`, single `Write(Id,
   ControlRegister, uint)` and `Read(Id, ControlRegister)`, `Reboot(Id)` and
-  `Ping(Id)`.
+  `Ping(Id)`, which returns whether the actuator answered (an answer reporting
+  an actuator error, such as a hardware alert, counts as answered).
 - `NativeSerialPortCommunicationBus` (`NativeSerialPortCommunicationBus.cs`):
   the native `CommunicationBus`, protocol 2.0. Its constructor is internal:
   composition uses `CreateInitialized`, and only `DynamixelTests` constructs it
@@ -184,9 +184,7 @@ The velocity limit stays finite (0.5 rev/s): `Driver` notes that a high or infin
   `GoalPosition` and `TorqueEnable` move or hold the robot.
 - `Driver.Initialize` reboots an actuator whose ping returns `false`, blocking
   for 300 ms and then pinging again with delays doubling from 0.1 s while the
-  delay is under 5 s (it does not fail if the actuator stays silent). With
-  `NativeSerialPortCommunicationBus` the ping never returns `false`, so this
-  path never runs. It writes EEPROM
+  delay is under 5 s (it does not fail if the actuator stays silent). It writes EEPROM
   (`DriveMode`, `ReturnDelayTime`) and RAM registers and enables torque.
 - `DynamixelJointFactory.New` initializes the actuator through the joint driver,
   so with a real driver creating a joint enables its torque.
@@ -204,9 +202,9 @@ Opening ports and enabling/moving motors are explicit hardware actions; do not r
 
 - [Physical runs](../knowledge/pitfalls/physical-runs.md); uncoordinated port access can corrupt communication.
 - `CheckCommunicationResults` logs a failed transmission or packet error to the
-  console and does not throw. A failed single read returns whatever the SDK
-  returned, and `Ping` returns `true` even for a silent actuator, so
-  `Driver.Initialize` never reboots one and goes on to enable torque.
+  console and does not throw, so one failed read or write does not stop the
+  robot. A failed single read returns whatever the SDK returned. Only `Ping`
+  acts on the result: it returns `false` when the transfer failed.
 - `StepSpeed.ToSpeed` and `Driver.ReadLoadRatio` take the raw `uint` register
   value; `ToSpeed` applies no sign conversion.
 - The interop class's remarks name SDK v3.8.4; the bundled library is
