@@ -2,6 +2,7 @@ using AwesomeAssertions;
 using JetBrains.Annotations;
 using Mayday.Domain;
 using RobotDomain.Geometry;
+using TestSupport;
 using Xunit;
 
 namespace MaydayTests.Unit.Domain;
@@ -34,6 +35,57 @@ public class LegPostureByPositionMapDictImplTests
 
         // Then
         posture.Should().Be(currentPosture);
+    }
+
+    // The map's cell size: cells are centred on multiples of 1/64 m.
+    static readonly double Cell = 1.0 / 64.0;
+
+    // 0.3 cells along +x from the origin cell's centre: its cell is the origin and the cell it blends with is +x.
+    static readonly Xyz TipBetweenOriginAndPlusXCell = new(0.3 * Cell, 0, 0);
+
+    public record CoversInput(TestId Id, Xyz[] MappedCells, Xyz TipPosition, bool CoveredExpected)
+    {
+        public override string ToString() => Id;
+    }
+
+    public static TheoryData<CoversInput> DataFor_GivenMappedCells_WhenCovers_ThenTrueOnlyWhenCellAndBlendNeighbourAreMapped() =>
+        new()
+        {
+            new(
+                Id: "cell and blend neighbour mapped",
+                MappedCells: [Xyz.Zero, new Xyz(Cell, 0, 0)],
+                TipPosition: TipBetweenOriginAndPlusXCell,
+                CoveredExpected: true),
+            new(
+                Id: "cell missing",
+                MappedCells: [new Xyz(Cell, 0, 0)],
+                TipPosition: TipBetweenOriginAndPlusXCell,
+                CoveredExpected: false),
+            new(
+                Id: "blend neighbour missing",
+                MappedCells: [Xyz.Zero],
+                TipPosition: TipBetweenOriginAndPlusXCell,
+                CoveredExpected: false),
+            new(
+                Id: "only the neighbour on the other side mapped",
+                MappedCells: [Xyz.Zero, new Xyz(-Cell, 0, 0)],
+                TipPosition: TipBetweenOriginAndPlusXCell,
+                CoveredExpected: false),
+        };
+
+    [Theory]
+    [MemberData(nameof(DataFor_GivenMappedCells_WhenCovers_ThenTrueOnlyWhenCellAndBlendNeighbourAreMapped))]
+    public void GivenMappedCells_WhenCovers_ThenTrueOnlyWhenCellAndBlendNeighbourAreMapped(CoversInput input)
+    {
+        // Given
+        var map = new LegPostureByPositionMapDictImpl(
+            input.MappedCells.ToDictionary(cell => cell, _ => new List<MaydayLegPosture> { MaydayLegPosture.Neutral }));
+
+        // When
+        var covered = map.Covers(input.TipPosition);
+
+        // Then
+        covered.Should().Be(input.CoveredExpected, input.Id);
     }
 
     [Fact]

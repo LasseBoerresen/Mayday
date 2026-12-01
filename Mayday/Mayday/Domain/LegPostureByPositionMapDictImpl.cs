@@ -60,6 +60,17 @@ public record LegPostureByPositionMapDictImpl : LegPostureByPositionMap
         return postureInterpolated;
     }
 
+    /// <Inheritdoc />
+    public bool Covers(Xyz tipPosition)
+    {
+        // The same two cells GetFor looks up. Requiring the neighbour even when the tip sits on its cell's centre,
+        // where GetFor's blend gives the neighbour no weight, keeps the answer simple and on the safe side.
+        var cellPosition = GetCellCenterPositionFor(tipPosition);
+        var cellPositionNeighbor = GetNeighborCellCenterPositionFor(tipPosition);
+
+        return Map.ContainsKey(cellPosition) && Map.ContainsKey(cellPositionNeighbor);
+    }
+
     MaydayLegPosture GetClosestFor(Xyz cellPosition, MaydayLegPosture posture)
     {
         // TODO return Result<MaydayLegPosture, NoPostureError> if not found
@@ -220,6 +231,11 @@ public record LegPostureByPositionMapDictImpl : LegPostureByPositionMap
     class EmptyPostureByPositionMapping : LegPostureByPositionMap
     {
         public MaydayLegPosture GetFor(Xyz tipPosition, MaydayLegPosture currentPosture)
+        {
+            throw new NotSupportedException($"{nameof(EmptyPostureByPositionMapping)} cannot do mappings.");
+        }
+
+        public bool Covers(Xyz tipPosition)
         {
             throw new NotSupportedException($"{nameof(EmptyPostureByPositionMapping)} cannot do mappings.");
         }

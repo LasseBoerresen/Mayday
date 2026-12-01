@@ -33,17 +33,19 @@ File: `DefaultMaydayStructureTests.cs`.
 
 | Helper | What it does |
 |---|---|
-| `RecordingLegPostureByPositionMap` (nested, private) | A `LegPostureByPositionMap` that records every requested tip position and returns the current posture. Lets the stance tests check geometry without a populated map. |
+| `RecordingLegPostureByPositionMap` (nested, private) | A `LegPostureByPositionMap` that records every requested tip position and returns the current posture, and covers every position. Lets the stance tests check geometry without a populated map. |
 
 ### `LegPostureByPositionMapDictImplTests`
 
-Checks the neutral posture map and that the echo structure can be built.
+Checks the neutral posture map, which tip positions a map covers, and that the
+echo structure can be built.
 File: `LegPostureByPositionMapDictImplTests.cs`.
 
 | Test | What it checks |
 |---|---|
 | `GivenNeutralMap_WhenGetForOrigin_ThenReturnsNeutralPosture` | `LegPostureByPositionMapDictImpl.CreateNeutral()` returns `MaydayLegPosture.Neutral` for `Xyz.Zero`. |
 | `GivenNeutralMap_WhenGetForUnmappedPosition_ThenFallsBackToCurrentPosture` | For an unmapped position the map returns the current posture. |
+| `GivenMappedCells_WhenCovers_ThenTrueOnlyWhenCellAndBlendNeighbourAreMapped` | Theory, 4 rows: for a tip 0.3 cells along +x from the origin cell, `Covers` is true only when both the origin cell and the +x cell it blends with are mapped; false with the cell missing, the neighbour missing, or only the −x cell mapped. |
 | `GivenEchoLegFactory_WhenCreateEchoStructure_ThenSucceeds` | `MaydayStructureFactory.CreateEcho()` does not throw. |
 
 ### `MaydayLegTests`
@@ -70,12 +72,14 @@ File: `MaydayLegTests.cs`.
 
 ### `MirroredInYLegPostureByPositionMapTests`
 
-Checks that the mirrored map looks up the mirror image of a tip position.
+Checks that the mirrored map looks up, and checks coverage of, the mirror
+image of a tip position.
 File: `MirroredInYLegPostureByPositionMapTests.cs`.
 
 | Test | What it checks |
 |---|---|
 | `GivenMap_WhenGetForTipPosition_ThenReturnsMapsPostureForPositionMirroredInY` | `MirroredInYLegPostureByPositionMap.GetFor` asks the wrapped (mocked) map for the position with Y negated and the same current posture, and returns its answer. |
+| `GivenMapCoveringAPosition_WhenCoversItsMirrorInY_ThenTrue` | `Covers` asks the wrapped (mocked) map about the position with Y negated: an unmirrored lookup would get the mock's default, false. |
 
 ## Invariants
 

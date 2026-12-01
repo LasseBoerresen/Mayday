@@ -25,6 +25,7 @@ File: `MirroredInYLegPostureByPositionMap.cs`.
 |---|---|
 | Constructor `(map)` | Wraps the map built for the other leg. |
 | `GetFor(tipPosition, currentPosture)` | Returns the wrapped map's answer for `tipPosition` with its Y negated. Passes `currentPosture` on unchanged. |
+| `Covers(tipPosition)` | Returns the wrapped map's `Covers` for `tipPosition` with its Y negated. |
 
 `MaydayLegFactory` is the only user in this project: it wraps the left-leg map
 in this type for legs whose coxa turns in reverse (right legs). Taking the

@@ -15,4 +15,7 @@ public class MirroredInYLegPostureByPositionMap(LegPostureByPositionMap map) : L
         // where they place the original leg's tip, so closeness between postures is unchanged.
         return map.GetFor(tipPosition with { Y = -tipPosition.Y }, currentPosture);
     }
+
+    /// <inheritdoc />
+    public bool Covers(Xyz tipPosition) => map.Covers(tipPosition with { Y = -tipPosition.Y });
 }
