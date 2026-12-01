@@ -21,7 +21,8 @@ public class MaydayRobotFactory(LegPostureByPositionMap LegPostureByPositionMap,
         return jointFactoryEff
             .Map(jointFactory => new MaydayLegFactory(jointFactory, LegPostureByPositionMap))
             .Map(legFactory => new MaydayStructureFactory(legFactory).CreateDefault())
-            .Map(structure => new TrackingMaydayMotionPlanner(structure, timeProvider, fatalErrorHandler))
+            .Map(structure => new TrackingMaydayMotionPlanner(
+                structure, timeProvider, fatalErrorHandler, ReachBudget.Measured))
             .Map(motionPlanner => new TerminalPostureBehaviorController(motionPlanner, terminal, cts.Token, timeProvider))
             .Map(behaviorController => new MaydayRobot(behaviorController, cts));
     }
@@ -38,7 +39,8 @@ public class MaydayRobotFactory(LegPostureByPositionMap LegPostureByPositionMap,
                 structure, 
                 new InverseLegKinematicsNeuralNetwortTensorflowNetImpl(),
                 timeProvider,
-                fatalErrorHandler))
+                fatalErrorHandler,
+                ReachBudget.Measured))
             .Map(motionPlanner => new BabyLegsBehaviorController(motionPlanner, cts, timeProvider))
             .Map(behaviorController => new MaydayRobot(behaviorController, cts));
     }
@@ -51,7 +53,8 @@ public class MaydayRobotFactory(LegPostureByPositionMap LegPostureByPositionMap,
         return jointFactoryEff
             .Map(jointFactory => new MaydayLegFactory(jointFactory, LegPostureByPositionMap))
             .Map(legFactory => new MaydayStructureFactory(legFactory).CreateDefault())
-            .Map(structure => new TrackingMaydayMotionPlanner(structure, timeProvider, fatalErrorHandler))
+            .Map(structure => new TrackingMaydayMotionPlanner(
+                structure, timeProvider, fatalErrorHandler, ReachBudget.Measured))
             .Map(motionPlanner => new SwayBehaviorController(motionPlanner, cts.Token, timeProvider, fatalErrorHandler))
             .Map(behaviorController => new MaydayRobot(behaviorController, cts));
     }

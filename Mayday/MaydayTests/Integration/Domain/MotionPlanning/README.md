@@ -4,8 +4,9 @@
 
 Measures and guards `ReachBudget.Measured` of
 [Mayday.Domain.MotionPlanning](../../../../Mayday/Domain/MotionPlanning/README.md)
-against the robot's default posture map, hardware-free (namespace
-`MaydayTests.Integration.Domain.MotionPlanning`). The tests compute each leg's
+against the robot's default posture map, and checks that the planner clamps
+goals to a reach budget, hardware-free (namespace
+`MaydayTests.Integration.Domain.MotionPlanning`). The sweeps compute each leg's
 tip target with `Stance` and ask the leg's posture map whether it covers it;
 no joint moves.
 
@@ -26,6 +27,19 @@ The 26 directions run from the centre of a 3×3×3 grid to its other cells: the
 6 axes, the 12 edge diagonals (which include the leg-mount directions and axes
 mixing in yaw) and the 8 corner diagonals. They serve as both rotation axes and
 shift directions.
+
+### `TrackingMaydayMotionPlannerTests`
+
+Checks that the planner keeps goals within its reach budget, on an echo
+structure with the default map and test limits (R0 = 0.05 rev, T0 = 4 cm). The
+planner is not started, so no joint moves. File:
+`TrackingMaydayMotionPlannerTests.cs`.
+
+| Test | What it checks |
+|---|---|
+| `GivenGoalWithinBudget_WhenSetGoal_ThenGoalReadsBackAsTheSameInstance` | A goal within budget is stored untouched. |
+| `GivenGoalOverBudget_WhenSetGoal_ThenGoalAndPlanHoldTheClampedMotion` | A goal at 1.3 times the budget reads back scaled by 1/1.3 about the same axis and direction, with its times kept and b = 1, and the plan tracks the clamped goal. |
+| `GivenGoal_WhenSetGoalToNone_ThenNoGoalAndNoPlan` | Setting `None` clears goal and plan. |
 
 Helper: [Base](./Base/README.md).
 
@@ -51,4 +65,4 @@ Helper: [Base](./Base/README.md).
 ## Verification
 
 - Run: `dotnet test Mayday\MaydayTests\MaydayTests.csproj --filter "FullyQualifiedName~MaydayTests.Integration.Domain.MotionPlanning" --logger "console;verbosity=detailed"`.
-  Together the three tests take about 2 s.
+  Together the sweeps take about 2 s.

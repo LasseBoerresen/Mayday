@@ -46,7 +46,8 @@ public class MaydayLegTests
     static readonly MaydayMotionPlanner MotionPlanner = new TrackingMaydayMotionPlanner(
         structure, 
         TimeProvider,
-        FatalErrorHandler);
+        FatalErrorHandler,
+        ReachBudget.Measured);
     
     public static TheoryData<string, LinkName, Transform>
         DataFor_GivenLegWithJointsAtZero_WhenGetLinkTransform_ThenReturnsExpected()

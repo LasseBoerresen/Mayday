@@ -45,7 +45,9 @@ Running the effect then builds, in order:
 2. A `MaydayLegFactory` over that joint factory and the map, and the default
    structure from `MaydayStructureFactory.CreateDefault()`, which creates and
    initializes every joint.
-3. The planner and behavior controller in the table below.
+3. The planner and behavior controller in the table below. Every planner gets
+   `ReachBudget.Measured`, so it clamps lean goals to what the default posture
+   map covers.
 4. A `MaydayRobot` over the controller and the token source.
 
 The token source belongs to the call, not to a run. Running the same effect a

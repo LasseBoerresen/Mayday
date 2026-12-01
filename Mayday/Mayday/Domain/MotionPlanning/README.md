@@ -103,13 +103,13 @@ File: `MaydayMotionPlanner.cs`.
 #### `TrackingMaydayMotionPlanner`
 
 The working planner: it keeps placing the tips for the goal's lean and stance
-radius.
-Constructed from a `MaydayStructure`, a `TimeProvider` and a
-`FatalErrorHandler`. File: `TrackingMaydayMotionPlanner.cs`.
+radius, with the lean kept within a `ReachBudget`.
+Constructed from a `MaydayStructure`, a `TimeProvider`, a `FatalErrorHandler`
+and a `ReachBudget`. File: `TrackingMaydayMotionPlanner.cs`.
 
 | Member | What it does |
 |---|---|
-| `Goal` | The motion to reach. Setting it replaces `Plan` with a `LinearStepsMotionPlan<Motion>` holding that one goal, or with `None`. |
+| `Goal` | The motion to reach, as clamped to the reach budget. Setting it clamps the goal with `ReachBudget.Clamp`, keeping its times, writes one console line with b and the requested and clamped rotation (rev) and shift (cm) when it was clamped, and replaces `Plan` with a `LinearStepsMotionPlan<Motion>` holding the clamped goal, or with `None`. A goal within budget reads back as the same instance; one over budget reads back scaled down. |
 | `Plan` | The current plan. Read-only from outside. |
 | `Start(cancellationToken)` | Creates a `PeriodicScheduler`. Every 0.2 s until cancelled, when a plan exists, it calls `Structure.SetStance` with the plan's target for the current time. |
 | `SetTipPositionsForLegs` | Calls `Structure.MoveTipsTo`. |
@@ -122,7 +122,7 @@ Constructed from a `MaydayStructure`, a `TimeProvider` and a
 
 An experiment: a `TrackingMaydayMotionPlanner` that moves tips with postures
 predicted by a neural network. Takes an `InverseLegKinematicsNeuralNetwork` in
-addition. File: `StepByStepLearningMaydayMotionPlanner.cs`.
+addition, and passes the `ReachBudget` on. File: `StepByStepLearningMaydayMotionPlanner.cs`.
 
 `MoveTipPositions` is its one override. For each leg it:
 
@@ -218,7 +218,7 @@ Behavior chooses goals; planning transforms them without owning native port acce
 
 ## Invariants
 
-Goals must respect leg reachability, joint limits, and units. Ensuring this is a core responsibility of motion planning, not of the behavior layer: behavior decides the desired motion, planning decides how to execute it. No code here enforces it yet (see Limitations and planned work).
+Goals must respect leg reachability, joint limits, and units. Ensuring this is a core responsibility of motion planning, not of the behavior layer: behavior decides the desired motion, planning decides how to execute it. Today `TrackingMaydayMotionPlanner` enforces the reach budget for the lean of goals set through `Goal`; calls straight to the structure (`SetPosture`, `SetTipPositionsForLegs`) are not checked, and neither are joint limits (see Limitations and planned work).
 
 `Stance` assumes flat ground at z = 0 in the ground frame and measures the
 stance radius from the thorax origin, so all six footprints lie on one circle.
@@ -236,7 +236,8 @@ the same order, and `InverseLegKinematicsOutput.FromArray` reads in
 ## Limitations and planned work
 
 Nothing in this section is implemented. Each item is a known limitation, with
-the fix that is planned or under consideration.
+the fix that is planned or under consideration. The reach budget of a goal's
+lean is done (see Reach budget).
 
 ### Planning
 
@@ -245,8 +246,8 @@ the fix that is planned or under consideration.
 | `Motion.Twist` is ignored: the robot cannot move away from its spot. | Stepping, so a twist is executed. |
 | A goal becomes a plan of one step, and the structure receives the final target at once. | Plans that start at the current state and split the movement into steps. |
 | `TrackingMaydayMotionPlanner.MoveTipPositions` throws. | Implement it. |
-| Reachability and joint limits are not checked; an unreachable goal is passed on to the structure. | Planning enforces them. |
-| Planning reports nothing back. | Planning tells behavior what it found, for example that a motion was impossible, so behavior can decide better. |
+| Only the lean of a goal is checked, against a reach budget measured once; joint limits and the reach of other movements are not checked. | Planning checks the reach of every goal, and joint limits. |
+| Planning reports little back: a clamped goal reads back scaled down, and the clamp is only logged. | Planning tells behavior what it found, for example that a motion was impossible, so behavior can decide better. |
 | `TrackingMaydayMotionPlanner.GetPosture(legId)` duplicates `GetPostureOf`. | Remove it. |
 
 ### Naming of stance and lean

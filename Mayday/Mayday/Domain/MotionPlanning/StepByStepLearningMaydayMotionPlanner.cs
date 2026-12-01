@@ -12,8 +12,9 @@ public class StepByStepLearningMaydayMotionPlanner(
         MaydayStructure structure,
         InverseLegKinematicsNeuralNetwork neuralNetwork,
         TimeProvider timeProvider,
-        FatalErrorHandler fatalErrorHandler)
-    : TrackingMaydayMotionPlanner(structure, timeProvider, fatalErrorHandler)
+        FatalErrorHandler fatalErrorHandler,
+        ReachBudget reachBudget)
+    : TrackingMaydayMotionPlanner(structure, timeProvider, fatalErrorHandler, reachBudget)
 {
 
     public override void MoveTipPositions(Timed<MaydayStructureSet<Xyz>> tipDeltasTimed)
