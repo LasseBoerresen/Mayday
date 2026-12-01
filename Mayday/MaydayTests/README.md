@@ -17,7 +17,7 @@ conventions are in [TestSupport/CLAUDE.md](../../TestSupport/CLAUDE.md).
 | [Unit/Robots](./Unit/Robots/README.md) | `MaydayRobotFactory.CreateWithSwayBehavior`. | not physical, but opens the FTDI adapter when plugged in |
 | [Integration](./Integration/README.md) | `MaydayLegTests` and `MaydayRobotTests` on the real robot; each servo's rotation direction against the model. | `Tier=Physical`, `Tier=Manual` |
 | [Integration/Domain](./Integration/Domain/README.md) | Lean, tip moves and link transforms of an echo `DefaultMaydayStructure`; the manual tips-forward test. | hardware-free, `Tier=Manual` |
-| [Integration/Domain/MotionPlanning](./Integration/Domain/MotionPlanning/README.md) | Measures and guards `ReachBudget.Measured` against the default posture map; the planner's goal clamp. | hardware-free |
+| [Integration/Domain/MotionPlanning](./Integration/Domain/MotionPlanning/README.md) | Measures and guards `ReachBudget.Measured` against the default posture map; the planner's goal clamp; the manual tilt and turn tests and their echo twins. | hardware-free, `Tier=Manual` |
 | [Integration/Domain/MotionPlanning/Base](./Integration/Domain/MotionPlanning/Base/README.md) | `ReachSweep`: which legs a motion leaves uncovered by the default map. | no tests |
 | [Integration/Domain/Base](./Integration/Domain/Base/README.md) | `TestObjectMother`: neutral and default posture maps, echo structures and legs. | no tests |
 | [Integration/Robots/Base](./Integration/Robots/Base/README.md) | `TestObjectMother.MaydayRobotFactory`, the real hardware factory. | no tests |
