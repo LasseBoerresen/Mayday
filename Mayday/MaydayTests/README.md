@@ -12,11 +12,13 @@ conventions are in [TestSupport/CLAUDE.md](../../TestSupport/CLAUDE.md).
 | Folder | What it holds | Tiers |
 |---|---|---|
 | [Unit/Base](./Unit/Base/README.md) | The `TestObjectMother` marker interface and the `FakeJoint` test double. | no tests |
-| [Unit/Domain](./Unit/Domain/README.md) | `DefaultMaydayStructure`, `MaydayLeg`, posture maps, `Thorax` and `ViewedFrom`, `Stance`. | hardware-free |
+| [Unit/Domain](./Unit/Domain/README.md) | `DefaultMaydayStructure`, `MaydayLeg`, posture maps, `Thorax` and `ViewedFrom`, `Stance`, `ReachBudget`. | hardware-free |
 | [Unit/DataAccess](./Unit/DataAccess/README.md) | `LegPostureByPositionMapFileRepo` with the JSON maps in `TestData`. | hardware-free, one skipped `Tier=Manual` rebuilder |
 | [Unit/Robots](./Unit/Robots/README.md) | `MaydayRobotFactory.CreateWithSwayBehavior`. | not physical, but opens the FTDI adapter when plugged in |
 | [Integration](./Integration/README.md) | `MaydayLegTests` and `MaydayRobotTests` on the real robot; each servo's rotation direction against the model. | `Tier=Physical`, `Tier=Manual` |
 | [Integration/Domain](./Integration/Domain/README.md) | Lean, tip moves and link transforms of an echo `DefaultMaydayStructure`; the manual tips-forward test. | hardware-free, `Tier=Manual` |
+| [Integration/Domain/MotionPlanning](./Integration/Domain/MotionPlanning/README.md) | Measures and guards `ReachBudget.Measured` against the default posture map. | hardware-free |
+| [Integration/Domain/MotionPlanning/Base](./Integration/Domain/MotionPlanning/Base/README.md) | `ReachSweep`: which legs a motion leaves uncovered by the default map. | no tests |
 | [Integration/Domain/Base](./Integration/Domain/Base/README.md) | `TestObjectMother`: neutral and default posture maps, echo structures and legs. | no tests |
 | [Integration/Robots/Base](./Integration/Robots/Base/README.md) | `TestObjectMother.MaydayRobotFactory`, the real hardware factory. | no tests |
 
