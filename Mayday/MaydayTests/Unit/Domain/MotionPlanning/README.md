@@ -2,10 +2,12 @@
 
 ## Overview
 
-Unit tests for `Stance`, the stance geometry of
+Unit tests for `Stance`, the stance geometry, and `ReachBudget`, the lean
+limit, of
 [Mayday.Domain.MotionPlanning](../../../../Mayday/Domain/MotionPlanning/README.md)
 (namespace `MaydayTests.Unit.Domain.MotionPlanning`). They call the static
-`Stance` methods directly: pure geometry, no legs, joints or posture maps.
+`Stance` methods and a `ReachBudget` built with test limits directly: pure
+geometry, no legs, joints or posture maps.
 
 ## Interface
 
@@ -43,6 +45,28 @@ Test data records nested in the class:
 | `LegInput(Id, LegId)` | One leg for the per-leg theories. |
 | `FootprintInput(Id, LegId, ExpectedFootprint)` | One leg and its expected footprint for the azimuth theory. |
 | `LeanTipInput(Id, LegId, Rotation, Shift, ExpectedTip)` | One leg, a lean's rotation and shift from standing still, and the tip the trigonometry gives. |
+
+### `ReachBudgetTests`
+
+Checks how `ReachBudget` measures a lean and scales one over budget, with test
+limits (R0 = 0.05 rev, T0 = 4 cm, centre 8 cm up), not the measured ones.
+File: `ReachBudgetTests.cs`.
+
+| Test | What it checks |
+|---|---|
+| `GivenLean_WhenClamp_ThenScalesOnlyLeansOverBudget` (theory, 7 rows) | `Clamp` reports the requested lean's budget. A lean within budget, or exactly at it, comes back as the same motion instance; one over budget (rotation only, shift only, both, an oblique axis with a diagonal shift, a rotation stored with W < 0) is scaled by one over its budget about the same axis and in the same direction, keeping twist and stance radius. |
+| `GivenLeanOverBudget_WhenClamp_ThenClampedLeanUsesTheWholeBudget` | The clamped lean's budget is 1. |
+| `GivenNonPositiveLimit_WhenCreate_ThenThrows` (theory, 4 rows) | A zero or negative R0 or T0 throws `ArgumentOutOfRangeException`. |
+
+Test data records nested in the class:
+
+| Record | What it holds |
+|---|---|
+| `ClampInput(Id, Lean, BudgetExpected, ClampedExpected, LeanExpected)` | A requested lean, its expected budget, whether it is clamped, and the lean expected back. |
+| `LimitInput(Id, MaxRotation, MaxShift)` | A pair of limits, one of them not positive. |
+
+Budgets are compared within 1e-5, because `Q` builds rotations in float
+precision.
 
 ## Invariants
 

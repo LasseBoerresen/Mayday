@@ -22,7 +22,7 @@ marker interface `MaydayTests.Unit.Base.TestObjectMother`. File: `TestObjectMoth
 | `CreateEchoLegWithDefaultMap(legId)` | A new `MaydayLeg` for `legId` from `MaydayLegFactory` with `EchoJointFactory` joints and the default map. |
 
 All members are `internal static`. Users: the tests in
-[Mayday.Domain](../README.md), [Dynamixel](../../../../../DynamixelTests/Integration/README.md),
+[Mayday.Domain](../README.md), [MotionPlanning/Base](../MotionPlanning/Base/README.md), [Dynamixel](../../../../../DynamixelTests/Integration/README.md),
 [Integration](../../README.md), [Robots/Base](../../Robots/Base/README.md), and
 unit tests in `Unit/Domain`.
 

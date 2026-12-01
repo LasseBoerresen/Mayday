@@ -16,7 +16,7 @@ Plan hexapod movements and evaluate/learn inverse leg kinematics.
 
 ## Public APIs
 
-`MaydayMotionPlanner`, `TrackingMaydayMotionPlanner`, `StepByStepLearningMaydayMotionPlanner`, inverse-kinematics input/output/evaluators.
+`MaydayMotionPlanner`, `TrackingMaydayMotionPlanner`, `StepByStepLearningMaydayMotionPlanner`, `ReachBudget`, `ReachClamp`, inverse-kinematics input/output/evaluators.
 
 ## Interface
 
@@ -49,6 +49,39 @@ geometry; it ignores the twist. File: `Stance.cs`.
 
 Only `GetTipPositionsInThoraxFrameFor` is called by production code
 (`DefaultMaydayStructure.SetStance`). The other two are public for the tests.
+
+Rotation follows the right-hand rule about the thorax axes (x forward, y left,
+z up): a positive roll lifts the left side, a positive pitch lowers the front,
+and a positive yaw turns the front to the left.
+
+### Reach budget
+
+#### `ReachBudget`
+
+How far the thorax may lean from standing still while every leg can still
+reach its footprint. A lean's rotation angle and its shift share one budget:
+b = rotation angle / `MaxRotation` + distance from `Center` / `MaxShift`, and
+b ≤ 1 is within budget. Record, immutable. File: `ReachBudget.cs`.
+
+| Member | What it does |
+|---|---|
+| Constructor `(maxRotation, maxShift, center)` | Throws `ArgumentOutOfRangeException` for a limit that is zero or negative. |
+| `MaxRotation` | R0: the largest rotation angle of a lean with no shift. |
+| `MaxShift` | T0: the largest shift from `Center` of a lean with no rotation. |
+| `Center` | The lean position shifts are measured from. |
+| `Of(lean)` | The lean's b. |
+| `Clamp(motion)` | A `ReachClamp`. A motion within budget (b ≤ 1, within 1e-5 for float rounding) comes back as the same instance. One over budget gets its rotation angle and its shift from `Center` both scaled by 1/b, keeping the rotation axis, shift direction, twist and stance radius, so b = 1. |
+| `Measured` | The budget measured for the default posture map, centred on `Motion.StandingStill`'s lean: R0 = 0.036 rev, T0 = 1.5 cm. How it was measured is in the comment beside it. |
+
+#### `ReachClamp`
+
+The result of `ReachBudget.Clamp`. Record. File: `ReachBudget.cs`.
+
+| Member | Meaning |
+|---|---|
+| `Motion` | The motion, scaled into the budget when needed. |
+| `Budget` | The b of the requested motion's lean, before any scaling. |
+| `WasClamped` | Whether the lean was over budget and scaled down. |
 
 ### Planners
 
@@ -276,7 +309,9 @@ Do not train or drive a real leg as an ordinary unit test.
 ## Verification
 
 - Run: `dotnet test Mayday\MaydayTests\MaydayTests.csproj --filter "FullyQualifiedName~MaydayTests.Unit.Domain.MotionPlanning"`
-  (covers `Stance`).
+  (covers `Stance` and `ReachBudget`).
+- Run: `dotnet test Mayday\MaydayTests\MaydayTests.csproj --filter "FullyQualifiedName~MaydayTests.Integration.Domain.MotionPlanning"`
+  (measures and guards `ReachBudget.Measured` against the default posture map).
 
 ## Related ADRs
 
