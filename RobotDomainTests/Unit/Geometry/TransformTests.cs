@@ -95,4 +95,22 @@ public class TransformTests
         
         AssertTransformEqual("testIdFoo", transformExpected, actualHalfwayTransform);
     }
+
+    [Fact]
+    public void GivenRotationWithNegativeW_WhenHalfwayToZero_ThenHalvesTheShorterRotation()
+    {
+        // Given
+        // 0.1 rev about +x, stored with W < 0.
+        var transformGiven = Transform.FromQ(-Q.FromAxisAngle(Vector3.UnitX, Angle.FromRevolutions(0.1)));
+
+        // When
+        var actualHalfwayTransform = transformGiven.HalfWayTo(Transform.Zero);
+
+        // Then
+        // Compared with Q's own tolerance: Transform.IsAlmostEqual accepts large rotation differences (MAY-91).
+        var expected = Q.FromAxisAngle(Vector3.UnitX, Angle.FromRevolutions(0.05));
+        Assert.True(
+            actualHalfwayTransform.Q.IsOrientationAlmostEqual(expected),
+            TestMessage("halfway", expected, actualHalfwayTransform.Q));
+    }
 }

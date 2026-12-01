@@ -46,7 +46,7 @@ Preserve coordinate and angle conventions for composition and kinematics.
 - **Precision:** `Q` and `Xyz` store `double`. `Q.FromRpy`, `Q`'s normalization and `Xyz.Length` compute in `double`, but most rotation and vector math runs in `float` through `System.Numerics` (`Q`'s operators, `Rotate`, `Inverse`, `Dot`; `Xyz` distances and the closest point on a segment; `Ray3D`; `Triangle3D`). Compare results with a tolerance, never with exact equality.
 - **Validation:** `Xyz`, `Q` and `Rpy` throw `ArgumentException` on NaN components; `Q` also throws when any component exceeds 1.1 in magnitude. Values made with `with` or `init` skip this validation. `Q` is not normalized on construction; `Rotate` normalizes before use.
 - **Wrapping:** `Rpy` wraps each angle to a single rotation (`revolutions % 1.0`, sign kept), so `Rpy.One` equals `Rpy.Zero`.
-- `Q.Angle` is `2·acos(W)`; `Q.Axis` is `UnitZ` for the identity.
+- `Q.Angle` and `Q.Axis` describe the shorter rotation: `Angle` is `2·acos(|W|)`, from 0 to half a revolution, with `|W|` capped at 1; `Axis` is flipped when `W < 0` to match, and is `UnitZ` for the identity. `q * m` therefore scales the shorter rotation, and so does `Transform.InDirectionTo`.
 - `XyzExtensions.Mean` throws `ArgumentException` for an empty sequence; `Triangle3D.FromList` throws `ArgumentException` unless given exactly 3 vertices.
 - `Ray3D.DistanceToPlane` does not guard against a parallel ray or a plane behind the origin. It and `Triangle3D.LookForIntersectionWith` return the ray parameter `t`, which is a distance in meters only for a unit-length `Direction`.
 - All types are immutable records or readonly record structs.

@@ -21,6 +21,8 @@ File: `QTests.cs`.
 | `GivenTwoRpy_WhenAdd_ThenReturnsExpectedQ` (theory) | `Q.FromRpy(a) + Q.FromRpy(b)` gives the expected orientation, including two half turns cancelling out. |
 | `GivenThreeAxisAngleQs_WhenAdd_ThenEqualFromRpyQ` | `qZ + qY + qX` from `Q.FromAxisAngle` equals `Q.FromRpy(new(0.25, -0.125, 0.5))` (`IsRotationAlmostEqual`). |
 | `GivenMaxRotation_WhenRandom_ThenEveryDrawIsUnitLength` | 1,000 `Q.Random` draws are each unit length within `1e-6`. Loops because a single random draw can land near unit length by chance. |
+| `GivenQ_WhenAngleAndAxis_ThenReturnShorterRotation` (theory, 5 rows) | `Angle` and `Axis` give the shorter rotation: identity, 0.1 rev about +x with `W > 0` and `W < 0`, 0.6 rev about +z read as 0.4 rev about −z, and `W` just above 1 read as 0 instead of NaN. |
+| `GivenRotationWithNegativeW_WhenMultipliedByHalf_ThenHalvesTheShorterRotation` | `q * 0.5` of a 0.1 rev rotation stored with `W < 0` is 0.05 rev about the same axis. |
 | `Rotate_IdentityQuaternion_ReturnsSameXyz` | `Q.Unit.Rotate` leaves a point unchanged. |
 | `Rotate_0_25Rev…`, `Rotate_0_5Rev…`, `Rotate_0_125RevAroundZAxis_RotatesXPointCorrectly` | `Q.Rotate` turns unit points about X, Y and Z by a quarter, half and eighth turn to the expected `Xyz`. |
 | `Rotate_PointFurtherThanOneMeter_RotatesPointCorrectly` | Rotation also holds for a point 10 m from the origin. |
@@ -37,6 +39,7 @@ File: `TransformTests.cs`.
 | `GivenTwoTransforms__WhenAdd__ThenReturnsExpectedTransform` (theory) | `a + b` adds translations, and a quarter yaw in `a` turns `b`'s 1 m X offset into a 1 m Y offset. |
 | `GivenThreeTransforms__WhenAddAndAdd__ThenReturnsExpectedTransform` (theory) | `a + b + c` chains translations and rotations, including three quarter yaws. |
 | `GivenNonZeroTransform__WhenCalculateHalfwayToZero__ThenShouldBeHalfway` | `Transform.HalfWayTo(Transform.Zero)` halves both the translation and the axis-angle rotation. |
+| `GivenRotationWithNegativeW_WhenHalfwayToZero_ThenHalvesTheShorterRotation` | Halfway to zero from a 0.1 rev rotation stored with `W < 0` is 0.05 rev about the same axis, compared with `Q.IsOrientationAlmostEqual` because `Transform.IsAlmostEqual` is loose on rotation (MAY-91). |
 
 ### `XyzTests`
 

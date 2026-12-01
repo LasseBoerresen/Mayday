@@ -143,6 +143,79 @@ public class QTests
         }
     }
 
+    public record AngleAxisInput(TestId Id, Q Q, Angle AngleExpected, Vector3 AxisExpected)
+    {
+        public override string ToString() => Id;
+    }
+
+    public static TheoryData<AngleAxisInput> DataFor_GivenQ_WhenAngleAndAxis_ThenReturnShorterRotation()
+    {
+        // A rotation by θ about axis a is q = (cos θ/2, a·sin θ/2); −q is the same rotation.
+        // Half of 0.1 rev is 0.05 rev, which is 0.1π rad.
+        var cosHalf = Math.Cos(0.1 * Math.PI);
+        var sinHalf = Math.Sin(0.1 * Math.PI);
+
+        return new()
+        {
+            new(Id: "identity", Q: Q.Unit, AngleExpected: Angle.Zero, AxisExpected: Vector3.UnitZ),
+            new(
+                Id: "0.1 rev about +x, W > 0",
+                Q: new(W: cosHalf, X: sinHalf, Y: 0, Z: 0),
+                AngleExpected: Angle.FromRevolutions(0.1),
+                AxisExpected: Vector3.UnitX),
+            new(
+                Id: "0.1 rev about +x, W < 0",
+                Q: new(W: -cosHalf, X: -sinHalf, Y: 0, Z: 0),
+                AngleExpected: Angle.FromRevolutions(0.1),
+                AxisExpected: Vector3.UnitX),
+            new(
+                Id: "0.6 rev about +z reads as 0.4 rev about -z",
+                Q: Q.FromAxisAngle(Vector3.UnitZ, Angle.FromRevolutions(0.6)),
+                AngleExpected: Angle.FromRevolutions(0.4),
+                AxisExpected: -Vector3.UnitZ),
+            new(
+                Id: "W just above 1",
+                Q: new(W: 1.0000001, X: 0, Y: 0, Z: 0),
+                AngleExpected: Angle.Zero,
+                AxisExpected: Vector3.UnitZ),
+        };
+    }
+
+    [Theory]
+    [MemberData(nameof(DataFor_GivenQ_WhenAngleAndAxis_ThenReturnShorterRotation))]
+    public void GivenQ_WhenAngleAndAxis_ThenReturnShorterRotation(AngleAxisInput input)
+    {
+        // Given
+        var q = input.Q;
+
+        // When
+        var angle = q.Angle;
+        var axis = q.Axis;
+
+        // Then
+        Assert.True(
+            Math.Abs(angle.Revolutions - input.AngleExpected.Revolutions) < 3e-5,
+            $"{input.Id}: expected angle {input.AngleExpected.Revolutions} rev, got {angle.Revolutions} rev");
+        Assert.True(
+            Vector3.Distance(axis, input.AxisExpected) < 1e-5,
+            $"{input.Id}: expected axis {input.AxisExpected.ToShortString()}, got {axis.ToShortString()}");
+    }
+
+    [Fact]
+    public void GivenRotationWithNegativeW_WhenMultipliedByHalf_ThenHalvesTheShorterRotation()
+    {
+        // Given
+        // 0.1 rev about +x, stored with W < 0.
+        var q = -Q.FromAxisAngle(Vector3.UnitX, Angle.FromRevolutions(0.1));
+
+        // When
+        var half = q * 0.5;
+
+        // Then
+        var expected = Q.FromAxisAngle(Vector3.UnitX, Angle.FromRevolutions(0.05));
+        Assert.True(half.IsOrientationAlmostEqual(expected), TestMessage("half", expected, half));
+    }
+
     [Fact]
     public void Rotate_IdentityQuaternion_ReturnsSameXyz()
     {
