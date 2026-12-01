@@ -48,11 +48,20 @@ public record Q
             throw new ArgumentException($"Cannot create {nameof(Q)} with absurd values, i.e abs(v) > {AbsurdValue}, got: {this}");
     }
 
-    // Note: angle of a quaternion is only half a rotation by that quaternion!
-    public Angle Angle => Angle.FromRadians(2.0 * Acos(W)).ToUnit(AngleUnit.Revolution);
+    /// <summary>
+    /// The angle of the shorter rotation this quaternion represents, from 0 to half a revolution.
+    /// q and −q give the same angle. Paired with <see cref="Axis"/>.
+    /// </summary>
+    // A quaternion holds half its rotation angle: W = cos(θ/2). |W| picks the shorter of the two rotations
+    // q and −q represent, and the cap at 1 keeps a quaternion rounded just past unit length from giving NaN.
+    public Angle Angle => Angle.FromRadians(2.0 * Acos(Min(1.0, Abs(W)))).ToUnit(AngleUnit.Revolution);
 
-    // Choose a default axis for the identity rotation, here Z. 
-    public Vector3 Axis => Xyz.Length() > 1e-10 ? Vector3.Normalize(Xyz) : Vector3.UnitZ;
+    /// <summary>
+    /// The unit axis of the shorter rotation this quaternion represents, so that rotating by <see cref="Angle"/>
+    /// about it gives this rotation. <see cref="Vector3.UnitZ"/> for the identity.
+    /// </summary>
+    // Flipped with W, so the axis matches the angle of the shorter rotation.
+    public Vector3 Axis => Xyz.Length() > 1e-10 ? Vector3.Normalize(W < 0 ? -Xyz : Xyz) : Vector3.UnitZ;
 
     Vector3 Xyz => new((float)X, (float)Y, (float)Z);
     
