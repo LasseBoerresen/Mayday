@@ -183,6 +183,9 @@ wake-up. Its wake-up, `TerminalPostureBehaviorController` and
   (a `TODO` in `WakeUp`): set a movement goal instead of postures.
 - Sway goals stay near standing still: each one moves the lean halfway back to
   `Motion.StandingStill.Lean` after adding at most ±0.07 m per axis.
+  The planner clamps each goal to its reach budget (a shift of at most 1.5 cm
+  with no rotation), so most sway goals are scaled down before they reach the
+  legs, and each clamp writes a console line.
 - `BabyLegsBehaviorController` needs a planner that supports
   `MoveTipPositions`: `TrackingMaydayMotionPlanner` throws
   `NotSupportedException`, so the factory pairs it with
