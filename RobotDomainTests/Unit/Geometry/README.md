@@ -20,6 +20,7 @@ File: `QTests.cs`.
 | `GivenRpy_WhenFromRpy_ThenReturnsExpectedQ` (theory, 17 rows) | `Q.FromRpy` gives the expected orientation for zero, whole-turn, half-, quarter-, sixth-, third- and three-quarter turns about each single axis (`IsOrientationAlmostEqual`, precision 0.001). |
 | `GivenTwoRpy_WhenAdd_ThenReturnsExpectedQ` (theory) | `Q.FromRpy(a) + Q.FromRpy(b)` gives the expected orientation, including two half turns cancelling out. |
 | `GivenThreeAxisAngleQs_WhenAdd_ThenEqualFromRpyQ` | `qZ + qY + qX` from `Q.FromAxisAngle` equals `Q.FromRpy(new(0.25, -0.125, 0.5))` (`IsRotationAlmostEqual`). |
+| `GivenMaxRotation_WhenRandom_ThenEveryDrawIsUnitLength` | 1,000 `Q.Random` draws are each unit length within `1e-6`. Loops because a single random draw can land near unit length by chance. |
 | `Rotate_IdentityQuaternion_ReturnsSameXyz` | `Q.Unit.Rotate` leaves a point unchanged. |
 | `Rotate_0_25Rev…`, `Rotate_0_5Rev…`, `Rotate_0_125RevAroundZAxis_RotatesXPointCorrectly` | `Q.Rotate` turns unit points about X, Y and Z by a quarter, half and eighth turn to the expected `Xyz`. |
 | `Rotate_PointFurtherThanOneMeter_RotatesPointCorrectly` | Rotation also holds for a point 10 m from the origin. |
