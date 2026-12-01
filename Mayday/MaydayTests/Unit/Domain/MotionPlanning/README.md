@@ -30,7 +30,10 @@ Most tests are theories that run once per leg (`DataForEachLeg`, all six
 | `GivenLeanForward1cm_WhenGetTipPositions_ThenAllTipsMoveBackward1cm` | A lean 1 cm forward moves every tip 1 cm back in the thorax frame. |
 | `GivenLeanUp1cm_WhenGetTipPositions_ThenAllTipsMoveDown1cm` | A lean 1 cm up moves every tip 1 cm down. |
 | `GivenLargerStanceRadius_WhenGetTipPositions_ThenTipsAreThatRadiusFromThoraxOrigin` | A 3 cm wider `Motion.StanceRadius` puts each tip, projected on XY, that radius from the origin. |
-| `GivenPositiveRollLean_WhenGetTipPositions_ThenLeftTipIsFurtherBelowThoraxThanRightTip` | A positive roll lean puts the left center tip lower than the right center tip (single `Fact`). |
+| `GivenLean_WhenGetTipPosition_ThenMatchesTrigonometry` (theory, 72 rows) | For roll, pitch and yaw at ±0.1 rev, two combined rotations, a 2 cm shift on each axis and a shift with a roll, each leg's tip equals the position computed by plain trigonometry in the test (`TipByTrigonometry`). |
+| `GivenPositiveRollLean_WhenGetTipPositions_ThenLeftTipIsFurtherBelowThoraxThanRightTip` | Right-hand rule: a +0.1 rev roll raises the left side, so the left center tip is lower than the right center tip (single `Fact`). |
+| `GivenPositivePitchLean_WhenGetTipPositions_ThenFrontTipIsLessFarBelowThoraxThanBackTip` | Right-hand rule: a +0.1 rev pitch lowers the front, so the left front tip is higher than the left back tip (single `Fact`). |
+| `GivenPositiveYawLean_WhenGetTipPositions_ThenLeftCenterTipIsAheadOfThorax` | Right-hand rule: a +0.1 rev yaw turns the front left, so the left center tip ends up at positive x (single `Fact`). |
 | `GivenSameMotion_WhenGetTipPositionsTwice_ThenResultIsIdentical` | Two calls with the same `Motion` return equal results (single `Fact`). |
 
 Test data records nested in the class:
@@ -39,6 +42,7 @@ Test data records nested in the class:
 |---|---|
 | `LegInput(Id, LegId)` | One leg for the per-leg theories. |
 | `FootprintInput(Id, LegId, ExpectedFootprint)` | One leg and its expected footprint for the azimuth theory. |
+| `LeanTipInput(Id, LegId, Rotation, Shift, ExpectedTip)` | One leg, a lean's rotation and shift from standing still, and the tip the trigonometry gives. |
 
 ## Invariants
 
@@ -48,6 +52,13 @@ Test data records nested in the class:
 - The expected footprints of the azimuth test come from the leg layout, not
   from `Thorax.TransformFor`, so an error in the mount geometry cannot make the
   test agree with the same error in `Stance` (comment in the data method).
+- The expected tips of the lean theory come from `TipByTrigonometry`, which
+  undoes yaw, pitch and roll (`Rpy`'s order) with written-out sines and
+  cosines, never `Transform` or `Q`, for the same reason.
+- Angles are in revolutions, and rotations use the `Rpy(Angle, Angle, Angle)`
+  constructor with `Angle.FromRevolutions`. The `Rpy(double, double, double)`
+  constructor also takes revolutions, which `new Rpy(0.05, 0, 0)` hides: it
+  reads like 0.05 rad.
 - Tolerance is 0.1 mm (`Precision`), passed to the `TestObjectFactory` assert
   helpers instead of their 1 cm default, since this is pure geometry rather
   than an actuated pose.
