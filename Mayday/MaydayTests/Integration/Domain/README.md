@@ -50,8 +50,8 @@ expected. File: `MaydayStructureManualTests.cs`. Production types:
 |---|---|
 | `GivenSittingTallRobot_WhenMoveAllTipsForward5cm_ThenAllTipsMoveForward` (`[ManualRobotFact]`) | Sets `SittingTall` over 2 s, asks the human to confirm Mayday sits tall with straight legs, moves all tips 5 cm forward over 2 s, and asserts the human confirms all six moved about 5 cm forward. |
 
-Object mother: [Base](./Base/README.md). The reach-budget tests are in
-[MotionPlanning](./MotionPlanning/README.md).
+Object mother: [Base](./Base/README.md). The reach-budget tests and the
+manual tilt and turn tests are in [MotionPlanning](./MotionPlanning/README.md).
 
 ## Invariants
 

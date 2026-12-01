@@ -4,11 +4,12 @@
 
 Measures and guards `ReachBudget.Measured` of
 [Mayday.Domain.MotionPlanning](../../../../Mayday/Domain/MotionPlanning/README.md)
-against the robot's default posture map, and checks that the planner clamps
-goals to a reach budget, hardware-free (namespace
-`MaydayTests.Integration.Domain.MotionPlanning`). The sweeps compute each leg's
-tip target with `Stance` and ask the leg's posture map whether it covers it;
-no joint moves.
+against the robot's default posture map, checks that the planner clamps goals
+to a reach budget, and tilts and turns the body on the robot and on echo
+(namespace `MaydayTests.Integration.Domain.MotionPlanning`). The sweeps compute
+each leg's tip target with `Stance` and ask the leg's posture map whether it
+covers it; no joint moves. Three manual tests move the real Mayday and ask the
+person watching what they saw.
 
 ## Interface
 
@@ -41,6 +42,30 @@ planner is not started, so no joint moves. File:
 | `GivenGoalOverBudget_WhenSetGoal_ThenGoalAndPlanHoldTheClampedMotion` | A goal at 1.3 times the budget reads back scaled by 1/1.3 about the same axis and direction, with its times kept and b = 1, and the plan tracks the clamped goal. |
 | `GivenGoal_WhenSetGoalToNone_ThenNoGoalAndNoPlan` | Setting `None` clears goal and plan. |
 
+### `LeanManualTests`
+
+Tilts and turns Mayday's body about one axis at a time through
+`TrackingMaydayMotionPlanner` with `ReachBudget.Measured`, in steps of 0.01 rev
+up to 0.03 rev, within R0 (0.036 rev), and back: 0.01, 0.02, 0.03, back through
+the same angles to 0, then the same in the negative direction. File:
+`LeanManualTests.cs`.
+
+| Test | What it checks |
+|---|---|
+| `GivenMeasuredBudget_WhenSteppingTheLeanAboutAnAxisOnEcho_ThenEveryGoalIsKeptAndCovered` (theory: roll, pitch, yaw) | The echo twin of the manual tests: for each step on an echo structure with the default map, the planner keeps the goal unclamped (same instance), `SetStance` applies it, and every leg's tip target is covered by its map. It fails if the target ever exceeds the measured budget. |
+| `GivenStandingRobot_WhenRollingStepByStep_ThenBodyRollsBothWays` (`[ManualRobotFact]`) | Rolling about X: the human confirms the left side rose for positive angles and the right side for negative ones. |
+| `GivenStandingRobot_WhenPitchingStepByStep_ThenBodyPitchesBothWays` (`[ManualRobotFact]`) | Pitching about Y: the front dipped for positive angles and rose for negative ones. |
+| `GivenStandingRobot_WhenYawingStepByStep_ThenBodyTurnsBothWays` (`[ManualRobotFact]`) | Yawing about Z: the body turned left (anticlockwise seen from above) for positive angles and right for negative ones. |
+
+Each manual test sets `StandingWide` through the planner, starts tracking,
+sets the standing-still goal, and asks the human to confirm Mayday
+stands still and level about 8 cm above the floor, standing up at 2 s per move
+plus 1 s to settle. It then sets each step's goal over 2/3 s and waits 1/3 s
+more, three times the standing pace, and after each direction asks what the
+body did, up to about 0.03 rev.
+
+`AxisInput(Id, Axis)` is the twin's theory row.
+
 Helper: [Base](./Base/README.md).
 
 ## Invariants
@@ -50,6 +75,15 @@ Helper: [Base](./Base/README.md).
   at 0.047 rev and resumes from about 0.049 to 0.051 rev), and bisection can
   step over a hole.
 - Sampling is not proof: a lean between samples can still be uncovered.
+- The echo twins apply each goal with `SetStance` directly: the planner's
+  periodic scheduler cannot be stepped under fake time. They share the step
+  sequence with the manual tests, so a change to one changes both.
+- The manual tests skip unless both `MAYDAY_ROBOT_IS_CLEAR_TO_MOVE` and
+  `MAYDAY_HUMAN_IS_PRESENT` are `True` (`TestConfiguration`). They are not
+  `[PhysicalRobotFact]`, so the pre-push gate never runs them unattended.
+- In a `finally`, even after a failed assertion or a missing answer, a manual
+  test cancels tracking, waits 1 s for the loop to stop, sets `Sitting` and
+  cancels the joints' token; `using` disposes the `DynamixelJointFactory`.
 - The first run gave the values `ReachBudget.Measured` holds (smallest
   rotation 0.0468 rev, smallest shift 3.10 cm, both about (0, −1, −1)/√2;
   lowest mount 5.46 cm above the ground). When the map, leg geometry or default
@@ -61,8 +95,16 @@ Helper: [Base](./Base/README.md).
 
 - Reads `DefaultLegPostureByPositionMap.json` from the output directory, once
   per process; writes the measurements to the test output.
+- The manual tests open the FTDI adapter and serial port, initialize all 18
+  joints, start the joint loop and the planner's tracking loop, and move the
+  robot: standing, 12 steps of 1 s each, then sitting, about half a minute
+  per axis. The planner logs a console line for any clamped goal. Each question
+  opens a PowerShell prompt window (`ConsoleWindowHumanPrompt`, Windows only,
+  10 minute timeout).
 
 ## Verification
 
 - Run: `dotnet test Mayday\MaydayTests\MaydayTests.csproj --filter "FullyQualifiedName~MaydayTests.Integration.Domain.MotionPlanning" --logger "console;verbosity=detailed"`.
-  Together the sweeps take about 2 s.
+  Together the sweeps take about 2 s. This includes the `Tier=Manual` tests,
+  which move the robot and need a person at it: run them only after the
+  operator confirms the robot, port and conditions.
