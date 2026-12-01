@@ -50,7 +50,7 @@ Six facts make this more than switching rotation on:
     `SwayBehaviorController.cs:95` sets the sway rotation to zero, with the
     TODO "Maybe rotation is buggy". The only rotation test
     (`StanceTests.cs:214`) checks the sign of a roll and no tip position. Its
-    roll is 18°, not 0.05 rad as it reads: `new Rpy(0.05, 0, 0)` takes
+    roll is 0.05 rev, not 0.05 rad as it reads: `new Rpy(0.05, 0, 0)` takes
     revolutions.
 2.  **There is no limit, for rotation or translation.** Planning checks no
     reachability and no joint limits
@@ -65,9 +65,9 @@ Six facts make this more than switching rotation on:
     That behavior stays as it is in this design; the budget keeps goals where
     it does not happen.
 4.  **The movement is large, and shift and rotation add up.** At the default
-    stance (radius 0.22 m, thorax 0.08 m up), a 15° roll moves the left centre
-    tip 5.4 cm down and the right centre tip 6.0 cm up (about 5.7 cm on
-    average). A combined 15° roll and pitch moves a corner tip about 8 cm.
+    stance (radius 0.22 m, thorax 0.08 m up), a 0.04 rev roll moves the left
+    centre tip 5.2 cm down and the right centre tip 5.7 cm up (about 5.5 cm on
+    average). A combined 0.04 rev roll and pitch moves a corner tip about 8 cm.
     Sway's random shift is drawn from a cube of ±7 cm per axis
     ([SwayBehaviorController.cs:94](../../Mayday/Mayday/Behaviors/SwayBehaviorController.cs#L94),
     `Xyz.Random`), so one step can shift up to about 12 cm. A rotation limit
@@ -78,7 +78,7 @@ Six facts make this more than switching rotation on:
     quaternion is not unit length. Harmless today, because sway's rotation is
     zero. Once switched on, the error builds up in the lean with every step.
 6.  **Rotation angles are read the long way round.** `Q.Angle` (`Q.cs:52`) is
-    2·acos(W): it reports more than 180° when W < 0, and is NaN when W is
+    2·acos(W): it reports more than half a revolution when W < 0, and is NaN when W is
     above 1, which a non-unit quaternion produces. `Q.Axis` (`Q.cs:55`) takes
     the axis from the same unflipped quaternion. `Q * double` scales a rotation
     with both, so it can scale the wrong way; sway's pull back to centre uses
@@ -93,9 +93,9 @@ clamp every planner goal to the budget, and switch sway rotation on with tests.
 ## Goals
 
 *   **Valid rotations.** `Q.Random` returns unit quaternions. `Q.Angle` returns
-    the shorter rotation (0°–180°) and `Q.Axis` the matching axis, so
+    the shorter rotation (0 to 0.5 rev) and `Q.Axis` the matching axis, so
     `Q * double` scales a rotation along its shorter path, and a rotation
-    rounded slightly past unit length gives 0°, not NaN.
+    rounded slightly past unit length gives 0, not NaN.
 *   **Lean is tested comprehensively.** `Stance` tests cover roll, pitch and
     yaw in both directions, combined rotations, a shift on each axis, and a
     shift combined with rotation. Expected tip positions are computed by plain
@@ -103,7 +103,7 @@ clamp every planner goal to the budget, and switch sway rotation on with tests.
     y = r·cos θ − h·sin θ and z = −r·sin θ − h·cos θ for a roll θ, not by
     `Transform` or `Q`. A bug in the rotation code then cannot make its own
     test pass. The existing roll test (`StanceTests.cs:214`) changes to an
-    angle in degrees within this set.
+    angle in revolutions within this set.
 *   **Rotation follows the right-hand rule.** Positive roll about +x lifts the
     left (+y) side, positive pitch about +y lowers the front (+x), positive yaw
     about +z turns the front to the left (x forward, y left, z up, as in
@@ -131,11 +131,11 @@ clamp every planner goal to the budget, and switch sway rotation on with tests.
     A rotation below R0 can still be reduced when the shift uses up part of the
     budget.
 *   **Clamps are logged, not reported.** Each clamp writes one console line with
-    b and the requested and clamped values (degrees, centimetres). The caller
+    b and the requested and clamped values (revolutions, centimetres). The caller
     is not told. No test checks the line.
 *   **Shown on the robot, one axis at a time.** A manual test per axis settles
     the robot at standing still, gets the operator's confirmation, steps the
-    rotation out and back in both directions in 5° steps, and asks what the
+    rotation out and back in both directions in 0.01 rev steps, and asks what the
     operator saw. It always ends sitting.
 *   **Sway rotates, as the last step.** Sway draws a random rotation up to R0/2
     and a random shift within T0/2 in any direction. With its pull halfway back
@@ -197,8 +197,8 @@ Knowledge records this design relies on:
 ### CUJ 1: A developer tilts the body within the budget
 
 *   **Given**: the planner tracks the standing-still motion on echo.
-*   **When**: the developer sets a goal whose lean has a 10° roll and no shift
-    (assuming R0 > 10°).
+*   **When**: the developer sets a goal whose lean has a 0.02 rev roll and no
+    shift (assuming R0 > 0.02 rev).
 *   **Then**: `Goal` returns the same motion, nothing is logged, every tip is
     covered, and each tip is at the position the trigonometry gives.
 
@@ -223,7 +223,7 @@ Knowledge records this design relies on:
 *   **Given**: the robot is connected and clear to move, and the operator has
     confirmed it is standing still.
 *   **When**: the operator runs the manual test for one axis.
-*   **Then**: the body rotates the expected way in 5° steps, each foot is at
+*   **Then**: the body rotates the expected way in 0.01 rev steps, each foot is at
     rest in the same place after each step, the operator answers one question
     per direction, and the robot ends sitting even if the test fails.
 
@@ -288,7 +288,7 @@ flowchart LR
 ### How the clamp scales a lean
 
 *   **Shift**: s = |lean position − `Center`|, in the ground frame.
-*   **Rotation**: θ = `Q.Angle` of the lean's rotation, 0°–180° after the fix.
+*   **Rotation**: θ = `Q.Angle` of the lean's rotation, 0 to 0.5 rev after the fix.
 *   **Budget**: b = θ/R0 + s/T0.
 *   **If b > 1**: new rotation = lean rotation `* (1/b)`, which keeps
     `Q.Axis`; new position = `Center` + (position − `Center`)·(1/b). Twist and
@@ -300,7 +300,7 @@ Both tests run on echo with the default posture map, in the gate, under a
 combined budget of 10 s on the development machine:
 
 1.  **Single extremes.** For each sampled rotation axis, a binary search to
-    0.1° finds the largest rotation at which every tip is covered; for each
+    0.0003 rev finds the largest rotation at which every tip is covered; for each
     sampled shift direction, a binary search to 0.5 mm does the same for the
     shift. The test prints the smallest values found and asserts that
     `ReachBudget.Measured`'s R0 and T0 are at most those minus the margin. The
@@ -324,8 +324,8 @@ directions (20 directions). Each sample computes the target tips with
 were before.
 
 Margin: one map cell. For translation that is 1/64 m off T0. For rotation it is
-the angle that moves the farthest tip by 1/64 m, about 3.8° at the default
-stance, a large share of a limit in the 10–20° range.
+the angle that moves the farthest tip by 1/64 m, about 0.011 rev at the
+default stance, a large share of a limit in the 0.03–0.06 rev range.
 
 ### Verification on the robot
 
@@ -342,11 +342,11 @@ stance, a large share of a limit in the 10–20° range.
 
 | Risk | Mitigation |
 |---|---|
-| Tips move in joint space between goals, so a foot can slide or lift while moving even when every goal is covered. | Steps of 5° in the manual tests; questions ask about feet at rest after each step; sway's goals are a fraction of the budget. Smooth movement stays a planner limitation in the README. |
+| Tips move in joint space between goals, so a foot can slide or lift while moving even when every goal is covered. | Steps of 0.01 rev in the manual tests; questions ask about feet at rest after each step; sway's goals are a fraction of the budget. Smooth movement stays a planner limitation in the README. |
 | A covered posture can hit the body (MAY-76). | The manual tests are the only check; the operator watches and the test always sits the robot down. |
 | Coverage is sampled, not proven; a lean between samples can be uncovered. | Fixed weak directions plus a seeded random sample over the whole budget; the gated test fails on any uncovered sample. |
 | The map is accurate to about 13 mm, so a covered tip can still be off its target by that much. | Coverage, not tip accuracy, is what the budget guarantees. The manual tests check accuracy by eye. |
-| The thorax gets closer to the ground when tilted: at 15° roll the lower mount is about 0.08 − 0.10·sin 15° ≈ 5.4 cm up, less with a downward shift. | The single-extremes test prints the lowest mount height inside the budget; a value below 2 cm is raised with the owner before merging. |
+| The thorax gets closer to the ground when tilted: at a 0.04 rev roll the lower mount is about 0.08 − 0.10·sin(0.04 rev) ≈ 5.5 cm up, less with a downward shift. | The single-extremes test prints the lowest mount height inside the budget; a value below 2 cm is raised with the owner before merging. |
 | The `Q` fixes change a `RobotDomain` root type used by every robot. | Separate `fix:` commits with their own tests; the solution is built and every dependent test project runs. |
 | Raising the measured budget later is a Critical change. | The budget comes from measurement with a stated margin, not a guess. |
 | Gate run time grows. | 10 s budget for the two sweeps; sample less densely rather than drop a test. |
@@ -354,7 +354,7 @@ stance, a large share of a limit in the 10–20° range.
 
 ## Alternatives Considered
 
-### Alternative A: A hand-picked rotation limit (15°)
+### Alternative A: A hand-picked rotation limit (0.04 rev)
 
 *   **Pros**: No sweep test; one number chosen up front.
 *   **Cons**: Nothing shows the legs reach it, and a miss fails silently.
@@ -368,8 +368,8 @@ stance, a large share of a limit in the 10–20° range.
 *   **Cons**: The lean stores rotation as a quaternion and nothing converts it
     back to roll, pitch and yaw: new `RobotDomain` code with rotation-order,
     wrap-around and gimbal edge cases. Per-axis limits also do not bound
-    combined tilts: 15° roll plus 15° pitch moves a corner tip about 8 cm,
-    against 5.4–6.0 cm for one axis.
+    combined tilts: a 0.04 rev roll plus a 0.04 rev pitch moves a corner tip
+    about 8 cm, against 5.2–5.7 cm for one axis.
 *   **Reason for Rejection**: More code and risk, and it misses the combined
     case. On a circle of feet the vertical tip travel is about r·sin θ whatever
     the tilt axis, so one angle is the meaningful bound.
@@ -490,7 +490,7 @@ against the commit before it and passes with it.
 | # | Commit subject | Red against the previous commit |
 |---|---|---|
 | 1 | `fix: normalize the random rotation axis in Q.Random` | A test that 1,000 `Q.Random` draws are unit length. |
-| 2 | `fix: measure Q angle and axis along the shorter rotation` | Tests that a W < 0 rotation reads under 180° and `q * 0.5` halves it the same way; W slightly above 1 reads 0°, not NaN. |
+| 2 | `fix: measure Q angle and axis along the shorter rotation` | Tests that a W < 0 rotation reads under half a revolution and `q * 0.5` halves it the same way; W slightly above 1 reads 0, not NaN. |
 | 3 | `test: pin Stance tip positions for rotated and shifted leans` | Existing behavior; each new test shown able to fail by breaking its expected value once. |
 | 4 | `feat: let a posture map tell whether it covers a tip position` | `Covers` tests for a missing cell and a missing neighbour. |
 | 5 | `feat: measure the reach budget of Mayday's thorax lean` | `ReachBudget` clamp tests against a stub that returns the motion unchanged; the sweeps. |
@@ -513,7 +513,7 @@ planner may clamp some of its goals; commit 9 replaces that draw.
         `FromAxisAngle`.
     *   Commit 2: `Angle` and `Axis` work on the quaternion flipped to W ≥ 0 when
         W < 0, with W limited to at most 1 before `acos`. `Angle` returns
-        0°–180°. Replace the comment at line 51, which wrongly says the value is
+        0 to 0.5 rev. Replace the comment at line 51, which wrongly says the value is
         half a rotation.
     *   XML docs state the contract: the shorter rotation and its axis.
 
@@ -523,7 +523,7 @@ planner may clamp some of its goals; commit 9 replaces that draw.
 *   **Proposed Changes**:
     *   `QTests`, commit 1: `Q.Random` draws are unit length (|q| within 1e-6).
     *   `QTests`, commit 2: `Angle` and `Axis` of a W < 0 rotation; `q * 0.5`
-        of a W < 0 rotation; W just above 1 gives 0° and no throw; identity.
+        of a W < 0 rotation; W just above 1 gives 0 and no throw; identity.
     *   `TransformTests`, commit 2: `InDirectionTo(identity, 0.5)` from a
         transform whose rotation has W < 0 halves the shorter rotation. The
         existing `InDirectionTo` tests (lines 78–97) stay as they are.
@@ -535,15 +535,15 @@ planner may clamp some of its goals; commit 9 replaces that draw.
 *   **Type / Scope**: Unit test (commit 3).
 *   **Proposed Changes**: A `[Theory]` with `TheoryData<TestInput>` rows per
     leg for:
-    *   roll, pitch and yaw at ±10°;
+    *   roll, pitch and yaw at ±0.1 rev;
     *   a combined roll and pitch;
     *   a shift of 2 cm on each axis;
     *   a shift combined with a roll.
 
     Expected tips are written as trigonometry in the rows. One sign test per
     axis for the right-hand rule. `GivenPositiveRollLean_…` (line 214) uses
-    `new Rpy(Angle.FromDegrees(10), Angle.Zero, Angle.Zero)`. All rotations use
-    the `Rpy(Angle, Angle, Angle)` constructor. Tips are compared with
+    `new Rpy(Angle.FromRevolutions(0.1), Angle.Zero, Angle.Zero)`. All rotations
+    use the `Rpy(Angle, Angle, Angle)` constructor with `Angle.FromRevolutions`. Tips are compared with
     `Xyz.IsAlmostEqual` and a 0.1 mm tolerance (float precision in
     `Q.Rotate`), not `Transform.IsAlmostEqual`, whose rotation tolerance is not
     an angle
@@ -625,7 +625,7 @@ planner may clamp some of its goals; commit 9 replaces that draw.
         passes it on.
     *   The `Goal` setter maps the incoming `Timed<Motion>` through
         `reachBudget.Clamp`. When `WasClamped`, it writes one `Console.WriteLine`
-        with b and the requested and clamped angle (degrees) and shift (cm).
+        with b and the requested and clamped angle (revolutions) and shift (cm).
         It stores the clamped goal and builds the plan from it.
     *   The `Goal` XML doc says it returns the goal as clamped to the reach
         budget, which may differ from the value set. The class doc says goals
@@ -662,18 +662,18 @@ planner may clamp some of its goals; commit 9 replaces that draw.
         tracking cancellation source, and settle 3 s.
     3.  **Confirm.** The operator confirms: "Is Mayday standing still on all six
         feet, body level, about 8 cm above the floor?"
-    4.  **Step.** Rotation angles 5°, 10°, … up to the largest multiple of 5°
-        below R0, then R0 exactly; back through the same angles to 0; the same
+    4.  **Step.** Rotation angles 0.01 rev, 0.02 rev, … up to the largest
+        multiple of 0.01 rev below R0, then R0 exactly; back through the same angles to 0; the same
         in the negative direction; 0. Each step sets `Goal` and waits 2 s plus
         1 s to settle.
-    5.  **Ask**, one question per direction, giving R0 in degrees:
-        *   Roll +: "Did the left side of the body rise, up to about N°?"
-        *   Roll −: "Did the right side of the body rise, up to about N°?"
-        *   Pitch +: "Did the front of the body dip, up to about N°?"
-        *   Pitch −: "Did the front of the body rise, up to about N°?"
+    5.  **Ask**, one question per direction, giving R0 in revolutions:
+        *   Roll +: "Did the left side of the body rise, up to about N rev?"
+        *   Roll −: "Did the right side of the body rise, up to about N rev?"
+        *   Pitch +: "Did the front of the body dip, up to about N rev?"
+        *   Pitch −: "Did the front of the body rise, up to about N rev?"
         *   Yaw +: "Did the body turn left (anticlockwise seen from above), up
-            to about N°?"
-        *   Yaw −: "Did the body turn right, up to about N°?"
+            to about N rev?"
+        *   Yaw −: "Did the body turn right, up to about N rev?"
         *   After each direction, also: "After each step, were all six feet at
             rest in the same place, none lifted?"
     6.  **Tear down**, in `finally`: cancel the tracking source and wait 1 s
