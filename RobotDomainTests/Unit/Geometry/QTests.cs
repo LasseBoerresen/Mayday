@@ -126,6 +126,24 @@ public class QTests
     }
     
     [Fact]
+    public void GivenMaxRotation_WhenRandom_ThenEveryDrawIsUnitLength()
+    {
+        // Given
+        var maxRotation = Angle.FromRevolutions(0.1);
+
+        // When
+        var draws = Enumerable.Range(0, 1000).Select(_ => Q.Random(maxRotation)).ToList();
+
+        // Then
+        // Random draws need many samples: a single draw can happen to land near unit length.
+        foreach (var q in draws)
+        {
+            var length = Math.Sqrt(q.W * q.W + q.X * q.X + q.Y * q.Y + q.Z * q.Z);
+            Assert.True(Math.Abs(length - 1.0) < 1e-6, $"Expected a unit quaternion, got length {length}: {q}");
+        }
+    }
+
+    [Fact]
     public void Rotate_IdentityQuaternion_ReturnsSameXyz()
     {
         var quaternion = Q.Unit;

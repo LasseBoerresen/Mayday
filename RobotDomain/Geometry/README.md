@@ -60,7 +60,7 @@ Preserve coordinate and angle conventions for composition and kinematics.
 
 ## Side Effects
 
-- `Q.Random`, `Rpy.Random` and `Xyz.Random` create a new unseeded `System.Random` per call, so results are not reproducible.
+- `Q.Random`, `Rpy.Random` and `Xyz.Random` create a new unseeded `System.Random` per call, so results are not reproducible. `Q.Random` returns a unit rotation about a uniformly random axis.
 - No I/O, logging, threads or mutable static state.
 
 ## Verification

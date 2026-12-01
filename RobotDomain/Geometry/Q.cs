@@ -177,10 +177,31 @@ public record Q
             + $"[W: {W ,6:F3}, X: {X ,6:F3}, Y: {Y,6:F3}, Z: {Z,6:F3}]]";
     }
 
+    /// <summary>
+    /// Returns a unit rotation about a random axis, by a random angle between −<paramref name="maxRotation"/> and
+    /// +<paramref name="maxRotation"/>. Uses a new unseeded generator, so results are not reproducible.
+    /// </summary>
     public static Q Random(Angle maxRotation)
     {
         Random random = new();
-        
-        return FromAxisAngle(Vector3Extensions.Random(), maxRotation * random.NextDoubleNeg1ToPos1());
+
+        return FromAxisAngle(RandomUnitAxis(random), maxRotation * random.NextDoubleNeg1ToPos1());
+    }
+
+    static Vector3 RandomUnitAxis(Random random)
+    {
+        // FromAxisAngle needs a unit axis, or the quaternion it returns is not unit length.
+        // Rejecting draws outside the unit ball (or too near its centre to normalize) makes the direction uniform.
+        while (true)
+        {
+            var candidate = new Vector3(
+                (float)random.NextDoubleNeg1ToPos1(),
+                (float)random.NextDoubleNeg1ToPos1(),
+                (float)random.NextDoubleNeg1ToPos1());
+            var length = candidate.Length();
+
+            if (length is > 1e-3f and <= 1f)
+                return candidate / length;
+        }
     }
 }
