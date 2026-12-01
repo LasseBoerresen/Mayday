@@ -168,5 +168,7 @@ public class DefaultMaydayStructureTests
 
             return currentPosture;
         }
+
+        public bool Covers(Xyz tipPosition) => true;
     }
 }

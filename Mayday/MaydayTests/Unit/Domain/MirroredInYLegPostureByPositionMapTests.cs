@@ -30,4 +30,23 @@ public class MirroredInYLegPostureByPositionMapTests
         // Then
         Assert.Equal(postureForMirroredPosition, posture);
     }
+
+    [Fact]
+    public void GivenMapCoveringAPosition_WhenCoversItsMirrorInY_ThenTrue()
+    {
+        // Given
+        Mock<LegPostureByPositionMap> mapMock = new();
+        mapMock
+            .Setup(m => m.Covers(new Xyz(0.2, -0.05, -0.1)))
+            .Returns(true);
+
+        MirroredInYLegPostureByPositionMap mirroredMap = new(mapMock.Object);
+
+        // When
+        var covered = mirroredMap.Covers(new Xyz(0.2, 0.05, -0.1));
+
+        // Then
+        // An unmirrored lookup would hit the mock's default, false.
+        Assert.True(covered);
+    }
 }

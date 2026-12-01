@@ -230,6 +230,7 @@ The interface for inverse kinematics by lookup. File:
 | Member | What it does |
 |---|---|
 | `GetFor(tipPosition, currentPosture)` | Returns the posture that puts the tip at `tipPosition`. When several do, the one closest to `currentPosture`. Documented to throw `InvalidOperationException` for a position the leg cannot reach (see Common Pitfalls). |
+| `Covers(tipPosition)` | True when the map holds postures for everything `GetFor` looks up for `tipPosition`, so `GetFor` never falls back to the current posture for it. Depends on the map only. |
 
 #### `LegPostureByPositionMapDictImpl`
 
@@ -241,6 +242,7 @@ the postures whose tip lands in it. Record. File:
 |---|---|
 | `Map` | The cells. Setting an empty dictionary throws `EmptyMapException` (a nested class). |
 | `GetFor(tipPosition, currentPosture)` | Finds the cell of the tip position and its closest neighbor cell, takes from each the posture closest to `currentPosture`, and interpolates between the two. |
+| `Covers(tipPosition)` | True when both of those cells hold postures, even when the tip sits on its cell's centre and the neighbor would get no weight. |
 | `BuildNew()` | Computes a full map: sets every posture from `MaydayLeg.ApplyForJointAngleRanges` (step 1/64 revolution) on an echo `LeftBack` leg and records where the tip ends up. |
 | `CreateNeutral()` | A map with one entry, the origin to `MaydayLegPosture.Neutral`, for legs that need no real lookups. |
 
