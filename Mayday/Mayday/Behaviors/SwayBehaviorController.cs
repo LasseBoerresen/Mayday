@@ -3,11 +3,9 @@ using Mayday.Behaviors.Internal;
 using Mayday.Domain;
 using Mayday.Domain.MotionPlanning;
 using RobotDomain.Behavior;
-using RobotDomain.Geometry;
 using RobotDomain.Time;
 using UnitsNet;
 using Duration = UnitsNet.Duration;
-using Length = UnitsNet.Length;
 
 namespace Mayday.Behaviors;
 
@@ -47,9 +45,8 @@ public class SwayBehaviorController(
     }
 
     /// <summary>
-    /// Sway halfway towards the central position plus randomly in any
-    /// direction. This should exponentially keep the sway centered but also
-    /// momentum-like, because the randomness is added around the last sway.
+    /// Sets a new goal: a random lean anywhere within the measured reach budget, reached at the end of this period,
+    /// when the next goal is set.
     /// </summary>
     void SwayOnce()
     {
@@ -58,15 +55,18 @@ public class SwayBehaviorController(
 
     Timed<Motion> CreateNewGoal()
     {
-        var goalTimed = timeProvider.ScheduleIn(CreateGoalTowardsCenterWithSway(), TimeStep/10);
+        // Arriving at the end of the period, rather than early in it, spreads each move over the whole period, so the
+        // body keeps moving instead of jumping and waiting.
+        var goalTimed = timeProvider.ScheduleIn(CreateRandomGoalWithinTheBudget(), TimeStep);
         
-        Console.WriteLine("Goal lean: " + goalTimed.Target.Lean.Xyz);
+        Console.WriteLine(
+            $"Goal lean: {goalTimed.Target.Lean.Xyz}, rotation {goalTimed.Target.Lean.Q.Angle.Revolutions:F3} rev");
         return goalTimed;
     }
 
-    Motion CreateGoalTowardsCenterWithSway()
+    Motion CreateRandomGoalWithinTheBudget()
     {
-        return SwayStep.Next(GetPreviousGoal(), SwayAmount());
+        return GetPreviousGoal() with { Lean = SwayStep.RandomTarget(_random, ReachBudget.Measured) };
     }
 
     Motion GetPreviousGoal()
@@ -77,18 +77,5 @@ public class SwayBehaviorController(
             .IfNone(Motion.StandingStill);
     
         return previousGoal;
-    }
-
-    Transform SwayAmount()
-    {
-        var maxTranslation = Length.FromMeters(0.07);
-        var maxRotation = Angle.Zero; //.FromRevolutions(0.125); // TODO Just starting without rotation randomness to keep it simple. Maybe rotation is buggy. 
-               
-        var swayAmount = SwayStep.RandomAmount(_random, maxTranslation, maxRotation);
-        
-        // Uncomment to just only having random Z movements or other. 
-        // swayAmount = swayAmount with { Xyz = swayAmount.Xyz with { X = Length.Zero, Y = Length.Zero } };
-        
-        return swayAmount;
     }
 }

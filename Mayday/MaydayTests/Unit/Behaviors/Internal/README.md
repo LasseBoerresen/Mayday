@@ -11,17 +11,14 @@ scheduler or robot.
 
 ### `SwayStepTests`
 
-Pins how the sway picks its next goal, translation only. File:
-`SwayStepTests.cs`.
+Pins how the sway draws its random targets. File: `SwayStepTests.cs`. The
+tests use their own budget (R0 = 0.05 rev, T0 = 4 cm, centre off the origin),
+not the measured one, to show the targets follow the budget they are given.
 
 | Test | What it checks |
 |---|---|
-| `GivenShiftedGoal_WhenNext_ThenAddsTheSwayAndMovesHalfwayToStandingStill` (theory, 3 rows) | From a shifted goal, `Next` adds the sway shift and then moves halfway back to standing still: with no sway, with a sway added before the pull, and from standing still. Rotation stays none; twist and stance radius stay. |
-| `GivenSeededRandomAndNoRotation_WhenRandomAmount_ThenShiftsFillTheCubeWithoutRotation` | 1,000 draws with seed 8 and a 7 cm limit: every coordinate within ±7 cm, some draws near a corner of the cube (both X and Y beyond 6.5 cm), and no rotation. |
-| `GivenTwoGeneratorsWithTheSameSeed_WhenRandomAmount_ThenTheyDrawTheSameAmounts` | Two generators seeded alike draw the same ten amounts. |
-
-`NextInput(Id, PreviousShift, SwayShift, ExpectedShift)` is the theory row;
-shifts are from `Motion.StandingStill`'s lean.
+| `GivenSeededRandom_WhenRandomTarget_ThenTargetsStayWithinTheBudgetAndFillItToItsEdge` | 1,000 targets with seed 8: none uses more than the budget, every rotation is unit length, on average they use more than 0.8 of it, and some shift alone or rotation alone goes beyond 0.75 of its limit. |
+| `GivenTwoGeneratorsWithTheSameSeed_WhenRandomTarget_ThenTheyDrawTheSameTargets` | Two generators seeded alike draw the same ten targets. |
 
 ## Invariants
 
