@@ -39,6 +39,12 @@ Start here before significant work. Read [CLAUDE.md](../CLAUDE.md), the affected
 - [Posture lookups that silently keep the current posture](pitfalls/posture-map-silent-fallback.md)
 - [Native stderr under the Stop preference](pitfalls/native-stderr-under-stop-preference.md)
 
+## Recent Failed Attempts
+
+- [Sway as a random walk within half the reach budget (MAY-111)](failed-attempts/sway-random-walk-within-half-budget.md)
+- [Wait machinery around a detached PR reviewer (PR #57)](failed-attempts/review-wait-machinery.md)
+- [Measured-angle interpolation baseline](failed-attempts/measured-angle-interpolation.md)
+
 ## Common Root Causes
 
 - [Interpolation drift from a measured-angle baseline](root-causes/interpolation-baseline-drift.md)
@@ -57,6 +63,7 @@ Start here before significant work. Read [CLAUDE.md](../CLAUDE.md), the affected
 
 ## Frequently Used Findings
 
+- [Lean reach budget: 0.036 rev and 1.5 cm, set by the posture map](findings/lean-reach-budget.md)
 - [MaydayDomain referenced Dynamixel (resolved)](findings/mayday-domain-hardware-reference.md)
 - [PeriodicScheduler is constructed inside four production classes](findings/scheduler-constructed-inside-domain-classes.md)
 - [PeriodicScheduler.Wait ignores cancellation](findings/periodic-scheduler-wait-ignores-cancellation.md)
@@ -77,6 +84,7 @@ Start here before significant work. Read [CLAUDE.md](../CLAUDE.md), the affected
 
 ## Recently Completed Tasks
 
+- [Mayday tilts its thorax within a reach budget (MAY-111)](task-summaries/may-111-thorax-tilt.md)
 - [Mayday has Ellie's project structure, with namespace rules checked (MAY-59)](task-summaries/may-59-project-structure.md)
 - [Quarantine cleanup and right-leg mirroring (MAY-75, MAY-77, MAY-78, MAY-79)](task-summaries/quarantine-cleanup-and-right-leg-mirroring.md)
 - [Physical pre-push gate (MAY-80)](task-summaries/physical-pre-push-gate.md)

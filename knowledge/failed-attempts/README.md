@@ -6,3 +6,4 @@ Preserve negative knowledge so future work does not repeat known rejected approa
 
 - [Measured-angle interpolation baseline](measured-angle-interpolation.md)
 - [Wait machinery around a detached PR reviewer (PR #57)](review-wait-machinery.md)
+- [Sway as a random walk within half the reach budget (MAY-111)](sway-random-walk-within-half-budget.md)
