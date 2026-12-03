@@ -1,7 +1,7 @@
 # Mayday tilts its thorax in place
 
 *   **Author:** LB
-*   **Status:** Proposed
+*   **Status:** Implemented (see [Implementation Notes](#implementation-notes))
 *   **Date:** 2026-11-30
 *   **Issue:** [MAY-111: Need: Mayday tilts its thorax in place within a limit its legs can reach](https://linear.app/mayday-robot/issue/MAY-111/need-mayday-tilts-its-thorax-in-place-within-a-limit-its-legs-can)
 *   **Reviewed:** EGM review 2026-11-30 (consolidated report, all rubrics); findings resolved in this revision.
@@ -480,6 +480,44 @@ default stance, a large share of a limit in the 0.03–0.06 rev range.
     stay within 10 s together on the development machine.
 *   **Rollback**: nothing persisted changes. Reverting the commits restores the
     old behavior.
+
+## Implementation Notes
+
+Where the implementation differs from this design. The rest of the design
+describes the plan as reviewed; the component READMEs describe what was built.
+
+*   **Measuring R0 and T0**: the sweep scans outward in steps of 0.0003 rev and
+    0.5 mm instead of a binary search, because the map has holes and bisection
+    can step over one. It samples 26 directions, from the centre of a 3×3×3
+    grid to its other cells, both as rotation axes and as shift directions,
+    instead of 12 axes and 20 directions. They include the leg-mount
+    directions. Results: [lean reach budget](../../knowledge/findings/lean-reach-budget.md).
+*   **Clamp tolerance**: `ReachBudget.Clamp` leaves a lean up to 1e-5 over the
+    budget unchanged, so a goal already on the edge is not clamped again by
+    float rounding in `Q`.
+*   **Planner construction**: `TrackingMaydayMotionPlanner` and
+    `StepByStepLearningMaydayMotionPlanner` take the `ReachBudget` as a
+    constructor parameter; the factories and tests pass `ReachBudget.Measured`.
+*   **Manual tilt and turn tests (file 12)**: they step to 0.03 rev, not R0,
+    and move three times faster than planned: each step takes 2/3 s plus
+    1/3 s to settle; standing up takes 2 s plus 1 s. The operator dropped the
+    feet-at-rest questions, here and in the sway test. One prompt window stays
+    open through each test and shows what the robot is doing between
+    questions. This came in its own commit, `feat: keep the manual test
+    prompt window open while the robot moves`.
+*   **Sway (files 13 to 15, commit 9)**: the planned random walk was built and
+    run on the robot first: half-budget amounts, pulled halfway back each step.
+    It stayed within the budget but used only about 0.36 of it on average, and
+    the operator saw too little motion
+    ([failed attempt](../../knowledge/failed-attempts/sway-random-walk-within-half-budget.md)).
+    Commit 9 instead draws each goal's lean uniformly within the budget
+    (`SwayStep.RandomTarget`, about 0.86 of it on average). Each goal arrives
+    at the end of its 2 s period rather than after 0.2 s. `SwayStep.Next` and
+    `RandomAmount` were removed. The draws use only the caller's seeded
+    `Random`, never `Q.Random` or `Xyz.Random`, which have their own unseeded
+    generators. The echo twin sets 200 such targets.
+*   **Commit 10** also records the abandoned sway and a task summary
+    ([MAY-111 task summary](../../knowledge/task-summaries/may-111-thorax-tilt.md)).
 
 ## Detailed Implementation Plan
 
