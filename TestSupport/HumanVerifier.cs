@@ -10,6 +10,12 @@ public sealed class HumanVerifier(HumanPrompt prompt)
         : Exception($"No answer was given to: {question}");
 
     /// <summary>
+    /// Shows <paramref name="message"/> to the human without asking anything, for example what the robot is doing
+    /// between questions.
+    /// </summary>
+    public void Tell(string message) => prompt.Tell(message);
+
+    /// <summary>
     /// Asks <paramref name="question"/> until the human answers yes (<c>y</c>/<c>yes</c>) or no (<c>n</c>/<c>no</c>),
     /// ignoring case and surrounding spaces, and returns whether the answer was yes.
     /// </summary>
