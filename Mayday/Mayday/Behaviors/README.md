@@ -37,7 +37,8 @@ also stops the joint driver (see Invariants).
 #### `SwayBehaviorController`
 
 Wakes the robot, then sways its thorax around the standing position by
-setting a new random lean goal every 2 seconds. File:
+setting a new random lean goal every 2 seconds, anywhere within the measured
+reach budget: it shifts, tilts and turns the body. File:
 `SwayBehaviorController.cs`.
 
 Constructor: `(MaydayMotionPlanner motionPlanner, CancellationToken ct,
@@ -53,16 +54,14 @@ TimeProvider timeProvider, FatalErrorHandler fatalErrorHandler)`.
    `fatalErrorHandler`) that sets `motionPlanner.Goal` once per 2 s period
    until `ct` is cancelled, then returns.
 
-Each new goal, a `Timed<Motion>` due 0.2 s after it is issued, is
-`SwayStep.Next` of the previous goal and a `SwayStep.RandomAmount` drawn from
-the controller's own `Random` ([Internal](./Internal/README.md)):
-
-| Step | What it does |
-|---|---|
-| Start from | The planner's current `Goal` target, or `Motion.StandingStill` when it has none. |
-| Add sway | `SwayStep.RandomAmount(random, 0.07 m, Angle.Zero)` added to `Lean`: up to ±0.07 m on each axis, no rotation. |
-| Pull to center | Moves `Lean` halfway (`factor: 0.5`) towards `Motion.StandingStill.Lean`. |
-| Report | Writes `Goal lean: <xyz>` to the console. |
+Each new goal, a `Timed<Motion>` due 2 s after it is issued (when the next
+one is set, so each move takes the whole period), is the previous goal with its
+lean replaced by `SwayStep.RandomTarget(random, ReachBudget.Measured)`, drawn
+from the controller's own `Random` ([Internal](./Internal/README.md)): a lean
+uniform over all leans within the budget, so most use more than 0.8 of it (up
+to 1.5 cm of shift or 0.036 rev of rotation alone). The previous goal is the
+planner's current `Goal` target, or `Motion.StandingStill` when it has none.
+Each goal writes `Goal lean: <xyz>, rotation <angle> rev` to the console.
 
 Only `Lean` changes; `Twist` and `StanceRadius` keep the previous goal's
 values.
@@ -139,7 +138,7 @@ The commands the terminal controller accepts. Enum, file `PostureCommand.cs`.
 ## Key Concepts
 
 Behavior controller, automated vs. terminal-driven behavior, timed posture
-sequencing, sway goal (random lean pulled towards standing still).
+sequencing, sway goal (random lean within the reach budget).
 
 ## Dependencies
 
@@ -183,11 +182,11 @@ wake-up. Its wake-up, `TerminalPostureBehaviorController` and
 - `SwayBehaviorController` sets its wake-up postures before it starts the
   planner's tracking, and after that changes only `motionPlanner.Goal`. Planned
   (a `TODO` in `WakeUp`): set a movement goal instead of postures.
-- Sway goals stay near standing still: each one moves the lean halfway back to
-  `Motion.StandingStill.Lean` after adding at most ±0.07 m per axis.
-  The planner clamps each goal to its reach budget (a shift of at most 1.5 cm
-  with no rotation), so most sway goals are scaled down before they reach the
-  legs, and each clamp writes a console line.
+- Sway goals stay within the measured reach budget (R0 = 0.036 rev,
+  T0 = 1.5 cm), around its centre, `Motion.StandingStill`'s lean: each goal is
+  a fresh target drawn within it, so goals never drift. The planner's clamp,
+  which would write a console line, is a safety net the sway does not rely on;
+  the echo twin below checks that it keeps every goal.
 - `BabyLegsBehaviorController` needs a planner that supports
   `MoveTipPositions`: `TrackingMaydayMotionPlanner` throws
   `NotSupportedException`, so the factory pairs it with
@@ -229,16 +228,21 @@ Avoid constructing concrete actuator hardware inside controllers; `Mayday.Robots
 ## Verification
 
 - Run: `dotnet build Mayday\Mayday\Mayday.csproj`. No
-  hardware-free test covers these controllers; `SwayStep`, the sway's goal
+  hardware-free test starts these controllers; `SwayStep`, the sway's goal
   step, has unit tests in
-  [Unit/Behaviors/Internal](../../MaydayTests/Unit/Behaviors/Internal/README.md).
+  [Unit/Behaviors/Internal](../../MaydayTests/Unit/Behaviors/Internal/README.md),
+  and [Integration/Behaviors](../../MaydayTests/Integration/Behaviors/README.md)
+  has its echo twin and a manual test that runs `SwayBehaviorController` on the
+  robot.
 - `MaydayTests.Integration.MaydayRobotTests` starts the terminal and baby-legs
   robots on a background task, calls `Stop()` after 0.5 s and returns without
   waiting for `Start()`. The robot stops being driven at `Stop()`, but
   `Start()` keeps running on its thread until the wake-up's sleeps end. Their
   only check is that nothing throws on the test thread; the terminal robot
   ends after wake-up anyway, because `TestTerminal([])` has no input. Both tests are `PhysicalRobotFact` and move the robot: run them only after the operator confirms the robot, port and
-  operating conditions. No test starts `SwayBehaviorController`.
+  operating conditions. Only the `[ManualRobotFact]` in
+  [Integration/Behaviors](../../MaydayTests/Integration/Behaviors/README.md)
+  starts `SwayBehaviorController`.
 
 ## Related ADRs
 

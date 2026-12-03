@@ -2,7 +2,6 @@ using JetBrains.Annotations;
 using Mayday.Behaviors.Internal;
 using Mayday.Domain.MotionPlanning;
 using RobotDomain.Geometry;
-using TestSupport;
 using UnitsNet;
 using Xunit;
 
@@ -11,90 +10,48 @@ namespace MaydayTests.Unit.Behaviors.Internal;
 [TestSubject(typeof(SwayStep))]
 public class SwayStepTests
 {
-    static readonly Xyz Center = Motion.StandingStill.Lean.Xyz;
-
-    static Motion StandingStillShifted(Xyz shift) =>
-        Motion.StandingStill with { Lean = new Transform(Center + shift, Q.Unit) };
-
-    public record NextInput(TestId Id, Xyz PreviousShift, Xyz SwayShift, Xyz ExpectedShift)
-    {
-        public override string ToString() => Id;
-    }
-
-    public static TheoryData<NextInput> DataFor_GivenShiftedGoal_WhenNext_ThenAddsTheSwayAndMovesHalfwayToStandingStill() =>
-        new()
-        {
-            new(
-                Id: "no sway: halfway back",
-                PreviousShift: new Xyz(0.04, -0.02, 0.01),
-                SwayShift: Xyz.Zero,
-                ExpectedShift: new Xyz(0.02, -0.01, 0.005)),
-            new(
-                Id: "sway added before moving halfway",
-                PreviousShift: new Xyz(0.04, 0, 0),
-                SwayShift: new Xyz(0, 0.02, -0.06),
-                ExpectedShift: new Xyz(0.02, 0.01, -0.03)),
-            new(
-                Id: "from standing still",
-                PreviousShift: Xyz.Zero,
-                SwayShift: new Xyz(-0.03, 0.05, 0.01),
-                ExpectedShift: new Xyz(-0.015, 0.025, 0.005)),
-        };
-
-    [Theory]
-    [MemberData(nameof(DataFor_GivenShiftedGoal_WhenNext_ThenAddsTheSwayAndMovesHalfwayToStandingStill))]
-    public void GivenShiftedGoal_WhenNext_ThenAddsTheSwayAndMovesHalfwayToStandingStill(NextInput input)
-    {
-        // Given
-        var previousGoal = StandingStillShifted(input.PreviousShift);
-
-        // When
-        var next = SwayStep.Next(previousGoal, Transform.FromXyz(input.SwayShift));
-
-        // Then
-        TestObjectFactory.AssertXyzEqual(
-            input.Id, Center + input.ExpectedShift, next.Lean.Xyz, Length.FromMillimeters(0.01));
-        Assert.True(
-            next.Lean.Q.IsOrientationAlmostEqual(Q.Unit),
-            TestObjectFactory.TestMessage(input.Id, Q.Unit, next.Lean.Q));
-        Assert.Equal(previousGoal.Twist, next.Twist);
-        Assert.Equal(previousGoal.StanceRadius, next.StanceRadius);
-    }
+    // Not the measured budget, so the tests show the targets follow the budget they are given.
+    static readonly ReachBudget Budget = new(
+        maxRotation: Angle.FromRevolutions(0.05),
+        maxShift: Length.FromCentimeters(4),
+        center: new Xyz(0.01, -0.02, 0.08));
 
     [Fact]
-    public void GivenSeededRandomAndNoRotation_WhenRandomAmount_ThenShiftsFillTheCubeWithoutRotation()
+    public void GivenSeededRandom_WhenRandomTarget_ThenTargetsStayWithinTheBudgetAndFillItToItsEdge()
     {
         // Given
         var random = new Random(8);
-        var maxShift = Length.FromCentimeters(7);
 
         // When
-        var amounts = Enumerable.Range(0, 1000)
-            .Select(_ => SwayStep.RandomAmount(random, maxShift, Angle.Zero))
+        var targets = Enumerable.Range(0, 1000)
+            .Select(_ => SwayStep.RandomTarget(random, Budget))
             .ToList();
 
         // Then
-        var coordinates = amounts.SelectMany(a => new[] { a.Xyz.X, a.Xyz.Y, a.Xyz.Z }).ToList();
-        Assert.All(coordinates, c => Assert.InRange(c.Meters, -maxShift.Meters, maxShift.Meters));
-        // Drawn per coordinate from the whole range, not from a smaller shape inside the cube.
-        Assert.Contains(amounts, a => Math.Abs(a.Xyz.X.Meters) > 0.065 && Math.Abs(a.Xyz.Y.Meters) > 0.065);
-        Assert.All(amounts, a => Assert.True(a.Q.IsOrientationAlmostEqual(Q.Unit), $"Rotation {a.Q}"));
+        var used = targets.Select(Budget.Of).ToList();
+        Assert.All(used, u => Assert.True(u <= 1 + 1e-6, $"A target uses {u:F6} of the budget"));
+        Assert.All(targets, t => Assert.True(Math.Abs(NormOf(t.Q) - 1) < 1e-5, $"Not unit length: {t.Q}"));
+        // Uniform within the budget, most targets lie near its edge, unlike a sway that stays near the centre.
+        Assert.True(used.Average() > 0.8, $"The targets use on average only {used.Average():F3} of the budget");
+        // The shift and the rotation each reach far into the budget on their own, in some targets.
+        Assert.Contains(targets, t => (t.Xyz - Budget.Center).Length > Budget.MaxShift * 0.75);
+        Assert.Contains(targets, t => t.Q.Angle > Budget.MaxRotation * 0.75);
     }
 
     [Fact]
-    public void GivenTwoGeneratorsWithTheSameSeed_WhenRandomAmount_ThenTheyDrawTheSameAmounts()
+    public void GivenTwoGeneratorsWithTheSameSeed_WhenRandomTarget_ThenTheyDrawTheSameTargets()
     {
         // Given
         var first = new Random(8);
         var second = new Random(8);
 
         // When
-        var firstAmounts = Enumerable.Range(0, 10)
-            .Select(_ => SwayStep.RandomAmount(first, Length.FromCentimeters(7), Angle.Zero)).ToList();
-        var secondAmounts = Enumerable.Range(0, 10)
-            .Select(_ => SwayStep.RandomAmount(second, Length.FromCentimeters(7), Angle.Zero)).ToList();
+        var firstTargets = Enumerable.Range(0, 10).Select(_ => SwayStep.RandomTarget(first, Budget)).ToList();
+        var secondTargets = Enumerable.Range(0, 10).Select(_ => SwayStep.RandomTarget(second, Budget)).ToList();
 
         // Then
-        Assert.Equal(firstAmounts, secondAmounts);
+        Assert.Equal(firstTargets, secondTargets);
     }
+
+    static double NormOf(Q q) => Math.Sqrt(q.W * q.W + q.X * q.X + q.Y * q.Y + q.Z * q.Z);
 }
