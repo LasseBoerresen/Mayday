@@ -13,6 +13,7 @@ conventions are in [TestSupport/CLAUDE.md](../../TestSupport/CLAUDE.md).
 |---|---|---|
 | [Unit/Base](./Unit/Base/README.md) | The `TestObjectMother` marker interface and the `FakeJoint` test double. | no tests |
 | [Unit/Domain](./Unit/Domain/README.md) | `DefaultMaydayStructure`, `MaydayLeg`, posture maps, `Thorax` and `ViewedFrom`, `Stance`, `ReachBudget`. | hardware-free |
+| [Unit/Behaviors/Internal](./Unit/Behaviors/Internal/README.md) | `SwayStep`: the sway's next goal and random amount. | hardware-free |
 | [Unit/DataAccess](./Unit/DataAccess/README.md) | `LegPostureByPositionMapFileRepo` with the JSON maps in `TestData`. | hardware-free, one skipped `Tier=Manual` rebuilder |
 | [Unit/Robots](./Unit/Robots/README.md) | `MaydayRobotFactory.CreateWithSwayBehavior`. | not physical, but opens the FTDI adapter when plugged in |
 | [Integration](./Integration/README.md) | `MaydayLegTests` and `MaydayRobotTests` on the real robot; each servo's rotation direction against the model. | `Tier=Physical`, `Tier=Manual` |

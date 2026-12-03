@@ -53,12 +53,14 @@ TimeProvider timeProvider, FatalErrorHandler fatalErrorHandler)`.
    `fatalErrorHandler`) that sets `motionPlanner.Goal` once per 2 s period
    until `ct` is cancelled, then returns.
 
-Each new goal, a `Timed<Motion>` due 0.2 s after it is issued:
+Each new goal, a `Timed<Motion>` due 0.2 s after it is issued, is
+`SwayStep.Next` of the previous goal and a `SwayStep.RandomAmount` drawn from
+the controller's own `Random` ([Internal](./Internal/README.md)):
 
 | Step | What it does |
 |---|---|
 | Start from | The planner's current `Goal` target, or `Motion.StandingStill` when it has none. |
-| Add sway | `Transform.Random(0.07 m, Angle.Zero)` added to `Lean`: up to ±0.07 m on each axis, no rotation. |
+| Add sway | `SwayStep.RandomAmount(random, 0.07 m, Angle.Zero)` added to `Lean`: up to ±0.07 m on each axis, no rotation. |
 | Pull to center | Moves `Lean` halfway (`factor: 0.5`) towards `Motion.StandingStill.Lean`. |
 | Report | Writes `Goal lean: <xyz>` to the console. |
 
@@ -227,7 +229,9 @@ Avoid constructing concrete actuator hardware inside controllers; `Mayday.Robots
 ## Verification
 
 - Run: `dotnet build Mayday\Mayday\Mayday.csproj`. No
-  hardware-free test covers these controllers.
+  hardware-free test covers these controllers; `SwayStep`, the sway's goal
+  step, has unit tests in
+  [Unit/Behaviors/Internal](../../MaydayTests/Unit/Behaviors/Internal/README.md).
 - `MaydayTests.Integration.MaydayRobotTests` starts the terminal and baby-legs
   robots on a background task, calls `Stop()` after 0.5 s and returns without
   waiting for `Start()`. The robot stops being driven at `Stop()`, but
