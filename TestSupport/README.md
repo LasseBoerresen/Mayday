@@ -127,37 +127,54 @@ File: `HumanVerifier.cs`.
 | Member | What it does |
 |---|---|
 | Constructor `(prompt)` | Takes the `HumanPrompt` to ask through. |
+| `Tell(message)` | Shows `message` through the prompt without asking anything, for example what the robot is doing. |
 | `Confirms(question)` | Asks `"{question} (y/n)"` until the answer, trimmed and lower-cased, is `y`/`yes` (returns true) or `n`/`no` (returns false). Each repeat is prefixed with `Please answer y or n. `. |
 | `NoAnswerException` | Thrown by `Confirms` when the prompt returns null. Message: `No answer was given to: {question}`. |
 
 Used with `ConsoleWindowHumanPrompt(timeout: 10 minutes)` by
-`MaydayTests.Integration.MaydayLegTests` and
-`MaydayTests.Integration.Domain.MaydayStructureManualTests`.
+`MaydayTests.Integration.MaydayLegTests`,
+`MaydayTests.Integration.Domain.MaydayStructureManualTests` and
+`MaydayTests.Integration.Domain.MotionPlanning.LeanManualTests`.
 
 ### `HumanPrompt`
 
-Shows a question to a person and returns the line they type.
+Shows questions and messages to a person and returns the lines they type.
 File: `HumanPrompt.cs`.
 
 | Member | What it does |
 |---|---|
 | `Ask(question)` | Returns the answer, or null when none was given. |
+| `Tell(message)` | Shows the message without waiting for an answer. |
 
 ### `ConsoleWindowHumanPrompt`
 
 The `HumanPrompt` for real runs. It opens a separate PowerShell window, because
-`dotnet test` and IDE runners redirect the test host's standard input.
+`dotnet test` and IDE runners redirect the test host's standard input. One
+window, titled `Mayday manual test`, opens at the first question or message and
+stays open, showing every message, question and answer in order, so the person
+watching sees what the robot is doing between questions. `IDisposable`.
 File: `HumanPrompt.cs`.
 
 | Member | What it does |
 |---|---|
 | Constructor `(timeout)` | How long `Ask` waits for an answer. |
-| `Ask(question)` | Opens a window titled `Mayday manual test` that shows `question` and reads an `Answer`. Returns the typed text, or null when the window is closed without answering. |
+| `Ask(question)` | Shows `question` in the window, opening it if none is open, and reads an `Answer`. Returns the typed text, or null when the window is closed without answering; the next call then opens a new window. |
+| `Tell(message)` | Shows `message` in the window, opening it if none is open, and returns at once. |
+| `Dispose()` | Asks the window to close, kills it after 2 s if it has not, and deletes its files. Also runs when the test process exits, so a prompt kept in a static field closes too. |
 
-`Ask` throws `PlatformNotSupportedException` when not on Windows,
+`Ask` and `Tell` throw `PlatformNotSupportedException` when not on Windows,
 `InvalidOperationException` when the window cannot be started, and
-`TimeoutException` (`No answer within {timeout} to: {question}`) after killing
-the window when the timeout passes.
+`ObjectDisposedException` after `Dispose`. `Ask` throws `TimeoutException`
+(`No answer within {timeout} to: {question}`) after killing the window when the
+timeout passes.
+
+The test process and the window exchange numbered files in a temporary
+directory: `NNNNNN.message.txt`, `NNNNNN.question.txt` and `NNNNNN.close.txt`
+from the test process, `NNNNNN.answer.txt` from the window. Each is written
+under a `.tmp` name and then renamed, so neither side reads half a file. The
+window reads them in order, and also exits when the test process is gone. An
+internal constructor takes the window opener, so the tests replace the window
+with a scripted one (`InternalsVisibleTo` `TestSupportTests`).
 
 ### `RecordingFatalErrorHandler`
 
@@ -295,11 +312,13 @@ gate fails while a quarantined test passes.
   environment variables and the user-secrets file of `UserSecretsId`
   `de615b0d-591a-44e6-8040-6f9239d5d5dc`. Each call to `IsRobotClearToMove()`
   or `IsHumanPresent()` builds a new configuration.
-- `ConsoleWindowHumanPrompt.Ask` creates a temporary directory
-  (`mayday-human-prompt-*`) with `question.txt`, `ask.ps1` and, after an
-  answer, `answer.txt`; starts `powershell.exe -NoProfile -ExecutionPolicy Bypass`
-  with `UseShellExecute = true`, in a new window; blocks the calling thread until the window closes or the timeout
-  passes; and deletes the directory afterwards.
+- `ConsoleWindowHumanPrompt` creates a temporary directory
+  (`mayday-human-prompt-*`) at the first `Ask` or `Tell`, writes `prompt.ps1`
+  and the exchange files there, and starts `powershell.exe -NoProfile
+  -ExecutionPolicy Bypass` with `UseShellExecute = true`, in a new window.
+  `Ask` blocks the calling thread until the answer arrives, the window closes
+  or the timeout passes; `Tell` does not block. `Dispose`, or the end of the
+  test process, closes the window and deletes the directory.
 - `TestTerminal` writes to the console.
 - `TestObjectFactory`, `TestId` and `EchoJointDriver`: none.
 - `HumanVerifier` and `RecordingFatalErrorHandler`: none beyond their prompt
@@ -307,11 +326,13 @@ gate fails while a quarantined test passes.
 
 ## Verification
 
-- `HumanVerifier` has unit tests in [TestSupportTests](../TestSupportTests/Unit/README.md):
+- `HumanVerifier` and `ConsoleWindowHumanPrompt` have unit tests in
+  [TestSupportTests](../TestSupportTests/Unit/README.md):
   `dotnet test TestSupportTests\TestSupportTests.csproj`.
-  They use a scripted prompt and open no window.
+  They use a scripted prompt or a scripted window and open no window. The
+  PowerShell window script itself is exercised only by the manual tests.
 - No test checks the attributes, their traits, `TestConfiguration`,
-  `ConsoleWindowHumanPrompt`, `RecordingFatalErrorHandler`, `TestTerminal`,
+  `RecordingFatalErrorHandler`, `TestTerminal`,
   `TestObjectFactory`, `TestId` or `EchoJointDriver` directly. The tests listed above under each type use them.
 
 ## Related ADRs

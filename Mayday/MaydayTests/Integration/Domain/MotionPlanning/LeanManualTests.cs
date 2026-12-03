@@ -109,6 +109,7 @@ public class LeanManualTests
     public void GivenStandingRobot_WhenRollingStepByStep_ThenBodyRollsBothWays() =>
         StepTheLeanOnTheRobot(
             Vector3.UnitX,
+            motion: "Rolling",
             positiveQuestion: $"Did the left side of the body rise, up to about {TargetRotationText}?",
             negativeQuestion: $"Did the right side of the body rise, up to about {TargetRotationText}?");
 
@@ -116,6 +117,7 @@ public class LeanManualTests
     public void GivenStandingRobot_WhenPitchingStepByStep_ThenBodyPitchesBothWays() =>
         StepTheLeanOnTheRobot(
             Vector3.UnitY,
+            motion: "Pitching",
             positiveQuestion: $"Did the front of the body dip, up to about {TargetRotationText}?",
             negativeQuestion: $"Did the front of the body rise, up to about {TargetRotationText}?");
 
@@ -123,10 +125,11 @@ public class LeanManualTests
     public void GivenStandingRobot_WhenYawingStepByStep_ThenBodyTurnsBothWays() =>
         StepTheLeanOnTheRobot(
             Vector3.UnitZ,
+            motion: "Yawing",
             positiveQuestion: $"Did the body turn left (anticlockwise seen from above), up to about {TargetRotationText}?",
             negativeQuestion: $"Did the body turn right (clockwise seen from above), up to about {TargetRotationText}?");
 
-    static void StepTheLeanOnTheRobot(Vector3 axis, string positiveQuestion, string negativeQuestion)
+    static void StepTheLeanOnTheRobot(Vector3 axis, string motion, string positiveQuestion, string negativeQuestion)
     {
         // Given
         using CancellationTokenSource jointsCts = new();
@@ -144,6 +147,7 @@ public class LeanManualTests
         try
         {
             // The fixed standing joint angles sway also wakes up into, then the standing-still stance, tracked.
+            Human.Tell("Standing up.");
             MoveAndSettle(() => planner.SetPosture(TimeProvider.ScheduleIn(MaydayLegPosture.StandingWide, MoveDuration)));
             // Tracking starts before the goal is set, so the move to the stance is spread over its whole duration
             // instead of jumping to a goal whose arrival has already passed.
@@ -159,6 +163,8 @@ public class LeanManualTests
                 // When
                 foreach (var angle in StepsInDirection(TargetRotation, sign))
                 {
+                    // The window stays open while the robot moves and shows where it is.
+                    Human.Tell($"{motion} to {angle.Revolutions:+0.00;-0.00;0.00} rev.");
                     planner.Goal = TimeProvider.ScheduleIn(StandingStillRotated(axis, angle), StepMoveDuration);
                     Thread.Sleep(StepMoveDuration + StepSettleTime);
                 }
@@ -166,6 +172,8 @@ public class LeanManualTests
                 // Then
                 Assert.True(Human.Confirms(question), $"The person watching did not see: {question}");
             }
+
+            Human.Tell("Done. Sitting down.");
         }
         finally
         {

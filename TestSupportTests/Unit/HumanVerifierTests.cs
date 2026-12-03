@@ -61,16 +61,35 @@ public class HumanVerifierTests
         confirm.Should().Throw<HumanVerifier.NoAnswerException>();
     }
 
+    [Fact]
+    public void GivenMessage_WhenTell_ThenShowsItWithoutAsking()
+    {
+        // Given
+        ScriptedHumanPrompt prompt = new([]);
+        HumanVerifier verifier = new(prompt);
+
+        // When
+        verifier.Tell("Rolling to 0.01 rev.");
+
+        // Then
+        prompt.Messages.Should().Equal("Rolling to 0.01 rev.");
+        prompt.Questions.Should().BeEmpty();
+    }
+
     sealed class ScriptedHumanPrompt(IEnumerable<string?> answers) : HumanPrompt
     {
         readonly Queue<string?> _answers = new(answers);
 
         public List<string> Questions { get; } = [];
 
+        public List<string> Messages { get; } = [];
+
         public string? Ask(string question)
         {
             Questions.Add(question);
             return _answers.Dequeue();
         }
+
+        public void Tell(string message) => Messages.Add(message);
     }
 }

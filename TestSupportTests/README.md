@@ -10,7 +10,7 @@ infrastructure. It references only `TestSupport`. The conventions are in
 
 | Folder | What it holds |
 |---|---|
-| [Unit](./Unit/README.md) | `HumanVerifierTests`: typed answers to yes or no, through a scripted prompt. |
+| [Unit](./Unit/README.md) | `HumanVerifierTests`: typed answers to yes or no, through a scripted prompt; `ConsoleWindowHumanPromptTests`: one window that stays open, through a scripted window. |
 
 ## Dependencies
 

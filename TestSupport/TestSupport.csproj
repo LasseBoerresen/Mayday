@@ -8,6 +8,11 @@
     </PropertyGroup>
 
     <ItemGroup>
+      <!-- ConsoleWindowHumanPromptTests replaces the PowerShell window with a scripted one. -->
+      <InternalsVisibleTo Include="TestSupportTests" />
+    </ItemGroup>
+
+    <ItemGroup>
       <ProjectReference Include="..\Generic\Generic.csproj" />
       <ProjectReference Include="..\RobotDomain\RobotDomain.csproj" />
     </ItemGroup>

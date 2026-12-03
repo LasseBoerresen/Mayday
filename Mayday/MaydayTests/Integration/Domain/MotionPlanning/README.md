@@ -62,7 +62,9 @@ sets the standing-still goal, and asks the human to confirm Mayday
 stands still and level about 8 cm above the floor, standing up at 2 s per move
 plus 1 s to settle. It then sets each step's goal over 2/3 s and waits 1/3 s
 more, three times the standing pace, and after each direction asks what the
-body did, up to about 0.03 rev.
+body did, up to about 0.03 rev. The prompt window stays open throughout and
+shows each move as it starts (`Standing up.`, `Rolling to +0.01 rev.`, …,
+`Done. Sitting down.`).
 
 `AxisInput(Id, Axis)` is the twin's theory row.
 
