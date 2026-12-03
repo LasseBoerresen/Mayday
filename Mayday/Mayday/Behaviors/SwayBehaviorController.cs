@@ -1,4 +1,5 @@
 ﻿using LanguageExt;
+using Mayday.Behaviors.Internal;
 using Mayday.Domain;
 using Mayday.Domain.MotionPlanning;
 using RobotDomain.Behavior;
@@ -18,6 +19,7 @@ public class SwayBehaviorController(
     : BehaviorController
 {
     readonly Duration TimeStep = Duration.FromSeconds(2.0);
+    readonly Random _random = new();
     
     public Unit Start()
     {
@@ -64,19 +66,7 @@ public class SwayBehaviorController(
 
     Motion CreateGoalTowardsCenterWithSway()
     {
-        var previousGoal = GetPreviousGoal();
-        var swayAmount = SwayAmount();
-        
-        // More erratic, because movement is only corrected towards center next
-        // time, and corrections can add up with the random movement. 
-        // var leanTowardsCenter = previousGoal.Lean.InDirectionTo(Motion.StandingStill.Lean, factor: 0.5);
-        // var newGoal = previousGoal with { Lean = leanTowardsCenter + swayAmount };
-
-        // More smooth, because random movement and gravity towards center is never in same direction. 
-        var newRandomGoal = previousGoal with { Lean = previousGoal.Lean + swayAmount };
-        var newGoal = newRandomGoal with { Lean= newRandomGoal.Lean.InDirectionTo(Motion.StandingStill.Lean, factor: 0.5)};
-        
-        return newGoal;
+        return SwayStep.Next(GetPreviousGoal(), SwayAmount());
     }
 
     Motion GetPreviousGoal()
@@ -89,12 +79,12 @@ public class SwayBehaviorController(
         return previousGoal;
     }
 
-    static Transform SwayAmount()
+    Transform SwayAmount()
     {
         var maxTranslation = Length.FromMeters(0.07);
         var maxRotation = Angle.Zero; //.FromRevolutions(0.125); // TODO Just starting without rotation randomness to keep it simple. Maybe rotation is buggy. 
                
-        var swayAmount = Transform.Random(maxTranslation, maxRotation);
+        var swayAmount = SwayStep.RandomAmount(_random, maxTranslation, maxRotation);
         
         // Uncomment to just only having random Z movements or other. 
         // swayAmount = swayAmount with { Xyz = swayAmount.Xyz with { X = Length.Zero, Y = Length.Zero } };
