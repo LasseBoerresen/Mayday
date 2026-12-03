@@ -4,6 +4,7 @@ For significant completed work, use [the task summary template](../../templates/
 
 ## Entries
 
+- [Mayday tilts its thorax within a reach budget (MAY-111)](may-111-thorax-tilt.md)
 - [Mayday has Ellie's project structure, with namespace rules checked (MAY-59)](may-59-project-structure.md)
 - [Quarantine cleanup and right-leg mirroring (MAY-75, MAY-77, MAY-78, MAY-79)](quarantine-cleanup-and-right-leg-mirroring.md)
 - [Physical pre-push gate (MAY-80)](physical-pre-push-gate.md)
