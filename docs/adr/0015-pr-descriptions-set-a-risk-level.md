@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Amends [ADR 0010](0010-local-claude-review-of-every-pull-request.md)'s reviewer prompt, and [ADR 0014](0014-authoring-session-follows-the-review.md)'s review loop and review output.
+Accepted. Amends [ADR 0010](0010-local-claude-review-of-every-pull-request.md)'s reviewer prompt, and [ADR 0014](0014-authoring-session-follows-the-review.md)'s review loop and review output. [ADR 0017](0017-work-names-the-vision-outcome-it-serves.md) adds a `**Vision:**` line to the top block and vision criteria to the risk levels.
 
 ## Context
 
