@@ -105,6 +105,7 @@ Start here before significant work. Read [CLAUDE.md](../CLAUDE.md), the affected
 
 ## Documentation Structure
 
+- [Vision](../VISION.md) ([Mayday](../Mayday/VISION.md), [Ellie](../Ellie/VISION.md)): ranked purposes, long-term outcomes and current gaps that every change works toward.
 - [Root overview](../README.md) and [architecture map](../docs/architecture/README.md): intent and dependencies.
 - [ADRs](../docs/adr/README.md): decisions and supersession history.
 - [Designs](../docs/designs/README.md): designs for planned changes, such as the [PR review loop (MAY-84)](../docs/designs/may-84-review-loop.md).

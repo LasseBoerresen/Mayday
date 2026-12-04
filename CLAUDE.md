@@ -2,6 +2,18 @@
 
 Mayday is the software for two robot creatures meant to live in a home like pets, moving organically, exploring, seeking company and recharging: **Mayday**, the owner's hexapod, and **Ellie**, a much simpler four-wheel-drive platform with articulated steering, planned as a robust and affordable maker kit for children. Both grow in small steps, from simple kinematics and behaviors toward learned control and autonomy. Where it does not cost the creatures, the project is also the owner's playground for robotics, machine learning, agentic development and C# with C++ interop. The code covers behavior, motion planning, kinematics, robot structures, actuator control and hardware communication, with reliable abstractions over the physical world, testable behavior, and hardware and algorithms that can be swapped independently.
 
+## Vision
+
+The [project vision](VISION.md), [Mayday's](Mayday/VISION.md) and [Ellie's](Ellie/VISION.md) say what every change works toward. Read the ones a task touches before proposing or planning it. A vision file wins over planned work described in a README; a conflict between the robot files and the project file goes to the user. Only the user changes a vision file, in a pull request that changes nothing else.
+
+- **Purposes, ranked:** 1. robot creatures that live in a home like pets; 2. the owner's playground and portfolio. The first wins, but look for a tradeoff that serves both.
+- **Mayday:** a hexapod pet that roams the home, explores, seeks or avoids company, and returns to its nest to rest and recharge. It looks and moves organically, senses its surroundings, uses little energy and is safe around people, children included. For the owner it is also a complete legged robot built from the ground up.
+- **Ellie:** lives in the home like a pet, is safe for children, is a simple and affordable maker kit that can be sold. Prefers existing tools and may leave the shared core.
+- **Shared:** changes are fast and safe, the core library is clean, the hardware design is in the repo, robots can be tested without the robot.
+- **Direction:** grow in small steps, from simple to learned control and from manual to autonomous behavior. Both robots keep remote control (gamepad or keyboard) alongside autonomy.
+- **Seams:** build what the task needs. Add a seam beyond that only when the feature is hard to test without it, or when a strategy planned in a vision file or an owner-accepted Linear issue will replace the current one.
+- **Current gaps** are listed, most urgent first, in each vision file that has them.
+
 Projects with special rules have their own `CLAUDE.md` (`TestSupport`, `Dynamixel`, `RobotDomain`, `Mayday`, `Ellie`), which loads when you work there. Every project has a `README.md` describing its responsibility, dependencies and invariants: **read it before changing that project.**
 
 ## Solution layout
