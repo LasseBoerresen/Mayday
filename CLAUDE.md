@@ -1,6 +1,6 @@
 # Mayday
 
-Mayday is a C# robotics control library and learning platform for two robots: **Mayday**, a hexapod, and **Ellie**, an articulated mobile robot. It covers behavior, motion planning, kinematics, robot structures, actuator control and hardware communication. The goal is reliable abstractions over the physical world, with behavior that is testable and with hardware and algorithms that can be swapped independently.
+Mayday is the software for two robot creatures meant to live in a home like pets, moving organically, exploring, seeking company and recharging: **Mayday**, the owner's hexapod, and **Ellie**, a much simpler four-wheel-drive platform with articulated steering, planned as a robust and affordable maker kit for children. Both grow in small steps, from simple kinematics and behaviors toward learned control and autonomy. Where it does not cost the creatures, the project is also the owner's playground for robotics, machine learning, agentic development and C# with C++ interop. The code covers behavior, motion planning, kinematics, robot structures, actuator control and hardware communication, with reliable abstractions over the physical world, testable behavior, and hardware and algorithms that can be swapped independently.
 
 Projects with special rules have their own `CLAUDE.md` (`TestSupport`, `Dynamixel`, `RobotDomain`, `Mayday`, `Ellie`), which loads when you work there. Every project has a `README.md` describing its responsibility, dependencies and invariants: **read it before changing that project.**
 
