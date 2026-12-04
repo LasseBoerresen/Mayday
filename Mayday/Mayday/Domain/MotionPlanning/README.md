@@ -8,7 +8,8 @@ example move forward, as a goal `Motion`; motion planning turns that goal into
 commands on a `MaydayStructure`.
 
 The folder also holds a neural-network approach to inverse leg kinematics. It
-is unfinished and not a priority (see Limitations and planned work).
+is unfinished, and planned as a later step toward learned control (see
+Limitations and planned work).
 
 ## Responsibility
 
@@ -264,8 +265,12 @@ calls one, which suggests the abstraction is not yet right.
 
 ### Neural-network inverse kinematics
 
-Planned, but not a priority. Analytical inverse kinematics will probably
-supersede it; it stays as an interesting approach. `Train` throws, the
+Planned as a later step. Mayday's goal is organic movement, and learned control
+is the expected way there. The planned order for leg inverse kinematics is the
+posture map (today), then analytical inverse kinematics, then learned inverse
+kinematics, each answering the same question: which joint posture places the
+tip at a given position (`LegPostureByPositionMap.GetFor`). Today the
+neural-network types use their own interface instead. `Train` throws, the
 learning planner only predicts, and the evaluator and loss types wait for the
 training to be written.
 
