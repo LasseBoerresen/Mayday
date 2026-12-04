@@ -32,6 +32,10 @@ also stops the joint driver (see Invariants).
 | `BabyLegsBehaviorController` | Automated | A loop of random kicks | `CreateWithBabyLegsBehaviorController` (`Program.cs`'s `Train` mode) |
 | `TerminalPostureBehaviorController` | Manual | Commands typed in a `Terminal` | `CreateWithTerminalPostureBehaviorController` |
 
+Planned, not implemented: a remote-control controller driven by a gamepad or a
+keyboard, as another `BehaviorController` beside the terminal and sway
+controllers ([vision](../../VISION.md#can-be-remote-controlled)).
+
 ### Automated behaviors
 
 #### `SwayBehaviorController`

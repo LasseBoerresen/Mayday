@@ -12,6 +12,10 @@ Interpret terminal movement commands as Ellie planner requests.
 
 Manual command selection and cancellation.
 
+Planned, not implemented: a remote-control controller driven by a gamepad or a
+keyboard, as another behavior controller beside the terminal one
+([vision](../../VISION.md#can-be-remote-controlled)).
+
 ## Dependencies
 
 `EllieMain.MotionPlanning`, `Generic.Terminals.Terminal`, shared behavior contracts.
