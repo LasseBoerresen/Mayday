@@ -8,6 +8,10 @@
     every pushed ref is Markdown or lies under docs/, knowledge/ or Media/. Such a push needs no build or tests and
     passes at once. Any other push runs scripts/gate.ps1 in Release with -Physical, and its exit code decides the push.
 
+    Before that, a pushed branch that changes a VISION.md fails when it also changes any other file, because a vision
+    change stands alone in its pull request (ADR 0017). This compares the whole branch with its merge-base with
+    -Upstream, not only the pushed commits, so a vision change pushed earlier is still seen.
+
     A ref is compared with the remote's commit when the remote already has one this repository knows, otherwise
     (a new branch) with its merge-base with -Upstream. Deleting a remote ref changes no files. When no ref line
     arrives at all, which git never sends, the input is taken as lost and the full gate runs.
@@ -48,6 +52,18 @@ function Test-DocumentationFile([string] $Path) {
     $Path -match '\.md$' -or $Path -match '^(docs|knowledge|Media)/'
 }
 
+function Test-VisionFile([string] $Path) {
+    $Path -match '(^|/)VISION\.md$'
+}
+
+function Get-BranchFiles([string] $LocalSha) {
+    $ErrorActionPreference = 'Continue'
+    $base = git merge-base $Upstream $LocalSha
+    if (-not $base) { throw "Cannot find where $LocalSha leaves $Upstream; fetch it first." }
+    # A rename lists only its new path by default, which would hide a VISION.md moved away.
+    git diff --name-only --no-renames $base $LocalSha
+}
+
 function Get-ChangedFiles([string] $LocalSha, [string] $RemoteSha) {
     $ErrorActionPreference = 'Continue'
     git cat-file -e "$RemoteSha^{commit}" 2>$null
@@ -60,6 +76,21 @@ $refs = @($RefLines | Where-Object { $_ -and $_.Trim() })
 $changed = foreach ($line in $refs) {
     $null, $localSha, $null, $remoteSha = $line.Trim() -split '\s+'
     if ($localSha -ne $noCommit) { Get-ChangedFiles $localSha $remoteSha }
+}
+
+$mixedVision = foreach ($line in $refs) {
+    $localRef, $localSha, $null = $line.Trim() -split '\s+'
+    if ($localSha -eq $noCommit) { continue }
+    $branchFiles = @(Get-BranchFiles $localSha)
+    $others = @($branchFiles | Where-Object { -not (Test-VisionFile $_) })
+    if ($others.Count -gt 0 -and $others.Count -lt $branchFiles.Count) {
+        "$localRef changes $(($branchFiles | Where-Object { Test-VisionFile $_ }) -join ', ') together with $($others -join ', ')"
+    }
+}
+if ($mixedVision) {
+    Write-Host '== FAILED: a vision change stands alone; move it to a branch that changes nothing else (ADR 0017).'
+    $mixedVision | ForEach-Object { Write-Host "   $_" }
+    exit 1
 }
 
 $code = @($changed | Where-Object { -not (Test-DocumentationFile $_) })

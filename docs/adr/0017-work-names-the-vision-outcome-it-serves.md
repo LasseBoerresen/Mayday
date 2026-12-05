@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. The rules for issues, pull request descriptions and risk levels are in force. The reviewer's vision checks are in its prompt; the gate's scope check is planned and not built. Amends [ADR 0015](0015-pr-descriptions-set-a-risk-level.md)'s top block and risk criteria.
+Accepted. The rules for issues, pull request descriptions and risk levels are in force. The reviewer's vision checks are in its prompt, and the `pre-push` hook checks a vision change's scope. Amends [ADR 0015](0015-pr-descriptions-set-a-risk-level.md)'s top block and risk criteria.
 
 ## Context
 
@@ -20,12 +20,12 @@ The rules are in `CLAUDE.md` (Vision, Linear issues and Pull requests), which is
 - **Vision changes stand alone.** Only the user changes a vision file, in a pull request that changes nothing else.
 - **Seams.** A seam the task does not strictly need is allowed when the feature is hard to test without it, or when a strategy planned in a vision file or in a Linear issue the user accepted will replace the current one. An issue an agent files in the same session does not count as planned.
 - **The reviewer checks the vision.** It reads the vision files and reports a Major finding, starting with `Vision drift:`, when a pull request contradicts a non-goal or a higher-ranked purpose without a `drifts from` line, bypasses or duplicates a planned seam, hard-codes a mechanism the vision says will be replaced without writing that down, or changes a `VISION.md` together with any other file. A missing or wrong `**Vision:**` line is Minor. A seam allowed by the seam rule is not "bigger than the issue needs".
-- **Planned, not built:** the gate fails a change that touches a `VISION.md` together with any other file.
+- **The `pre-push` hook keeps vision changes apart.** It fails a push whose branch changes a `VISION.md` together with any other file, documentation included, before its documentation-only shortcut. It compares the whole branch with its merge-base with `origin/master`, so a vision change pushed earlier is still seen.
 
 ## Alternatives Considered
 
 - **A coloured callout naming the outcome in every top block.** An alert takes at least 2 lines, so the top block would outgrow its 5 lines. A one-line `**Vision:**` entry mirrors `**Risk:**`, and colour is kept for the case that needs attention, a knowing drift.
-- **Block a merge on a vision conflict.** Only a model can judge a conflict, so a blocking check would sometimes block good work on a misjudgement. The reviewer's finding stays advisory, as ADR 0010 intends. The one deterministic case, a vision change mixed with other changes, is the one the gate will block.
+- **Block a merge on a vision conflict.** Only a model can judge a conflict, so a blocking check would sometimes block good work on a misjudgement. The reviewer's finding stays advisory, as ADR 0010 intends. The one deterministic case, a vision change mixed with other changes, is the one the `pre-push` hook blocks.
 - **Grade any drift the reviewer sees as Major.** A planned simplification and drift look the same in a diff, and what was left out cannot be seen there. Vague Majors would use up the 3 reviews of ADR 0014. Only the checkable cases are Major.
 - **Check the vision only at review time.** The failure happens when an issue is planned, and a fixup commit cannot fix a plan. The issue-time check catches it first; the review is the backstop.
 - **Short outcome IDs** such as `MD-1`. They survive a renamed heading but add a second name to keep in sync. Heading links are used until renames break them.
