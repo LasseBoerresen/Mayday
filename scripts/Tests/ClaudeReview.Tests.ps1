@@ -173,6 +173,48 @@ Describe 'review-pr.ps1' {
         $prompt | Should -Match ([regex]::Escape('**Verdict:** <n> Major, <m> Minor') + '[\s\S]*' + [regex]::Escape('**Risk:** <level> (agrees | understated | overstated | missing)'))
     }
 
+    It 'GivenOpenPullRequest_WhenRun_ThenPromptAsksToReadTheVisionFiles' {
+        # Given: three vision files say what every change works toward (ADR 0017)
+
+        # When
+        Invoke-ReviewPr | Out-Null
+
+        # Then
+        $prompt = Get-Content "$script:Log.prompt" -Raw
+        $prompt | Should -Match 'read[^\r\n]*VISION\.md, Mayday/VISION\.md and Ellie/VISION\.md'
+    }
+
+    It 'GivenOpenPullRequest_WhenRun_ThenPromptGradesCheckableVisionDriftAsMajor' {
+        # Given: only drift a reviewer can check in the diff is Major; a missing Vision line is Minor (ADR 0017)
+
+        # When
+        Invoke-ReviewPr | Out-Null
+
+        # Then
+        $prompt = Get-Content "$script:Log.prompt" -Raw
+        $prompt | Should -Match 'CLAUDE\.md, Vision'
+        $prompt | Should -Match 'Major: a change that contradicts a non-goal or a higher-ranked purpose'
+        $prompt | Should -Match 'Major: a change that bypasses or duplicates a seam'
+        $prompt | Should -Match 'a strategy planned in a vision file or an accepted Linear issue'
+        $prompt | Should -Not -Match 'a README or an accepted Linear issue names'
+        $prompt | Should -Match 'Major: a change that hard-codes a mechanism the vision says will be replaced'
+        $prompt | Should -Match 'Major: a change to a VISION\.md together with any other file'
+        $prompt | Should -Match 'Minor: a missing \*\*Vision:\*\* line'
+        $prompt | Should -Match 'a link that will not resolve on master once the pull request merges'
+        $prompt | Should -Match 'Vision drift:'
+    }
+
+    It 'GivenOpenPullRequest_WhenRun_ThenPromptExemptsAnAllowedSeamFromTheTooBigMajor' {
+        # Given: the seam rule in CLAUDE.md, Vision, allows a seam the task does not strictly need (ADR 0017)
+
+        # When
+        Invoke-ReviewPr | Out-Null
+
+        # Then
+        $prompt = Get-Content "$script:Log.prompt" -Raw
+        $prompt | Should -Match 'a solution clearly bigger than the issue needs \(a seam the seam rule in CLAUDE\.md, Vision, allows is not\)'
+    }
+
     It 'GivenHeadAlreadyReviewed_WhenRunAgain_ThenSkips' {
         # Given
         Invoke-ReviewPr | Out-Null

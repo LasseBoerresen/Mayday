@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. The rules for issues, pull request descriptions and risk levels are in force. The reviewer's vision checks and the gate's scope check are planned and not built. Amends [ADR 0015](0015-pr-descriptions-set-a-risk-level.md)'s top block and risk criteria.
+Accepted. The rules for issues, pull request descriptions and risk levels are in force. The reviewer's vision checks are in its prompt; the gate's scope check is planned and not built. Amends [ADR 0015](0015-pr-descriptions-set-a-risk-level.md)'s top block and risk criteria.
 
 ## Context
 
@@ -19,9 +19,8 @@ The rules are in `CLAUDE.md` (Vision, Linear issues and Pull requests), which is
 - **Risk levels.** Knowingly drifting from the vision is High. Removing a purpose, outcome or non-goal from a vision file is Critical. Any other change to a vision file is High, because it changes a need.
 - **Vision changes stand alone.** Only the user changes a vision file, in a pull request that changes nothing else.
 - **Seams.** A seam the task does not strictly need is allowed when the feature is hard to test without it, or when a strategy planned in a vision file or in a Linear issue the user accepted will replace the current one. An issue an agent files in the same session does not count as planned.
-- **Planned, not built:**
-  - The reviewer reads the vision files and reports a Major finding when a pull request contradicts a non-goal or a higher-ranked purpose, bypasses or duplicates a planned seam, or hard-codes a mechanism the vision says will be replaced without writing that down. A missing `**Vision:**` line is Minor. A seam allowed by the seam rule is not "bigger than the issue needs".
-  - The gate fails a change that touches a `VISION.md` together with any other file.
+- **The reviewer checks the vision.** It reads the vision files and reports a Major finding, starting with `Vision drift:`, when a pull request contradicts a non-goal or a higher-ranked purpose without a `drifts from` line, bypasses or duplicates a planned seam, hard-codes a mechanism the vision says will be replaced without writing that down, or changes a `VISION.md` together with any other file. A missing or wrong `**Vision:**` line is Minor. A seam allowed by the seam rule is not "bigger than the issue needs".
+- **Planned, not built:** the gate fails a change that touches a `VISION.md` together with any other file.
 
 ## Alternatives Considered
 
@@ -36,7 +35,7 @@ The rules are in `CLAUDE.md` (Vision, Linear issues and Pull requests), which is
 
 ## Why
 
-The vision only steers work if it is checked where the work is decided, when an issue is planned, and shown where the owner decides, in the pull request's top block. Naming one outcome per issue and pull request is small enough to do every time, and it gives the planned reviewer something it can check instead of a judgement of intent. Keeping the vision files apart from other changes means a pull request is never graded against a vision it edits itself.
+The vision only steers work if it is checked where the work is decided, when an issue is planned, and shown where the owner decides, in the pull request's top block. Naming one outcome per issue and pull request is small enough to do every time, and it gives the reviewer something it can check instead of a judgement of intent. Keeping the vision files apart from other changes means a pull request is never graded against a vision it edits itself.
 
 ## Consequences
 
@@ -48,7 +47,7 @@ The vision only steers work if it is checked where the work is decided, when an 
   - One more line in every issue and pull request description.
   - Questions to the user when an issue fits no outcome.
 - **Limitations:**
-  - Until the reviewer reads the vision files, nothing checks that the `**Vision:**` line is true.
+  - The reviewer's vision findings are judged, not computed, and it sees only the diff and the description.
   - Outcome links break when a heading is renamed.
   - `**Vision:** none` can become a habit. The reviewer can only check the reason given.
   - The reviewer reads the `CLAUDE.md` of the pull request's head, so a pull request that edits these rules is graded by its own text, as with ADR 0015.
