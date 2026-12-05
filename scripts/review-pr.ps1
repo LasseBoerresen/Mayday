@@ -113,6 +113,7 @@ write it. The working directory is a checkout of that commit; `gh pr diff $($pr.
 
 Before reviewing, read CLAUDE.md, the CLAUDE.md and README.md of every project the diff touches, the ADRs in docs/adr
 that cover the affected boundaries, and knowledge/INDEX.md. Review against those rules.
+Also read VISION.md, Mayday/VISION.md and Ellie/VISION.md, which say what every change works toward.
 
 Look for, in order of importance:
 - Correctness bugs and missed edge cases.
@@ -141,6 +142,18 @@ Read the PR description with gh pr view $($pr.number) and check it against CLAUD
 - Minor: a risk level higher than the diff matches, a top block over 5 lines, or
   sections out of order.
 
+Check the change against the vision files and CLAUDE.md, Vision. Judge only what the diff and the description show,
+and start each such finding with "Vision drift:":
+- Major: a change that contradicts a non-goal or a higher-ranked purpose without saying so in a drifts from line.
+- Major: a change that bypasses or duplicates a seam a vision file, a README or a Linear issue names as the place where
+  a strategy planned in a vision file or an accepted Linear issue replaces the current one.
+- Major: a change that hard-codes a mechanism the vision says will be replaced, with no seam and nothing written down
+  about the next step.
+- Major: a change to a VISION.md together with any other file.
+- Minor: a missing **Vision:** line, a line naming an outcome the change does not serve, or
+  a link that will not resolve on master once the pull request merges.
+A simple version of a capability the vision plans to grow is a step, not drift.
+
 Give every Linear issue or project you mention as a link with its ID and title (CLAUDE.md, Linear issues); look it up
 with the read-only Linear tools rather than from memory, and if a lookup fails, give the ID with its URL.
 
@@ -148,7 +161,8 @@ Report only issues you are confident about, each with file:line and the concrete
 style the repository does not ask for. Label every finding Major or Minor; the author fixes Major findings before the
 owner reviews, so keep Major for what must not reach the owner:
 - Major: wrong behavior on the normal path, a physical safety or hardware risk, a behavior change without a test,
-  docs that state behavior the code does not have, or a solution clearly bigger than the issue needs.
+  docs that state behavior the code does not have, or
+  a solution clearly bigger than the issue needs (a seam the seam rule in CLAUDE.md, Vision, allows is not).
 - Minor: anything else not graded above, such as a rare sequence of commands, wording or a nice-to-have.
 Earlier reviews of this pull request and the author's replies are in gh pr view $($pr.number) --comments. Do not raise
 a declined Minor finding again without new evidence; check the author's claims against the code yourself.
