@@ -167,6 +167,93 @@ Describe 'pre-push.ps1' {
         Get-Content (Join-Path $TestDrive 'stdout.txt') -Raw | Should -Match 'Documentation-only push'
     }
 
+    It 'GivenBranchChangingVisionAndCode_WhenPushed_ThenFailsWithoutRunningTheGate' {
+        # Given
+        New-Commit 'Mayday/VISION.md' | Out-Null
+        $sha = New-Commit 'Code.cs' 'changed'
+
+        # When
+        $result = Invoke-PrePush (Get-RefLine $sha)
+
+        # Then
+        $result.ExitCode | Should -Not -Be 0
+        $result.Output | Should -Match 'Mayday/VISION\.md'
+        $result.Output | Should -Match 'Code\.cs'
+        $result.GateRan | Should -BeFalse
+    }
+
+    It 'GivenBranchChangingVisionAndOtherDocumentation_WhenPushed_ThenFailsInsteadOfPassingAsDocumentationOnly' {
+        # Given
+        New-Commit 'VISION.md' | Out-Null
+        $sha = New-Commit 'README.md'
+
+        # When
+        $result = Invoke-PrePush (Get-RefLine $sha)
+
+        # Then
+        $result.ExitCode | Should -Not -Be 0
+        $result.Output | Should -Not -Match 'Documentation-only push'
+    }
+
+    It 'GivenBranchMovingVisionAwayAndChangingCode_WhenPushed_ThenFails' {
+        # Given: the vision file exists on master, and the branch moves it and changes code
+        git -C $script:Repo checkout -q master
+        New-Commit 'VISION.md' "# Vision`nA long enough text for git to see the move as a rename." | Out-Null
+        git -C $script:Repo checkout -q -B feature
+        New-Item -ItemType Directory -Path (Join-Path $script:Repo 'docs') | Out-Null
+        git -C $script:Repo mv VISION.md docs/old-vision.md
+        git -C $script:Repo commit -q -m 'move vision'
+        $sha = New-Commit 'Code.cs' 'changed'
+
+        # When
+        $result = Invoke-PrePush (Get-RefLine $sha)
+
+        # Then
+        $result.ExitCode | Should -Not -Be 0
+        $result.GateRan | Should -BeFalse
+    }
+
+    It 'GivenBranchChangingOnlyVisionFiles_WhenPushed_ThenPassesAsDocumentationOnly' {
+        # Given
+        New-Commit 'VISION.md' | Out-Null
+        $sha = New-Commit 'Ellie/VISION.md'
+
+        # When
+        $result = Invoke-PrePush (Get-RefLine $sha)
+
+        # Then
+        $result.ExitCode | Should -Be 0
+        $result.Output | Should -Match 'Documentation-only push'
+    }
+
+    It 'GivenRemoteAlreadyHasVisionChange_WhenPushingCodeOnTop_ThenFails' {
+        # Given: an earlier push sent the vision change, so only the code commit is pushed now
+        $remote = New-Commit 'VISION.md'
+        $sha = New-Commit 'Code.cs' 'changed'
+
+        # When
+        $result = Invoke-PrePush (Get-RefLine $sha $remote)
+
+        # Then
+        $result.ExitCode | Should -Not -Be 0
+        $result.GateRan | Should -BeFalse
+    }
+
+    It 'GivenVisionChangeAlreadyOnUpstream_WhenBranchChangesCode_ThenRunsTheGate' {
+        # Given: the vision change is on master, which the branch starts from
+        git -C $script:Repo checkout -q master
+        New-Commit 'VISION.md' | Out-Null
+        git -C $script:Repo checkout -q -b later
+        $sha = New-Commit 'Code.cs' 'changed'
+
+        # When
+        $result = Invoke-PrePush @("refs/heads/later $sha refs/heads/later $('0' * 40)")
+
+        # Then
+        $result.ExitCode | Should -Be 0
+        $result.GateRan | Should -BeTrue
+    }
+
     It 'GivenHookFile_WhenInspected_ThenRunsThisScript' {
         # Given
         $hook = Join-Path $PSScriptRoot '..\..\.githooks\pre-push'
