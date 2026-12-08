@@ -5,7 +5,8 @@
 Tests that start a whole Ellie, assembled from the real
 [EllieMain](../../EllieMain/README.md) behavior, motion planner and structure,
 with only the `ActuatorDriver` mocked (Moq). They touch no hardware; two of
-the three expect behavior the production code does not have yet.
+the three expect behavior the production code does not have yet and are
+quarantined.
 
 ## Interface
 
@@ -20,8 +21,8 @@ Production types: `EllieFactory`, `Ellie`, `TerminalMovementBehaviorController`,
 | Test | What it checks |
 |---|---|
 | `WhenCreateDefaultEllie__ThenIsNotNull` (`[Fact]`) | `EllieFactory.CreateDefault()` returns an `Ellie`. |
-| `WhenStartEllie__ThenAllWheelsAreInitializedOnce` (`[Fact]`) | After a start-wait-stop of 1 s each, `ActuatorDriver.Initialize` was called once for `WheelId.FrontLeft` with `RotationDirection.Reverse` and once for `WheelId.FrontRight` with `Forward`. |
-| `GivenNewlyStartedEllie__WhenSendAccelerateForwardMovementCommand__ThenAllWheelsSetToNonZeroForwardMotion` (`[Fact]`) | With `AccelerateForward` queued on the terminal, after a start-wait-stop, `ActuatorDriver.RotateAt` was called at least once for each front wheel with a speed above zero. |
+| `WhenStartEllie__ThenAllWheelsAreInitializedOnce` (`[Fact]`, `[Quarantine]`) | After a start-wait-stop of 1 s each, `ActuatorDriver.Initialize` was called once for `WheelId.FrontLeft` with `RotationDirection.Reverse` and once for `WheelId.FrontRight` with `Forward`. |
+| `GivenNewlyStartedEllie__WhenSendAccelerateForwardMovementCommand__ThenAllWheelsSetToNonZeroForwardMotion` (`[Fact]`, `[Quarantine]`) | With `AccelerateForward` queued on the terminal, after a start-wait-stop, `ActuatorDriver.RotateAt` was called at least once for each front wheel with a speed above zero. |
 
 | Member | What it does |
 |---|---|
@@ -43,9 +44,10 @@ Runs Ellie briefly in a test. C# extension block on `Ellie`. File:
 - No test constructs a `NativeSerialPortCommunicationBus`, `Driver` or
   `DynamixelJointFactory`; the only actuator is the loose `Mock<ActuatorDriver>`.
 - `WhenStartEllie__ThenAllWheelsAreInitializedOnce` and the
-  `AccelerateForward` test fail against the current code; they are the two
-  failures ADR 0004 records for `EllieMainTests`, and they are not
-  quarantined. In the code: nothing calls `EllieStructure.Start`, the only
+  `AccelerateForward` test fail against the current code; they are
+  quarantined (`[Quarantine]`) with
+  [MAY-120](https://linear.app/mayday-robot/issue/MAY-120) as the reason. In
+  the code: nothing calls `EllieStructure.Start`, the only
   caller of `WheelDriver.Initialize`; `ArticulatedSteeringEllieMotionPlanner`'s
   plan step, once a goal is set, throws `NotImplementedException`
   (`MapBodyMotionToStructureMotions`) before reaching the structure; the
@@ -72,5 +74,5 @@ Runs Ellie briefly in a test. C# extension block on `Ellie`. File:
 ## Verification
 
 - Run: `dotnet test Ellie\EllieMainTests\EllieMainTests.csproj --filter "FullyQualifiedName~EllieMainTests.EndToEnd"`.
-  No test has a `Tier` trait; all are hardware-free. Two are expected to fail
-  (above).
+  No test has a `Tier` trait; all are hardware-free. The two quarantined ones
+  fail (above).

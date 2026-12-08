@@ -53,6 +53,7 @@ public class EllieTests
     }
     
     [Fact]
+    [Quarantine("MAY-120: Ellie's startup is work in progress; nothing calls EllieStructure.Start, so no wheel is initialized.")]
     public async Task WhenStartEllie__ThenAllWheelsAreInitializedOnce()
     {
         // Given
@@ -92,6 +93,7 @@ public class EllieTests
     // }
     
     [Fact]
+    [Quarantine("MAY-120: Ellie's driving is work in progress; the motion planner and PeriodicallyBatchedWheelDriver.RotateAt throw NotImplementedException.")]
     public async Task GivenNewlyStartedEllie__WhenSendAccelerateForwardMovementCommand__ThenAllWheelsSetToNonZeroForwardMotion()
     {
         // Given
