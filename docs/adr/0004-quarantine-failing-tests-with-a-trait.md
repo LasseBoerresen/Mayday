@@ -26,7 +26,7 @@ Quarantined tests still run, in their own non-blocking `quarantined` CI job, so 
 
 - Benefits: a trustworthy blocking set (198 passed, 0 failed, 9 skipped after the echo fix); every known failure carries a reason in code.
 - Costs: the attribute can be abused to hide a regression. Tagging a test is a review point, and the planned gate-file protection should cover it.
-- Limitations: eight tests are quarantined today. The `quarantined` job reports how many still fail and warns when one passes. `EllieMainTests` has two pre-existing failures with no quarantine.
+- Limitations: two tests are quarantined today, `EllieMainTests`' two pre-existing failures, with MAY-120 as the reason. The `quarantined` job reports how many still fail and warns when one passes.
 
 ## Related Components
 

@@ -45,8 +45,9 @@ Keep tests outside Ellie production code; inspect hardware usage before running.
 
 Unimplemented Ellie structure/planning methods remain unimplemented; tests must
 not imply otherwise. Two tests do: they expect `ActuatorDriver.Initialize` and
-`RotateAt` calls that the current code never makes, and fail. ADR 0004 records
-these two failures; they are not quarantined. Details in
+`RotateAt` calls that the current code never makes, and fail. They are
+quarantined (`[Quarantine]`) with
+[MAY-120](https://linear.app/mayday-robot/issue/MAY-120) as the reason. Details in
 [EndToEnd](./EndToEnd/README.md#invariants).
 
 No test here uses `PhysicalRobotFact`, `PhysicalRobotTheory` or
@@ -69,7 +70,8 @@ Avoid running tests that initialize physical devices without explicit confirmati
 ## Verification
 
 - Run: `dotnet test Ellie\EllieMainTests\EllieMainTests.csproj`. All tests
-  are hardware-free; two are expected to fail (above).
+  are hardware-free; the two quarantined ones fail (above). Add
+  `--filter "Quarantine!=true"` to run only the others.
 
 ## Common Pitfalls
 
