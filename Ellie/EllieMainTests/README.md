@@ -5,7 +5,8 @@
 The xUnit project (`EllieMainTests.csproj`, AwesomeAssertions, Moq) for Ellie.
 Its end-to-end tests start a whole Ellie from
 [EllieMain](../EllieMain/README.md) with a mocked `ActuatorDriver`, so they
-touch no hardware. It is not part of the gate (`scripts\gate.ps1`).
+touch no hardware. The gate (`scripts\gate.ps1`) runs them, except the
+quarantined ones.
 
 ## Responsibility
 
@@ -52,9 +53,10 @@ quarantined (`[Quarantine]`) with
 
 No test here uses `PhysicalRobotFact`, `PhysicalRobotTheory` or
 `ManualRobotFact`, and none constructs a serial bus, `Driver` or
-`DynamixelJointFactory`: the current tests initialize no physical device. A
-test that did would not be gated by `Tier`, so mark it with one of those
-attributes.
+`DynamixelJointFactory`: the current tests initialize no physical device.
+The Stop hook's gate runs every test here that has no `Tier` trait, so a test
+that initializes a device must carry one of those attributes (`Tier=Physical`
+or `Tier=Manual`).
 
 ## Architectural Constraints
 

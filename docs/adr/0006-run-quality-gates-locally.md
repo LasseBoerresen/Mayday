@@ -44,7 +44,7 @@ A gate belongs where the feedback loop is. Running the same checks locally gives
 
 - Benefits: fast feedback; no dependency on runner availability; the gate is enforced during agent work rather than after it.
 - Costs: nothing remote verifies a pull request, so a clean-runner failure (missing files, core count, ordering) is found only if someone dispatches the workflow. A local pass is not proof against a fresh checkout.
-- Limitations: both hooks are bypassable (`git push --no-verify`, editing `.claude/settings.json`), and `core.hooksPath` is per clone. The protection against force-push and deletion remains in the ruleset. `Ellie\EllieMainTests` is not gated, as before. ADR 0003's plan to add quality gates to the `gate` job's `needs` list now means adding steps to `gate.ps1`.
+- Limitations: both hooks are bypassable (`git push --no-verify`, editing `.claude/settings.json`), and `core.hooksPath` is per clone. The protection against force-push and deletion remains in the ruleset. `Ellie\EllieMainTests` is gated since MAY-117. ADR 0003's plan to add quality gates to the `gate` job's `needs` list now means adding steps to `gate.ps1`.
 
 ## Related Components
 

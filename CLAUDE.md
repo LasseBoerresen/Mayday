@@ -26,10 +26,9 @@ Projects with special rules have their own `CLAUDE.md` (`TestSupport`, `Dynamixe
 | `Dynamixel` | Actuator adapter, register/unit conversions, driver, communication bus. |
 | `Mayday\Mayday` | Mayday's hexapod structure, legs, postures, joint limits, kinematics and motion planning (`Domain`), behavior controllers (`Behaviors`), persistence such as leg posture-by-position maps (`DataAccess`), robot assembly and factories (`Robots`), and the executable and composition root. **Starts real hardware.** |
 | `Generic` | Shared utilities and terminal abstractions; independent of robot layers. |
-| `GenericTests`, `RobotDomainTests`, `DynamixelTests`, `Mayday\MaydayTests`, `TestSupportTests` | One xUnit project per production project (`Unit`, `Integration`), each listed in `scripts\test-projects.ps1` and run by the gate. |
+| `GenericTests`, `RobotDomainTests`, `DynamixelTests`, `Mayday\MaydayTests`, `TestSupportTests`, `Ellie\EllieMainTests` | One xUnit project per production project (`Unit`, `Integration`), each listed in `scripts\test-projects.ps1` and run by the gate. |
 | `TestSupport` | Shared test infrastructure for every test project: tier attributes, test configuration and user secrets, shared assertions and test doubles; the shared test props and test conventions. |
 | `Ellie\EllieMain` | Ellie structure, behavior, planning, composition and executable. **Starts real hardware.** |
-| `Ellie\EllieMainTests` | Ellie end-to-end tests. |
 
 ## Commands
 
@@ -52,7 +51,7 @@ Run the smallest relevant test project first. Several projects set `TreatWarning
 - A Claude Code `Stop` hook (`scripts\claude-stop-gate.ps1`) runs it in Debug and blocks you from finishing a turn while it fails. Fix the failure it reports; do not work around the hook.
 - A `pre-push` hook (`.githooks`, `scripts\pre-push.ps1`) runs it in Release with `-Physical` for any push that changes more than documentation ([ADR 0011](docs/adr/0011-pre-push-gate-drives-the-robot.md)). That gate **drives the robot**: it fails unless the robot is clear to move and connected, then runs every test except `Tier=Manual`, each physical test method in its own process. It fails on any skipped test, on a quarantined test that passes, and when the branch quarantines or skips a test that exists on `master` (a new test may be quarantined only with a `MAY-` issue in its reason). A documentation-only push runs nothing. A push whose branch changes a `VISION.md` together with any other file fails. After cloning, run `git config core.hooksPath .githooks` once.
 
-`Ellie\EllieMainTests` is not part of the gate: it can initialize physical devices (see its README). GitHub Actions (`.github\workflows\ci.yml`) is manual-only (`workflow_dispatch`) and is not a required check; the user merges pull requests.
+GitHub Actions (`.github\workflows\ci.yml`) is manual-only (`workflow_dispatch`) and is not a required check; the user merges pull requests.
 
 A separate, local Claude Code session reviews each pull request and posts a comment (`scripts\review-pr.ps1`, [ADR 0010](docs/adr/0010-local-claude-review-of-every-pull-request.md)). It is advisory, not a merge gate, but follow it before asking the user to review ([ADR 0014](docs/adr/0014-authoring-session-follows-the-review.md)):
 
@@ -143,7 +142,7 @@ Do not list the commits. The risk level is the highest one whose criterion the P
 - **Medium** (the user reads the top block and the sections): changes behavior, adds tests, renames or moves a test without changing what it asserts, or any other code change.
 - **Low** (the user reads the top block): documentation only, only `chore:` commits, or a refactoring that leaves every test untouched.
 
-A test is weakened when, after the change, it passes in more cases, runs less often or no longer runs: a test method, file or theory row deleted; `[Fact]` removed; a tolerance widened; an assertion replaced by a weaker one (`NotNull` for `Equal`); `[Quarantine]` or `Skip` added; the test moved to a tier or project that runs less often (`Tier=Manual`, a project outside the gate); a shared test helper weakened. Tests are every test the gate runs, plus `Ellie\EllieMainTests`. A new test that arrives with `[Quarantine]` and a `MAY-` issue counts as added, not weakened.
+A test is weakened when, after the change, it passes in more cases, runs less often or no longer runs: a test method, file or theory row deleted; `[Fact]` removed; a tolerance widened; an assertion replaced by a weaker one (`NotNull` for `Equal`); `[Quarantine]` or `Skip` added; the test moved to a tier or project that runs less often (`Tier=Manual`, a project outside the gate); a shared test helper weakened. Tests are every test the gate runs. A new test that arrives with `[Quarantine]` and a `MAY-` issue counts as added, not weakened.
 
 ## Commits
 

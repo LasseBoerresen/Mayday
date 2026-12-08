@@ -36,6 +36,18 @@ Describe 'test-projects.ps1' {
         $both | Should -BeNullOrEmpty
     }
 
+    It 'GivenEllieMainTests_WhenTheGatedTestProjectsAreRead_ThenItIsGatedLast' {
+        # Given: Ellie's tests mock the actuator driver and touch no hardware (Ellie/EllieMainTests/README.md).
+        $ellie = 'Ellie/EllieMainTests/EllieMainTests.csproj'
+
+        # When
+        $gated = @($GatedTestProjects | ForEach-Object { ConvertTo-RepoPath $_ })
+
+        # Then
+        $gated[-1] | Should -Be $ellie
+        @($UngatedTestProjects) | Should -Not -Contain $ellie
+    }
+
     It 'GivenEachGatedTestProject_WhenItsClaudeMdIsRead_ThenItsFirstLineImportsTheTestConventions' {
         # When
         $wrong = foreach ($project in $GatedTestProjects) {
