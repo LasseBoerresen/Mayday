@@ -8,9 +8,9 @@ $GatedTestProjects = @(
     'DynamixelTests/DynamixelTests.csproj'
     'Mayday/MaydayTests/MaydayTests.csproj'
     'TestSupportTests/TestSupportTests.csproj'
-)
-
-# Never run by the gate: Ellie's tests can initialize physical devices (see Ellie/EllieMainTests/README.md).
-$UngatedTestProjects = @(
     'Ellie/EllieMainTests/EllieMainTests.csproj'
 )
+
+# Never run by the gate: a test project that the gate must not run at all, for example one whose tests would
+# initialize physical devices without a Tier trait. Empty today.
+$UngatedTestProjects = @()
