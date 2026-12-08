@@ -74,24 +74,6 @@ public class EllieTests
         }
     }
 
-    // [Fact]
-    // public void WhenStartEllie__ThenArticulationJointIsInitializedOnce()
-    // {
-    //     // Given
-    //     var ellie = EllieFactory.CreateDefault();
-    //
-    //     // When 
-    //     ellie.Start();
-    //     Thread.Sleep(TimeSpan.FromSeconds(1));
-    //
-    //     // Then
-    //     wheelControllerMock.Verify(
-    //         wc => wc.Initialize(
-    //             It.Is<WheelId>(id => id == wheelId),
-    //             It.IsAny<RobotDomain.Structures.RotationDirection>()),
-    //         Times.Once);
-    // }
-    
     [Fact]
     [Quarantine("MAY-120: Ellie's driving is work in progress; the motion planner and PeriodicallyBatchedWheelDriver.RotateAt throw NotImplementedException.")]
     public async Task GivenNewlyStartedEllie__WhenSendAccelerateForwardMovementCommand__ThenAllWheelsSetToNonZeroForwardMotion()

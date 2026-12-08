@@ -28,8 +28,6 @@ Production types: `EllieFactory`, `Ellie`, `TerminalMovementBehaviorController`,
 |---|---|
 | `EllieFactory` (private property) | Builds, on each read, a new `EllieFactory` over a new `CancellationTokenSource`, `TimeProvider.System`, a `RecordingFatalErrorHandler` and the class's shared `TestTerminal` and `Mock<ActuatorDriver>`. |
 
-A fourth test, for articulation joint initialization, is commented out.
-
 ### `EllieTestExtensions`
 
 Runs Ellie briefly in a test. C# extension block on `Ellie`. File:
