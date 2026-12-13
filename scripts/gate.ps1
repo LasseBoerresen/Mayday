@@ -26,6 +26,10 @@
     fails, when any test is skipped, when a physical method run executes no test, and when a quarantined test passes:
     its [Quarantine] must then be removed. It
     reports every such test before failing. Mayday/Mayday and EllieMain are never run; manual tests are run by hand.
+    The runs that are not quarantined collect C# coverage with coverage.runsettings. After the script tests the gate
+    reports that coverage, report only: covered and coverable lines per production project, from the hardware-free runs
+    and from all of them, and the path of the full report (ADR 0018). Coverage never fails the gate; only a report that
+    cannot be produced does.
 
     The tests run per test project, in the order -TestProjects lists them. Every project runs even when an earlier one
     fails; the step then fails and names the projects that failed.
@@ -84,7 +88,14 @@
     With -Physical: receives a test project, the configuration, a test filter, a results file path and whether to
     collect coverage, runs the project's matching tests and writes their results there as TRX. Each run's results file
     lies in a folder of its own, which the run may also write other results into. Defaults to dotnet test on that
-    project.
+    project, with coverlet writing its report into that folder through coverage.runsettings when asked to collect
+    coverage.
+
+.PARAMETER CoverageCommand
+    With -Physical: receives the repository root, the results folder and the test runs, each with its Name, Project,
+    Physical, Quarantined and results Folder, and reports the coverage the runs collected. Fails, by throwing or with
+    the same contract as -BuildCommand, only when the report cannot be produced. Defaults to Invoke-CoverageReport in
+    scripts/coverage.ps1.
 #>
 [CmdletBinding()]
 param(
@@ -168,8 +179,15 @@ param(
     },
     [scriptblock] $TestRunCommand = {
         param($Project, $Configuration, $Filter, $ResultsFile, $Coverage)
-        dotnet test $Project --configuration $Configuration --no-build --nologo --filter $Filter `
+        # The one runsettings file, passed here so that no test project can collect differently (ADR 0018).
+        $coverageArgs = if ($Coverage) { '--settings', 'coverage.runsettings', '--collect', 'XPlat Code Coverage' } else { @() }
+        dotnet test $Project --configuration $Configuration --no-build --nologo --filter $Filter @coverageArgs `
             --logger "trx;LogFileName=$(Split-Path -Leaf $ResultsFile)" --results-directory (Split-Path $ResultsFile)
+    },
+    [scriptblock] $CoverageCommand = {
+        param($RepoRoot, $ResultsDir, $Runs)
+        . (Join-Path $RepoRoot 'scripts/coverage.ps1')
+        Invoke-CoverageReport -RepoRoot $RepoRoot -ResultsDir $ResultsDir -Runs $Runs
     }
 )
 
@@ -234,15 +252,15 @@ function Invoke-PerProject([scriptblock] $Command) {
 # leaves the robot's port open makes every later one in the same process fail (MAY-81).
 function Get-PhysicalTierRuns {
     foreach ($project in $TestProjects) {
-        [pscustomobject]@{ Name = "Hardware-free tests in $project"; Project = $project; Filter = 'Quarantine!=true&Tier!=Physical&Tier!=Manual'; Quarantined = $false; MustRun = $false }
-        [pscustomobject]@{ Name = "Quarantined hardware-free tests in $project"; Project = $project; Filter = 'Quarantine=true&Tier!=Physical&Tier!=Manual'; Quarantined = $true; MustRun = $false }
+        [pscustomobject]@{ Name = "Hardware-free tests in $project"; Project = $project; Filter = 'Quarantine!=true&Tier!=Physical&Tier!=Manual'; Physical = $false; Quarantined = $false; MustRun = $false }
+        [pscustomobject]@{ Name = "Quarantined hardware-free tests in $project"; Project = $project; Filter = 'Quarantine=true&Tier!=Physical&Tier!=Manual'; Physical = $false; Quarantined = $true; MustRun = $false }
     }
     foreach ($quarantined in $false, $true) {
         foreach ($listed in $script:PhysicalMethods[$quarantined]) {
             $method = $listed.Method
             $name = if ($quarantined) { "Quarantined physical test $method" } else { "Physical test $method" }
             # A listed method must run: a filter that matches nothing would otherwise pass without the robot moving.
-            [pscustomobject]@{ Name = $name; Project = $listed.Project; Filter = "FullyQualifiedName=$method"; Quarantined = $quarantined; MustRun = $true }
+            [pscustomobject]@{ Name = $name; Project = $listed.Project; Filter = "FullyQualifiedName=$method"; Physical = $true; Quarantined = $quarantined; MustRun = $true }
         }
     }
 }
@@ -297,6 +315,7 @@ function Get-RunProblems($Run, [string] $ResultsFile, [int] $ExitCode) {
 }
 
 $gitDir = git rev-parse --absolute-git-dir
+$resultsDir = Join-Path $gitDir 'gate-results'
 $memory = Join-Path $gitDir ("gate-passed-$Configuration" + $(if ($Physical) { '-Physical' } else { '' }))
 $fingerprint = Get-TreeFingerprint
 
@@ -332,16 +351,17 @@ if ($Physical) {
         # A failing test writes to stderr. With redirected streams, Windows PowerShell turns such a line into an error
         # record, which the Stop preference would make terminating; the exit codes and TRX files report the outcome.
         $ErrorActionPreference = 'Continue'
-        $resultsDir = Join-Path $gitDir 'gate-results'
         Remove-Item -Recurse -Force -Path $resultsDir -ErrorAction SilentlyContinue
-        $runs = @(Get-PhysicalTierRuns)
-        $problems = for ($i = 0; $i -lt $runs.Count; $i++) {
-            $run = $runs[$i]
+        $script:Runs = @(Get-PhysicalTierRuns)
+        $problems = for ($i = 0; $i -lt $script:Runs.Count; $i++) {
+            $run = $script:Runs[$i]
             Write-Host "-- $($run.Name)"
             # A folder per run, so whatever else a run writes there stays apart from the other runs' results.
             $resultsFile = Join-Path $resultsDir "run-$i/$([IO.Path]::GetFileNameWithoutExtension($run.Project))-run-$i.trx"
+            $run | Add-Member -NotePropertyName Folder -NotePropertyValue (Split-Path $resultsFile)
             $global:LASTEXITCODE = 0
-            & $TestRunCommand $run.Project $Configuration $run.Filter $resultsFile $false | Out-Host
+            # Quarantined runs fail by design, so their coverage is never used.
+            & $TestRunCommand $run.Project $Configuration $run.Filter $resultsFile (-not $run.Quarantined) | Out-Host
             Get-RunProblems $run $resultsFile $LASTEXITCODE
         }
         if ($problems) {
@@ -359,6 +379,17 @@ else {
 }
 
 Invoke-Step "Script tests (Pester)" { & $ScriptTestCommand $Configuration }
+
+if ($Physical) {
+    # Last, so the gate's output ends with the coverage summary. Report only: coverage never fails the gate (ADR 0018).
+    Invoke-Step "Coverage report ($Configuration)" {
+        try { & $CoverageCommand $RepoRoot $resultsDir $script:Runs }
+        catch {
+            Write-Host "The coverage report could not be produced: $($_.Exception.Message)"
+            $global:LASTEXITCODE = 1
+        }
+    }
+}
 
 if ($Quarantined) {
     Write-Host '== Quarantined tests (expected to fail, non-blocking)'

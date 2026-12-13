@@ -1,0 +1,14 @@
+{
+  "Generic.dll": {
+    "{{ROOT}}\\Generic\\Text.cs": {
+      "Generic.Text": {
+        "System.String Generic.Text::Upper(System.String)": { "Lines": { "3": 0, "4": 0, "5": 0 }, "Branches": [] }
+      }
+    }
+  },
+  "RobotDomain.dll": {
+    "{{ROOT}}\\RobotDomain\\Angle.cs": {
+      "RobotDomain.Angle": { "System.Double RobotDomain.Angle::Turns()": { "Lines": { "7": 1, "8": 0 }, "Branches": [] } }
+    }
+  }
+}
