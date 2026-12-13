@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Supersedes, for the pre-push hook only, "never as a merge gate" in [ADR 0005](0005-test-tiers-for-physical-and-simulated-runs.md) and "the gate never drives the robot" in [ADR 0006](0006-run-quality-gates-locally.md). The Claude Code Stop hook keeps ADR 0006's hardware-free gate.
+Accepted. Supersedes, for the pre-push hook only, "never as a merge gate" in [ADR 0005](0005-test-tiers-for-physical-and-simulated-runs.md) and "the gate never drives the robot" in [ADR 0006](0006-run-quality-gates-locally.md). The Claude Code Stop hook keeps ADR 0006's hardware-free gate. Amended by [ADR 0018](0018-coverage-ratchet-against-the-merge-base.md): the runs that are not quarantined also collect C# coverage, which the gate reports.
 
 ## Context
 

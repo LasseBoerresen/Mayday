@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The only coverlet configuration: scripts/gate.ps1 passes it to every test run that collects coverage (ADR 0018).
+  It holds no Exclude, ExcludeByFile or ExcludeByAttribute setting, and scripts/Tests/Coverage.Tests.ps1 fails when it
+  does: an exclusion would hide code from the coverage ratchet. Loosening this file is a Critical change.
+-->
+<RunSettings>
+  <DataCollectionRunSettings>
+    <DataCollectors>
+      <DataCollector friendlyName="XPlat code coverage">
+        <Configuration>
+          <Format>json</Format>
+          <SingleHit>true</SingleHit>
+          <IncludeTestAssembly>false</IncludeTestAssembly>
+        </Configuration>
+      </DataCollector>
+    </DataCollectors>
+  </DataCollectionRunSettings>
+</RunSettings>

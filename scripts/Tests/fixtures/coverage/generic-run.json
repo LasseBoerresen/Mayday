@@ -1,0 +1,25 @@
+{
+  "Generic.dll": {
+    "{{ROOT}}\\Generic\\Text.cs": {
+      "Generic.Text": {
+        "System.String Generic.Text::Upper(System.String)": { "Lines": { "3": 1, "4": 0, "5": 0 }, "Branches": [] },
+        "System.Char Generic.Text/<>c::<Upper>b__0_0(System.Char)": { "Lines": { "4": 2 }, "Branches": [] }
+      }
+    },
+    "{{ROOT}}\\Generic\\obj\\Release\\net10.0\\Generic.AssemblyInfo.g.cs": {
+      "Generic.AssemblyInfo": { "System.Void Generic.AssemblyInfo::.ctor()": { "Lines": { "1": 1 }, "Branches": [] } }
+    },
+    "C:\\Elsewhere\\Outside.cs": {
+      "Outside": { "System.Void Outside::Run()": { "Lines": { "1": 1 }, "Branches": [] } }
+    }
+  },
+  "RobotDomain.dll": {
+    "{{ROOT}}\\RobotDomain\\Angle.cs": {
+      "RobotDomain.Angle": { "System.Double RobotDomain.Angle::Turns()": { "Lines": { "7": 0, "8": 0 }, "Branches": [] } }
+    },
+    "{{ROOT}}\\RobotDomain\\New.cs": {
+      "RobotDomain.New": { "System.Void RobotDomain.New::Run()": { "Lines": { "2": 1 }, "Branches": [] } }
+    }
+  },
+  "Interfaces.dll": {}
+}
