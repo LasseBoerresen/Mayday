@@ -325,7 +325,7 @@ Do not train or drive a real leg as an ordinary unit test.
 
 ## Related Findings
 
-[Lean reach budget](../../../../knowledge/findings/lean-reach-budget.md), [Hardware reference](../../../../knowledge/findings/mayday-domain-hardware-reference.md), [Scheduler construction](../../../../knowledge/findings/scheduler-constructed-inside-domain-classes.md).
+[Lean reach budget](../../../../knowledge/findings/lean-reach-budget.md), [Leg step room](../../../../knowledge/findings/leg-step-room.md), [Hardware reference](../../../../knowledge/findings/mayday-domain-hardware-reference.md), [Scheduler construction](../../../../knowledge/findings/scheduler-constructed-inside-domain-classes.md).
 
 ## Related Root Causes
 

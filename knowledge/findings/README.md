@@ -4,6 +4,7 @@ Record important, evidence-backed discoveries that have not necessarily caused a
 
 ## Entries
 
+- [Each leg has room to step about 6.4 cm in every direction on the default map](leg-step-room.md)
 - [Lean reach budget: 0.036 rev and 1.5 cm, set by the posture map](lean-reach-budget.md)
 - [MaydayDomain referenced Dynamixel (resolved)](mayday-domain-hardware-reference.md)
 - [PeriodicScheduler is constructed inside four production classes](scheduler-constructed-inside-domain-classes.md)
