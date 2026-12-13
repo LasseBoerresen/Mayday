@@ -81,8 +81,10 @@
     names of the project's matching tests. Defaults to dotnet test --list-tests on that project.
 
 .PARAMETER TestRunCommand
-    With -Physical: receives a test project, the configuration, a test filter and a results file path, runs the
-    project's matching tests and writes their results there as TRX. Defaults to dotnet test on that project.
+    With -Physical: receives a test project, the configuration, a test filter, a results file path and whether to
+    collect coverage, runs the project's matching tests and writes their results there as TRX. Each run's results file
+    lies in a folder of its own, which the run may also write other results into. Defaults to dotnet test on that
+    project.
 #>
 [CmdletBinding()]
 param(
@@ -165,7 +167,7 @@ param(
             Where-Object { $_ -match '^    \S' } | ForEach-Object { $_.Trim() }
     },
     [scriptblock] $TestRunCommand = {
-        param($Project, $Configuration, $Filter, $ResultsFile)
+        param($Project, $Configuration, $Filter, $ResultsFile, $Coverage)
         dotnet test $Project --configuration $Configuration --no-build --nologo --filter $Filter `
             --logger "trx;LogFileName=$(Split-Path -Leaf $ResultsFile)" --results-directory (Split-Path $ResultsFile)
     }
@@ -336,9 +338,10 @@ if ($Physical) {
         $problems = for ($i = 0; $i -lt $runs.Count; $i++) {
             $run = $runs[$i]
             Write-Host "-- $($run.Name)"
-            $resultsFile = Join-Path $resultsDir "$([IO.Path]::GetFileNameWithoutExtension($run.Project))-run-$i.trx"
+            # A folder per run, so whatever else a run writes there stays apart from the other runs' results.
+            $resultsFile = Join-Path $resultsDir "run-$i/$([IO.Path]::GetFileNameWithoutExtension($run.Project))-run-$i.trx"
             $global:LASTEXITCODE = 0
-            & $TestRunCommand $run.Project $Configuration $run.Filter $resultsFile | Out-Host
+            & $TestRunCommand $run.Project $Configuration $run.Filter $resultsFile $false | Out-Host
             Get-RunProblems $run $resultsFile $LASTEXITCODE
         }
         if ($problems) {
