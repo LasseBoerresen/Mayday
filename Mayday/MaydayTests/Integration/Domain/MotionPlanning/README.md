@@ -4,7 +4,8 @@
 
 Measures and guards `ReachBudget.Measured` of
 [Mayday.Domain.MotionPlanning](../../../../Mayday/Domain/MotionPlanning/README.md)
-against the robot's default posture map, checks that the planner clamps goals
+against the robot's default posture map, measures and guards each leg's room
+to step at the standing lean, checks that the planner clamps goals
 to a reach budget, and tilts and turns the body on the robot and on echo
 (namespace `MaydayTests.Integration.Domain.MotionPlanning`). The sweeps compute
 each leg's tip target with `Stance` and ask the leg's posture map whether it
@@ -28,6 +29,16 @@ The 26 directions run from the centre of a 3×3×3 grid to its other cells: the
 6 axes, the 12 edge diagonals (which include the leg-mount directions and axes
 mixing in yaw) and the 8 corner diagonals. They serve as both rotation axes and
 shift directions.
+
+### `StepRoomTests`
+
+Measures and guards how much room each leg has to step on flat ground at the
+standing lean (ground 8 cm below the thorax), against the default posture map.
+File: `StepRoomTests.cs`.
+
+| Test | What it checks |
+|---|---|
+| `GivenDefaultMap_WhenStandingStill_ThenEveryLegsShareHoldsA6CmStep` | On a 5 mm ground-plane grid, finds each leg's coverage: tips the map covers, at least 6 cm beyond the coxa mount along the leg's outward direction, with the femur at −0.25 rev or above. Splits overlaps between legs along the bisector between their mounts, prints each leg's areas, its largest disc and a coverage map, and asserts every leg's largest disc has a radius of at least 3 cm plus one map cell (a 6 cm step in any direction, with margin). |
 
 ### `TrackingMaydayMotionPlannerTests`
 
@@ -93,6 +104,13 @@ Helper: [Base](./Base/README.md).
   what it prints. If the coverage test still fails, shrink both by a common
   factor until it passes.
 
+- The step-room inward filters stand in for keeping postures clear of the body
+  until that is modelled: a plain distance from the mount would keep a large
+  region under the body, where every leg's coverage overlaps. The first run
+  gave a largest disc of 6.4 cm (front, back) and 6.5 cm (centre), centred near
+  (±17, ±16) cm and (0, ±22.5) cm. Rerun it when the map, leg geometry or
+  standing lean changes.
+
 ## Side Effects
 
 - Reads `DefaultLegPostureByPositionMap.json` from the output directory, once
@@ -107,6 +125,6 @@ Helper: [Base](./Base/README.md).
 ## Verification
 
 - Run: `dotnet test Mayday\MaydayTests\MaydayTests.csproj --filter "FullyQualifiedName~MaydayTests.Integration.Domain.MotionPlanning" --logger "console;verbosity=detailed"`.
-  Together the sweeps take about 2 s. This includes the `Tier=Manual` tests,
+  Together the reach sweeps take about 2 s, the step-room test about 3 s. This includes the `Tier=Manual` tests,
   which move the robot and need a person at it: run them only after the
   operator confirms the robot, port and conditions.
