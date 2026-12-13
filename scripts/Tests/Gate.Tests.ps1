@@ -361,7 +361,7 @@ exit 0
 $Prelude
 & '$script:Gate' -RepoRoot '$script:Repo' -Physical -TestProjects $projectsArg ``
     -BuildCommand { param(`$c) Add-Content -Path '$script:Log' -Value "build `$c" } ``
-    -ScriptTestCommand { } ``
+    -ScriptTestCommand { Add-Content -Path '$script:Log' -Value 'script tests' } ``
     -RatchetCommand { $Ratchet } ``
     -ClearToMoveCommand { $ClearToMove } ``
     -ConnectedCommand { $Connected } ``
@@ -713,6 +713,9 @@ exit `$LASTEXITCODE
             'coverage Quarantined physical test T.Leg.Transform|True|True|run-3|gate-results'
         )
         (Get-Steps)[-1] | Should -BeLike 'coverage *'
+        $steps = @(Get-Steps)
+        [array]::IndexOf($steps, 'script tests') | Should -BeLessThan ([array]::IndexOf($steps, ($steps -like 'coverage *')[0]))
+        [array]::IndexOf($steps, 'script tests') | Should -BeGreaterOrEqual 0
         $result.Output | Should -Match '== Coverage report \(Release\)'
     }
 
