@@ -48,7 +48,7 @@ The merge-base raises the bar on every merge with no number to maintain, and com
 
 ## Related Components
 
-`scripts/gate.ps1`, `scripts/coverage.ps1`, `coverage.runsettings`, `Directory.Build.targets`, `BannedSymbols.txt` ([scripts README](../../scripts/README.md)).
+`scripts/gate.ps1`, `scripts/coverage.ps1`, `scripts/coverage-stability.ps1`, `coverage.runsettings`, `Directory.Build.targets`, `BannedSymbols.txt` ([scripts README](../../scripts/README.md)).
 
 ## Related ADRs
 
