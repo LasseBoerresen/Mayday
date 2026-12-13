@@ -1,0 +1,17 @@
+<Project>
+  <!--
+    Imported by MSBuild into every project below this folder. It bans [ExcludeFromCodeCoverage], which hides code from
+    the coverage ratchet (ADR 0018): BannedApiAnalyzers reports any use as RS0030, under any name the compiler resolves
+    to the attribute, and RS0030 is an error here because not every project treats warnings as errors.
+    Directory.Build.props and .editorconfig stay equal to quality-gates/install/, so the ban lives in this file.
+    Removing or weakening the ban loosens a gate: a Critical change.
+  -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="[5.6.0]" PrivateAssets="all" />
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory)BannedSymbols.txt" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <WarningsAsErrors>$(WarningsAsErrors);RS0030</WarningsAsErrors>
+  </PropertyGroup>
+</Project>

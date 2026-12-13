@@ -1,0 +1,1 @@
+T:System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverageAttribute;Hides code from the coverage ratchet (ADR 0018)
