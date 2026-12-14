@@ -353,13 +353,14 @@ exit 0
             [string] $Prelude = '',
             [string] $Redirect = '',
             [string[]] $Projects = @('Only/OnlyTests.csproj'),
-            [string] $Coverage = 'param($r, $d, $runs) Add-Content -Path ''LOG'' -Value "coverage $($runs.Count) runs"') {
+            [string] $Coverage = 'param($r, $d, $runs) Add-Content -Path ''LOG'' -Value "coverage $($runs.Count) runs"',
+            [string] $GateArguments = '') {
             $scenarioFile = Join-Path $TestDrive "scenario-$([guid]::NewGuid().ToString('N')).json"
             $Scenario | ConvertTo-Json -Depth 5 | Set-Content -Path $scenarioFile
             $projectsArg = ($Projects | ForEach-Object { "'$_'" }) -join ','
             Invoke-Wrapper @"
 $Prelude
-& '$script:Gate' -RepoRoot '$script:Repo' -Physical -TestProjects $projectsArg ``
+& '$script:Gate' -RepoRoot '$script:Repo' -Physical $GateArguments -TestProjects $projectsArg ``
     -BuildCommand { param(`$c) Add-Content -Path '$script:Log' -Value "build `$c" } ``
     -ScriptTestCommand { Add-Content -Path '$script:Log' -Value 'script tests' } ``
     -RatchetCommand { $Ratchet } ``
@@ -667,6 +668,26 @@ exit `$LASTEXITCODE
         Get-Runs | Should -HaveCount 4
     }
 
+    It 'GivenPhysicalPassRemembered_WhenTheMergeBaseWithOriginMasterChanges_ThenRunsAgainOnTheUnchangedTree' {
+        # Given: two commits, origin/master at the first, and a physical pass
+        $git = { $ErrorActionPreference = 'Continue'; git -C $script:Repo -c user.name=t -c user.email=t@t @args 2>&1 | Out-Null }
+        & $git add -A
+        & $git commit -q -m first
+        & $git update-ref refs/remotes/origin/master HEAD
+        Set-Content -Path (Join-Path $script:Repo 'More.cs') -Value 'class B {}'
+        & $git add -A
+        & $git commit -q -m second
+        Invoke-PhysicalGate | Out-Null
+
+        # When: origin/master moves to the branch's commit, so the coverage baseline is another commit
+        & $git update-ref refs/remotes/origin/master HEAD
+        $result = Invoke-PhysicalGate
+
+        # Then
+        $result.Output | Should -Not -Match 'already passed'
+        Get-Runs | Should -HaveCount 8
+    }
+
     It 'GivenHardwareFreePassOnUnchangedTree_WhenRunPhysical_ThenRunsBecauseThePassesAreKeptApart' {
         # Given
         Invoke-Gate | Out-Null
@@ -717,6 +738,52 @@ exit `$LASTEXITCODE
         [array]::IndexOf($steps, 'script tests') | Should -BeLessThan ([array]::IndexOf($steps, ($steps -like 'coverage *')[0]))
         [array]::IndexOf($steps, 'script tests') | Should -BeGreaterOrEqual 0
         $result.Output | Should -Match '== Coverage report \(Release\)'
+    }
+
+    It 'GivenNoCoverageMode_WhenRun_ThenAsksTheCoverageCommandForReportModeAndTheConfiguration' {
+        # When
+        $result = Invoke-PhysicalGate -Coverage 'param($r, $d, $runs, $mode, $c) Add-Content -Path ''LOG'' -Value "coverage $mode $c"'
+
+        # Then: report only until pre-push enforces (ADR 0018)
+        $result.ExitCode | Should -Be 0
+        Get-Steps | Where-Object { $_ -like 'coverage *' } | Should -Be @('coverage Report Release')
+    }
+
+    It 'GivenEnforceModeAndAViolation_WhenRun_ThenFailsAfterTheEnforcingCoverageStep' {
+        # Given: a coverage command that finds a violation, which fails only when enforcing
+        $coverage = 'param($r, $d, $runs, $mode) Write-Host "Generic/Text.cs:5  uncovered changed line"; $global:LASTEXITCODE = [int] ($mode -eq ''Enforce'')'
+
+        # When
+        $result = Invoke-PhysicalGate -Coverage $coverage -GateArguments '-CoverageMode Enforce'
+
+        # Then
+        $result.ExitCode | Should -Not -Be 0
+        $result.Output | Should -Match '== FAILED: Coverage ratchet, enforcing \(Release\)'
+        $result.Output | Should -Not -Match 'Gate \(Release\) passed'
+    }
+
+    It 'GivenReportModeAndAViolation_WhenRun_ThenPasses' {
+        # Given
+        $coverage = 'param($r, $d, $runs, $mode) Write-Host "Generic/Text.cs:5  uncovered changed line"; $global:LASTEXITCODE = [int] ($mode -eq ''Enforce'')'
+
+        # When
+        $result = Invoke-PhysicalGate -Coverage $coverage -GateArguments '-CoverageMode Report'
+
+        # Then
+        $result.ExitCode | Should -Be 0
+        $result.Output | Should -Match 'Generic/Text.cs:5  uncovered changed line'
+    }
+
+    It 'GivenDefaultCoverageCommand_WhenInspected_ThenChecksTheRatchetInTheGivenModeAndConfiguration' {
+        # Given
+        $ast = [System.Management.Automation.Language.Parser]::ParseFile($script:Gate, [ref]$null, [ref]$null)
+        $parameter = $ast.ParamBlock.Parameters | Where-Object { $_.Name.VariablePath.UserPath -eq 'CoverageCommand' }
+
+        # When
+        $default = $parameter.DefaultValue.Extent.Text
+
+        # Then
+        $default | Should -Match 'Invoke-CoverageCheck -RepoRoot \$RepoRoot -ResultsDir \$ResultsDir -Runs \$Runs -Mode \$Mode -Configuration \$Configuration'
     }
 
     It 'GivenCoverageReportPrintsUncoveredLines_WhenRun_ThenThePushStillPasses' {
