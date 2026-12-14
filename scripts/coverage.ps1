@@ -2,7 +2,10 @@
 #
 # Reads the coverlet JSON reports that coverage.runsettings makes the test runs write, normalizes their paths to the
 # repository, merges them into a hardware-free set and a merged set (hardware-free plus physical), and reports covered
-# and coverable lines per production project. It never fails on coverage: only a report it cannot produce throws.
+# and coverable lines per production project. With the merge-base's baseline it then checks the coverage ratchet
+# (quality-gates/coverage-ratchet.ps1), which fails only in Enforce mode; a report it cannot produce throws.
+
+. (Join-Path $PSScriptRoot '..\quality-gates\coverage-ratchet.ps1')
 
 # The files git tracks or could track (not ignored), keyed by lower-case repo-relative path, with git's spelling.
 # Coverage of any other file, such as generated obj/*.g.cs, is dropped.
@@ -133,9 +136,10 @@ function Format-CoverageCount([object[]] $Lines) {
     projects no run reported, and the report path.
 #>
 function Format-CoverageReportSummary {
-    param([object[]] $Projects, [object[]] $HardwareFree, [object[]] $Merged, [string[]] $ReportedAssemblies, [string] $ReportPath)
+    param([object[]] $Projects, [object[]] $HardwareFree, [object[]] $Merged, [string[]] $ReportedAssemblies, [string] $ReportPath,
+        [string] $Title = '== C# coverage (report only: coverage never fails the gate)')
     $width = [Math]::Max(7, ($Projects | ForEach-Object { $_.Name.Length } | Measure-Object -Maximum).Maximum)
-    '== C# coverage (report only: coverage never fails the gate)'
+    $Title
     '   {0}  {1,-22}  {2}' -f 'Project'.PadRight($width), 'Hardware-free', 'Merged'
     $unmeasured = @($Projects | Where-Object { $ReportedAssemblies -notcontains $_.Assembly } | ForEach-Object { $_.Name })
     foreach ($project in $Projects) {
@@ -158,10 +162,11 @@ function Format-CoverageReportSummary {
     that is not quarantined, builds the hardware-free set (the runs that are not physical) and the merged set (all of
     them), writes <ResultsDir>/coverage/report.txt with every coverable line and the runs that covered it, and prints
     the summary last. Never fails on coverage. Throws when the report cannot be produced, such as when a run that is
-    not quarantined left no coverage report.
+    not quarantined left no coverage report. With -PassThru it returns { HardwareFree; Merged; ReportedAssemblies;
+    ReportPath } for Invoke-CoverageCheck; -Enforced only drops "report only" from the report's and summary's titles.
 #>
 function Invoke-CoverageReport {
-    param([string] $RepoRoot, [string] $ResultsDir, [object[]] $Runs)
+    param([string] $RepoRoot, [string] $ResultsDir, [object[]] $Runs, [switch] $PassThru, [switch] $Enforced)
     $sourceFiles = Get-CoverageSourceFiles $RepoRoot
     $measured = @(foreach ($run in @($Runs | Where-Object { -not $_.Quarantined })) {
         $report = Read-CoverletReport -Path (Get-RunCoverageFile $run) -RepoRoot $RepoRoot -SourceFiles $sourceFiles
@@ -174,8 +179,10 @@ function Invoke-CoverageReport {
 
     $reportPath = Join-Path $ResultsDir 'coverage/report.txt'
     New-Item -ItemType Directory -Force -Path (Split-Path $reportPath) | Out-Null
+    $titles = @{}
+    if ($Enforced) { $titles.Title = '== C# coverage per production project' }
     $summary = @(Format-CoverageReportSummary -Projects @(Get-ProductionProjects $RepoRoot) -HardwareFree $hardwareFree `
-        -Merged $merged -ReportedAssemblies $reportedAssemblies -ReportPath $reportPath)
+        -Merged $merged -ReportedAssemblies $reportedAssemblies -ReportPath $reportPath @titles)
     $body = foreach ($line in $merged) {
         $state = if ($line.CoveredBy.Count -eq 0) { 'uncovered' }
             elseif (@($line.CoveredBy | Where-Object { $hardwareFreeRuns -contains $_ }).Count -eq 0) { "covered by physical runs only: $($line.CoveredBy -join '; ')" }
@@ -183,11 +190,336 @@ function Invoke-CoverageReport {
         "$($line.Path):$($line.Line) [$($line.Assembly)] $state"
     }
     $header = @(
-        'C# coverage report (ADR 0018), report only.'
+        $(if ($Enforced) { 'C# coverage report (ADR 0018).' } else { 'C# coverage report (ADR 0018), report only.' })
         "Hardware-free runs: $($hardwareFreeRuns -join '; ')"
         "Physical runs: $((@($measured | Where-Object { $_.Physical } | ForEach-Object { $_.Name })) -join '; ')"
         'Every coverable line of the merged set, with the runs that covered it:'
     )
     [IO.File]::WriteAllLines($reportPath, [string[]] (@($header) + @($body) + @('') + $summary))
     $summary | ForEach-Object { Write-Host $_ }
+    if ($PassThru) {
+        [pscustomobject]@{ HardwareFree = $hardwareFree; Merged = $merged; ReportedAssemblies = $reportedAssemblies; ReportPath = $reportPath }
+    }
+}
+
+# ---- The ratchet: the merge-base's baseline and the comparison with it (MAY-119) ----
+
+<#
+.SYNOPSIS
+    The commit the branch started from: git merge-base HEAD <Upstream>. Never fetches; throws "fetch origin first" when
+    there is none.
+#>
+function Get-CoverageMergeBase([string] $RepoRoot, [string] $Upstream = 'origin/master') {
+    # git's stderr carries no verdict here; under Stop it would end the step (see the native stderr pitfall).
+    $ErrorActionPreference = 'Continue'
+    $mergeBase = git -C $RepoRoot merge-base HEAD $Upstream 2>$null
+    if ($LASTEXITCODE -ne 0 -or -not $mergeBase) {
+        throw "No merge-base of HEAD and ${Upstream}: fetch origin first (git fetch origin)."
+    }
+    "$mergeBase".Trim()
+}
+
+<#
+.SYNOPSIS
+    The key a merge-base measurement is comparable by: { Parts; Hash }.
+.DESCRIPTION
+    Parts, in order: the merge-base, the configuration, the test filter, the .NET SDK version, a hash of the coverage
+    tooling (coverage.runsettings, scripts/coverage.ps1 and quality-gates/coverage-ratchet.ps1, line endings ignored) and
+    the gated test projects. Hash is the first 16 hex digits of their SHA-256: the cache entry's name.
+#>
+function Get-CoverageBaselineKey {
+    param([string] $RepoRoot, [string] $MergeBase, [string] $Configuration, [string] $Filter, [string] $SdkVersion, [string[]] $TestProjects)
+    $sha = [Security.Cryptography.SHA256]::Create()
+    $hex = { param([string] $Text) -join ($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($Text)) | ForEach-Object { $_.ToString('x2') }) }
+    $tooling = foreach ($file in 'coverage.runsettings', 'scripts/coverage.ps1', 'quality-gates/coverage-ratchet.ps1') {
+        "$file`n" + ((Get-Content -LiteralPath (Join-Path $RepoRoot $file) -Raw) -replace "`r`n", "`n")
+    }
+    $parts = [ordered]@{
+        MergeBase = $MergeBase; Configuration = $Configuration; Filter = $Filter; Sdk = "$SdkVersion".Trim()
+        Tooling = (& $hex ($tooling -join "`n")).Substring(0, 16); TestProjects = $TestProjects -join ';'
+    }
+    $text = ($parts.Keys | ForEach-Object { "$_=$($parts[$_])" }) -join "`n"
+    [pscustomobject]@{ Parts = $parts; Hash = (& $hex $text).Substring(0, 16) }
+}
+
+<#
+.SYNOPSIS
+    The coverlet.collector version each test project under Root resolved, read from its obj/project.assets.json after a
+    build; 'none' when it resolved none. Projects missing under Root are left out.
+#>
+function Get-CoverletVersions([string] $Root, [string[]] $TestProjects) {
+    $versions = [ordered]@{}
+    foreach ($project in $TestProjects) {
+        $projectFile = Join-Path $Root $project
+        if (-not (Test-Path -LiteralPath $projectFile)) { continue }
+        $assets = Join-Path (Split-Path $projectFile) 'obj/project.assets.json'
+        if (-not (Test-Path -LiteralPath $assets)) { throw "$project has no obj/project.assets.json under ${Root}: build it first." }
+        $library = (Get-Content -LiteralPath $assets -Raw | ConvertFrom-Json).libraries.PSObject.Properties.Name |
+            Where-Object { $_ -like 'coverlet.collector/*' } | Select-Object -First 1
+        $versions[$project] = if ($library) { ($library -split '/')[1] } else { 'none' }
+    }
+    $versions
+}
+
+# What breaks a merge-base test run: its first failing test, or the run itself when it reported none. Nothing when it
+# passed. A skipped test is no failure there: only the branch's gate judges skips.
+function Get-BaselineRunFailure([string] $Project, [string] $ResultsFile, [int] $ExitCode) {
+    if (-not (Test-Path -LiteralPath $ResultsFile)) { return "$Project (no results, exit $ExitCode)" }
+    $results = @(([xml](Get-Content -LiteralPath $ResultsFile -Raw)).TestRun.Results.UnitTestResult | Where-Object { $_ })
+    $failed = $results | Where-Object { $_.outcome -notin 'Passed', 'NotExecuted' } | Select-Object -First 1
+    if ($failed) { return $failed.testName }
+    if ($ExitCode -ne 0) { return "$Project (exit $ExitCode with no failing test reported)" }
+}
+
+<#
+.SYNOPSIS
+    The merge-base's hardware-free coverage, from the cache or measured in a temporary worktree without the robot.
+.DESCRIPTION
+    Returns { Source; Lines; CoverletVersions; Unavailable }. Source is 'cached' or 'measured'; Lines the merged
+    hardware-free set as Merge-Coverage returns it, each line naming the merge-base runs that covered it.
+
+    The cache entry is <CacheDir>/<Key.Hash>.json. On a miss it checks MergeBase out with `git worktree add --detach`
+    under the system temp folder (outside the repository, so MSBuild imports none of its files), builds it, and runs
+    the hardware-free, non-quarantined tests of each of TestProjects that exists there, with Settings (the branch's
+    coverage.runsettings) and MAYDAY_ROBOT_IS_CLEAR_TO_MOVE=False as a fallback. A project whose run fails runs once
+    more. It normalizes the reports against the worktree, adds the coverlet versions the worktree resolved, writes the
+    entry to a temporary file and renames it, and removes the worktree in any case.
+
+    When the merge-base does not build, a project's run fails twice, or no coverable line is measured, Unavailable says
+    why and nothing is cached: the caller decides by mode.
+.PARAMETER BuildCommand
+    Receives the worktree root and the configuration and builds it, leaving a non-zero $LASTEXITCODE on failure.
+.PARAMETER TestRunCommand
+    Receives the worktree root, a test project, the configuration, the filter, a results file path and the runsettings
+    path, runs the matching tests with coverage and writes their TRX there and coverlet's report into a folder beside it.
+#>
+function Get-CoverageBaseline {
+    param(
+        [string] $RepoRoot,
+        [string] $MergeBase,
+        $Key,
+        [string] $Configuration,
+        [string[]] $TestProjects,
+        [string] $ResultsDir,
+        [string] $CacheDir,
+        [string] $Settings,
+        # The gate's hardware-free filter: its tier part is the guard that measuring the merge-base never moves the robot.
+        [string] $Filter = 'Quarantine!=true&Tier!=Physical&Tier!=Manual',
+        [scriptblock] $BuildCommand = {
+            param($Root, $Configuration)
+            dotnet build (Join-Path $Root 'Mayday.sln') --configuration $Configuration --nologo --verbosity quiet --disable-build-servers
+        },
+        [scriptblock] $TestRunCommand = {
+            param($Root, $Project, $Configuration, $Filter, $ResultsFile, $Settings)
+            dotnet test (Join-Path $Root $Project) --configuration $Configuration --no-build --nologo --filter $Filter `
+                --settings $Settings --collect 'XPlat Code Coverage' `
+                --logger "trx;LogFileName=$(Split-Path -Leaf $ResultsFile)" --results-directory (Split-Path $ResultsFile)
+        }
+    )
+    # Native commands' stderr carries no verdict here; exit codes and result files decide.
+    $ErrorActionPreference = 'Continue'
+    $cacheFile = Join-Path $CacheDir "$($Key.Hash).json"
+    if (Test-Path -LiteralPath $cacheFile) {
+        $entry = Get-Content -LiteralPath $cacheFile -Raw | ConvertFrom-Json
+        $versions = [ordered]@{}
+        foreach ($property in $entry.CoverletVersions.PSObject.Properties) { $versions[$property.Name] = $property.Value }
+        $lines = @($entry.Lines | ForEach-Object {
+            [pscustomobject]@{ Assembly = $_.Assembly; Path = $_.Path; Line = [int] $_.Line; CoveredBy = [string[]] @($_.CoveredBy | Where-Object { $_ }) }
+        })
+        return [pscustomobject]@{ Source = 'cached'; Lines = $lines; CoverletVersions = $versions; Unavailable = $null }
+    }
+
+    $unavailable = { param($Why) [pscustomobject]@{ Source = 'unavailable'; Lines = @(); CoverletVersions = [ordered]@{}; Unavailable = $Why } }
+    $worktree = Join-Path ([IO.Path]::GetTempPath()) "mayday-coverage-baseline-$([guid]::NewGuid().ToString('N').Substring(0, 8))"
+    $clearToMove = $env:MAYDAY_ROBOT_IS_CLEAR_TO_MOVE
+    Write-Host "   Measuring the merge-base $MergeBase without the robot (cache miss): build and hardware-free tests in $worktree"
+    try {
+        $env:MAYDAY_ROBOT_IS_CLEAR_TO_MOVE = 'False'
+        git -C $RepoRoot worktree add --detach --quiet $worktree $MergeBase 2>&1 | Out-Host
+        if ($LASTEXITCODE -ne 0) { throw "git worktree add of the merge-base $MergeBase failed (exit $LASTEXITCODE)." }
+
+        $global:LASTEXITCODE = 0
+        & $BuildCommand $worktree $Configuration | Out-Host
+        if ($LASTEXITCODE -ne 0) { return & $unavailable "the merge-base $MergeBase does not build (exit $LASTEXITCODE)" }
+
+        $sourceFiles = Get-CoverageSourceFiles $worktree
+        $runs = @()
+        for ($j = 0; $j -lt $TestProjects.Count; $j++) {
+            $project = $TestProjects[$j]
+            if (-not (Test-Path -LiteralPath (Join-Path $worktree $project))) { continue }
+            $failure = $null
+            foreach ($attempt in 1, 2) {
+                $folder = Join-Path $ResultsDir "baseline/project-$j-attempt-$attempt"
+                Remove-Item -Recurse -Force -LiteralPath $folder -ErrorAction SilentlyContinue
+                $resultsFile = Join-Path $folder "$([IO.Path]::GetFileNameWithoutExtension($project)).trx"
+                $global:LASTEXITCODE = 0
+                # The TRX file names a failing test; the runner's own output would only bury the summary.
+                & $TestRunCommand $worktree $project $Configuration $Filter $resultsFile $Settings | Out-Null
+                $failure = Get-BaselineRunFailure $project $resultsFile $LASTEXITCODE
+                if (-not $failure) { break }
+                if ($attempt -eq 1) { Write-Host "   $failure failed at the merge-base; running $project once more." }
+            }
+            if ($failure) { return & $unavailable "$failure fails twice at the merge-base $MergeBase" }
+            $report = Read-CoverletReport -Path (Get-RunCoverageFile ([pscustomobject]@{ Name = $project; Folder = $folder })) `
+                -RepoRoot $worktree -SourceFiles $sourceFiles
+            $runs += [pscustomobject]@{ Name = "Hardware-free tests in $project"; Lines = $report.Lines }
+        }
+        $lines = @(Merge-Coverage $runs)
+        # Paths that do not lie under the worktree are dropped, so a root spelled differently would measure nothing.
+        if ($lines.Count -eq 0) { return & $unavailable "no coverable line was measured at the merge-base $MergeBase under $worktree" }
+        $versions = Get-CoverletVersions $worktree $TestProjects
+
+        New-Item -ItemType Directory -Force -Path $CacheDir | Out-Null
+        $temporary = "$cacheFile.$([guid]::NewGuid().ToString('N')).tmp"
+        [pscustomobject]@{ Key = $Key.Parts; CoverletVersions = $versions; Lines = $lines } |
+            ConvertTo-Json -Depth 6 -Compress | Set-Content -LiteralPath $temporary -Encoding UTF8
+        Move-Item -LiteralPath $temporary -Destination $cacheFile -Force
+        [pscustomobject]@{ Source = 'measured'; Lines = $lines; CoverletVersions = $versions; Unavailable = $null }
+    }
+    finally {
+        $env:MAYDAY_ROBOT_IS_CLEAR_TO_MOVE = $clearToMove
+        git -C $RepoRoot worktree remove --force $worktree 2>&1 | Out-Null
+        if (Test-Path -LiteralPath $worktree) { Remove-Item -Recurse -Force -LiteralPath $worktree -ErrorAction SilentlyContinue }
+        git -C $RepoRoot worktree prune 2>&1 | Out-Null
+    }
+}
+
+<#
+.SYNOPSIS
+    Whether the branch changes nothing but coverlet.collector version lines in TestSupport/TestProject.props or a test
+    .csproj, the only change allowed together with a coverlet upgrade.
+#>
+function Test-OnlyCoverletVersionChange([string] $DiffText, [string[]] $UntrackedFiles = @()) {
+    if (@($UntrackedFiles | Where-Object { $_ }).Count -gt 0) { return $false }
+    $changed = 0
+    $inHunk = $false
+    foreach ($line in ($DiffText -split "`r?`n")) {
+        if ($line -match '^diff --git a/(.+) b/(.+)$') {
+            $inHunk = $false
+            foreach ($path in $Matches[1], $Matches[2]) {
+                if ($path -ne 'TestSupport/TestProject.props' -and $path -notmatch '(^|/)[^/]+Tests\.csproj$') { return $false }
+            }
+        }
+        elseif ($line.StartsWith('@@ ')) { $inHunk = $true }
+        elseif ($inHunk -and ($line.StartsWith('+') -or $line.StartsWith('-'))) {
+            if ($line -notmatch '^[+-]\s*<PackageReference\s+Include="coverlet\.collector"\s+Version="[^"]+"') { return $false }
+            $changed++
+        }
+    }
+    $changed -gt 0
+}
+
+# The paths coverage-exemptions.txt lists: one repo-relative path per line; blank lines and # comments are skipped.
+function ConvertFrom-CoverageExemptions([string[]] $Text) {
+    @($Text | ForEach-Object { $_.Trim() } | Where-Object { $_ -and -not $_.StartsWith('#') })
+}
+
+<#
+.SYNOPSIS
+    The pre-push gate's coverage step: the coverage report, then the ratchet against the merge-base (ADR 0018).
+.DESCRIPTION
+    Writes and prints the report of Invoke-CoverageReport. Then compares the branch with the merge-base of HEAD and
+    Upstream: the merge-base's hardware-free set (Get-CoverageBaseline, cached in <git common dir>/coverage-baseline),
+    the changed lines of `git diff -M -U0 <merge-base>` against the working tree plus the untracked files, and the
+    exempt files of coverage-exemptions.txt on the branch and at the merge-base. It appends every violation to the report
+    and prints the ratchet's summary last.
+
+    No drop and coverability are skipped when the merge-base's measurement is unavailable (it does not build, or a
+    test fails twice there) or when a test project resolves another coverlet.collector version than at the merge-base.
+    An unavailable baseline is a warning, never a violation, in both modes (owner decision, MAY-119): a fix for a
+    broken merge-base is pushed against that same merge-base, so failing would block the fix itself. Diff coverage and
+    unmeasured projects are still checked. Another coverlet version is a CoverletChanged violation, unless the branch
+    changes nothing but coverlet version lines, which only prints a notice.
+
+    In Report mode it never fails on a violation. In Enforce mode it leaves $LASTEXITCODE at 1 when there is any. It
+    throws when the report cannot be produced, or there is no merge-base ("fetch origin first").
+#>
+function Invoke-CoverageCheck {
+    param(
+        [string] $RepoRoot,
+        [string] $ResultsDir,
+        [object[]] $Runs,
+        [ValidateSet('Report', 'Enforce')] [string] $Mode = 'Report',
+        [string] $Configuration = 'Release',
+        [string] $Upstream = 'origin/master',
+        [string] $CacheDir,
+        [scriptblock] $SdkVersionCommand = { dotnet --version },
+        [scriptblock] $BaselineBuildCommand,
+        [scriptblock] $BaselineTestRunCommand
+    )
+    $branch = Invoke-CoverageReport -RepoRoot $RepoRoot -ResultsDir $ResultsDir -Runs $Runs -PassThru -Enforced:($Mode -eq 'Enforce')
+    # From here on native commands' stderr carries no verdict; exit codes and explicit throws decide.
+    $ErrorActionPreference = 'Continue'
+    $filter = 'Quarantine!=true&Tier!=Physical&Tier!=Manual'
+    $testProjects = @($Runs | ForEach-Object { $_.Project } | Select-Object -Unique)
+    $mergeBase = Get-CoverageMergeBase $RepoRoot $Upstream
+    if (-not $CacheDir) {
+        $commonDir = git -C $RepoRoot rev-parse --path-format=absolute --git-common-dir
+        $CacheDir = Join-Path "$commonDir".Trim() 'coverage-baseline'
+    }
+    $key = Get-CoverageBaselineKey -RepoRoot $RepoRoot -MergeBase $mergeBase -Configuration $Configuration `
+        -Filter $filter -SdkVersion (& $SdkVersionCommand) -TestProjects $testProjects
+    $seams = @{}
+    if ($BaselineBuildCommand) { $seams.BuildCommand = $BaselineBuildCommand }
+    if ($BaselineTestRunCommand) { $seams.TestRunCommand = $BaselineTestRunCommand }
+    $baseline = Get-CoverageBaseline -RepoRoot $RepoRoot -MergeBase $mergeBase -Key $key -Configuration $Configuration `
+        -TestProjects $testProjects -ResultsDir $ResultsDir -CacheDir $CacheDir `
+        -Settings (Join-Path $RepoRoot 'coverage.runsettings') -Filter $filter @seams
+
+    $diff = (git -C $RepoRoot -c core.quotepath=false diff -M -U0 --no-color --no-ext-diff $mergeBase) -join "`n"
+    $untracked = @(git -C $RepoRoot -c core.quotepath=false ls-files --others --exclude-standard)
+    $violations = @()
+    $notices = @()
+    $warnings = @()
+    $skipBaseline = $false
+    if ($baseline.Unavailable) {
+        $skipBaseline = $true
+        $warnings += "baseline unavailable: $($baseline.Unavailable); no drop and coverability not checked"
+    }
+    else {
+        $branchVersions = Get-CoverletVersions $RepoRoot $testProjects
+        $differing = @($baseline.CoverletVersions.Keys | Where-Object { $branchVersions.Contains($_) -and $branchVersions[$_] -ne $baseline.CoverletVersions[$_] } |
+            ForEach-Object { "$_ $($baseline.CoverletVersions[$_]) -> $($branchVersions[$_])" })
+        if ($differing) {
+            $skipBaseline = $true
+            if (Test-OnlyCoverletVersionChange $diff $untracked) {
+                $notices += "coverlet changed ($($differing -join ', ')): no drop and coverability not checked"
+            }
+            else {
+                $violations += [pscustomobject]@{ Kind = 'CoverletChanged'; Path = ''; Line = $null
+                    Detail = "$($differing -join ', '); land the upgrade in a PR that changes nothing else" }
+            }
+        }
+    }
+
+    $exemptionsFile = Join-Path $RepoRoot 'coverage-exemptions.txt'
+    $exemptions = if (Test-Path -LiteralPath $exemptionsFile) { ConvertFrom-CoverageExemptions (Get-Content -LiteralPath $exemptionsFile) } else { @() }
+    $baseExemptions = ConvertFrom-CoverageExemptions @(git -C $RepoRoot show "${mergeBase}:coverage-exemptions.txt" 2>$null)
+    $global:LASTEXITCODE = 0
+    $comparison = Compare-Coverage -Base $baseline.Lines -BranchHardwareFree $branch.HardwareFree -BranchMerged $branch.Merged `
+        -ChangedLines (Get-ChangedLineMap -DiffText $diff -UntrackedFiles $untracked) -Exemptions $exemptions `
+        -BaseExemptions $baseExemptions -ProductionProjects @(Get-ProductionProjects $RepoRoot) `
+        -ReportedAssemblies $branch.ReportedAssemblies -SourceFiles @(git -C $RepoRoot ls-files --cached --others --exclude-standard) `
+        -SkipBaseline:$skipBaseline
+    $violations += @($comparison.Violations)
+    $notices += @($comparison.Notices)
+
+    $summary = @(Format-CoverageSummary -Violations $violations -Notices $notices -Warnings $warnings -Mode $Mode -MergeBase $mergeBase `
+        -Key $key.Hash -BaselineSource $baseline.Source -ReportPath $branch.ReportPath)
+    $details = @(
+        ''
+        "Coverage ratchet against the merge-base $mergeBase ($Mode mode), baseline $($baseline.Source), key $($key.Hash):"
+        $key.Parts.Keys | ForEach-Object { "  $_ = $($key.Parts[$_])" }
+        "Violations: $($violations.Count)"
+        $violations | ForEach-Object {
+            $where = if ($_.Line) { "$($_.Path):$($_.Line)" } else { $_.Path }
+            "  $($_.Kind) $where $($_.Detail)".TrimEnd()
+        }
+        $warnings | ForEach-Object { "WARNING: $_" }
+        $notices | ForEach-Object { "Notice: $_" }
+        ''
+    ) + $summary
+    [IO.File]::AppendAllLines($branch.ReportPath, [string[]] $details)
+    $summary | ForEach-Object { Write-Host $_ }
+    $global:LASTEXITCODE = if ($Mode -eq 'Enforce' -and $violations.Count -gt 0) { 1 } else { 0 }
 }

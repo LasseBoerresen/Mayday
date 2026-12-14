@@ -27,9 +27,10 @@
     its [Quarantine] must then be removed. It
     reports every such test before failing. Mayday/Mayday and EllieMain are never run; manual tests are run by hand.
     The runs that are not quarantined collect C# coverage with coverage.runsettings. After the script tests the gate
-    reports that coverage, report only: covered and coverable lines per production project, from the hardware-free runs
-    and from all of them, and the path of the full report (ADR 0018). Coverage never fails the gate; only a report that
-    cannot be produced does.
+    reports that coverage (covered and coverable lines per production project, from the hardware-free runs and from all
+    of them) and checks the coverage ratchet against the merge-base with origin/master (ADR 0018): every changed line
+    covered, no covered line dropped. -CoverageMode says whether a violation fails the gate. A report that cannot be
+    produced fails it in either mode. A physical pass is remembered with the merge-base, so a new merge-base reruns it.
 
     The tests run per test project, in the order -TestProjects lists them. Every project runs even when an earlier one
     fails; the step then fails and names the projects that failed.
@@ -91,11 +92,15 @@
     project, with coverlet writing its report into that folder through coverage.runsettings when asked to collect
     coverage.
 
+.PARAMETER CoverageMode
+    With -Physical: Report (the default) prints the coverage ratchet's violations without failing on them; Enforce fails
+    the gate on any.
+
 .PARAMETER CoverageCommand
-    With -Physical: receives the repository root, the results folder and the test runs, each with its Name, Project,
-    Physical, Quarantined and results Folder, and reports the coverage the runs collected. Fails, by throwing or with
-    the same contract as -BuildCommand, only when the report cannot be produced. Defaults to Invoke-CoverageReport in
-    scripts/coverage.ps1.
+    With -Physical: receives the repository root, the results folder, the test runs (each with its Name, Project,
+    Physical, Quarantined and results Folder), the coverage mode and the configuration, and reports and checks the
+    coverage the runs collected. Fails, by throwing or with the same contract as -BuildCommand, when the report cannot be
+    produced or, in Enforce mode, on a violation. Defaults to Invoke-CoverageCheck in scripts/coverage.ps1.
 #>
 [CmdletBinding()]
 param(
@@ -104,6 +109,8 @@ param(
     [switch] $Quarantined,
     [switch] $Physical,
     [switch] $Force,
+    [ValidateSet('Report', 'Enforce')]
+    [string] $CoverageMode = 'Report',
     [string] $RepoRoot,
     [string[]] $TestProjects,
     [scriptblock] $BuildCommand = {
@@ -185,9 +192,9 @@ param(
             --logger "trx;LogFileName=$(Split-Path -Leaf $ResultsFile)" --results-directory (Split-Path $ResultsFile)
     },
     [scriptblock] $CoverageCommand = {
-        param($RepoRoot, $ResultsDir, $Runs)
+        param($RepoRoot, $ResultsDir, $Runs, $Mode, $Configuration)
         . (Join-Path $RepoRoot 'scripts/coverage.ps1')
-        Invoke-CoverageReport -RepoRoot $RepoRoot -ResultsDir $ResultsDir -Runs $Runs
+        Invoke-CoverageCheck -RepoRoot $RepoRoot -ResultsDir $ResultsDir -Runs $Runs -Mode $Mode -Configuration $Configuration
     }
 )
 
@@ -318,6 +325,12 @@ $gitDir = git rev-parse --absolute-git-dir
 $resultsDir = Join-Path $gitDir 'gate-results'
 $memory = Join-Path $gitDir ("gate-passed-$Configuration" + $(if ($Physical) { '-Physical' } else { '' }))
 $fingerprint = Get-TreeFingerprint
+if ($Physical) {
+    # The coverage ratchet compares with the merge-base, which the working tree fingerprint does not see: once
+    # origin/master moves, the same tree must be checked again.
+    $mergeBase = & { $ErrorActionPreference = 'Continue'; git merge-base HEAD origin/master 2>$null }
+    $fingerprint = "$fingerprint merge-base $mergeBase".TrimEnd()
+}
 
 # Before the remembered pass: the ratchet reads commits, which the working tree fingerprint does not see, so committing
 # a quarantine after a pass would otherwise skip it.
@@ -381,9 +394,10 @@ else {
 Invoke-Step "Script tests (Pester)" { & $ScriptTestCommand $Configuration }
 
 if ($Physical) {
-    # Last, so the gate's output ends with the coverage summary. Report only: coverage never fails the gate (ADR 0018).
-    Invoke-Step "Coverage report ($Configuration)" {
-        try { & $CoverageCommand $RepoRoot $resultsDir $script:Runs }
+    # Last, so the gate's output ends with the coverage summary (ADR 0018).
+    $coverageTitle = if ($CoverageMode -eq 'Enforce') { "Coverage ratchet, enforcing ($Configuration)" } else { "Coverage report ($Configuration)" }
+    Invoke-Step $coverageTitle {
+        try { & $CoverageCommand $RepoRoot $resultsDir $script:Runs $CoverageMode $Configuration }
         catch {
             Write-Host "The coverage report could not be produced: $($_.Exception.Message)"
             $global:LASTEXITCODE = 1
