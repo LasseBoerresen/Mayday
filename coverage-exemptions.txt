@@ -1,0 +1,13 @@
+# Files the C# coverage ratchet skips (ADR 0018): their uncovered, dropped or hidden lines never fail a push.
+# One repo-relative path per line; blank lines and lines starting with # are ignored.
+# This list can only shrink. Adding an entry is a Critical change (CLAUDE.md, Pull requests) and the only override.
+# Each entry says why the gate cannot cover the file and how to shrink it.
+
+# The gate never runs the executable. Shrink by moving its logic into a factory a test can call with a mock driver.
+Mayday/Mayday/Program.cs
+
+# The gate never runs the executable. Shrink by moving its logic into a factory a test can call with a mock driver.
+Ellie/EllieMain/Program.cs
+
+# Native calls into the Dynamixel SDK. Shrink by keeping only extern declarations in it.
+Dynamixel/LowLevelCommunicationBusNativeInterop.cs

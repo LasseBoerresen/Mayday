@@ -16,7 +16,7 @@ The gate runs the tests but cannot tell which code they run. A change can add a 
 - **Strict:** 100% of changed lines, and moved or extracted lines count as changed. A line no test can reach is a reason to delete it; moving old uncovered code needs a `test:` commit first.
 - **One configuration:** `coverage.runsettings` (coverlet's JSON format, `SingleHit`, no test assembly), passed by the gate itself, holds no exclusion; a Pester test fails when it does.
 - **`[ExcludeFromCodeCoverage]` is banned in the compiler:** the root `Directory.Build.targets` adds BannedApiAnalyzers with `BannedSymbols.txt` and makes RS0030 an error in every project.
-- **Exemptions** (with MAY-119): a committed list of three files the gate cannot run (the two `Program.cs` files and the Dynamixel native interop), which can only shrink. Adding an entry takes a Critical pull request, the only override.
+- **Exemptions** (with MAY-119): a committed list, `coverage-exemptions.txt` at the repository root, of three files the gate cannot run (the two `Program.cs` files and the Dynamixel native interop), each with its reason and how to shrink it, which can only shrink. Adding an entry takes a Critical pull request, the only override.
 - **A failing merge-base test** (with MAY-119) is retried once; if it fails again the baseline is unavailable and nothing is cached.
 - **No SDK pin:** `dotnet --version` is part of the baseline's cache key instead.
 - **Report only before enforcing:** pre-push first prints and writes the coverage report without failing on it. Enforcing starts once `scripts/coverage-stability.ps1` shows 25 hardware-free runs in a row with no line flipping between covered and uncovered and the real-clock cadence test green in all of them.
