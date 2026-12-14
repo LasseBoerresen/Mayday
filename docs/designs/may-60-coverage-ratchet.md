@@ -334,6 +334,14 @@ coverability checks, still reports the uncovered changed lines, and passes. One 
 on master blocks pushes until it is fixed or quarantined, which is the signal
 that it needs fixing.
 
+> **Superseded during implementation (owner decision, MAY-119, 2026-12-14):
+> degrade, never block.** An unavailable baseline (a merge-base test that fails
+> twice, or a merge-base that does not build) is a warning in both modes, never
+> a violation: no drop and coverability are skipped, while diff coverage and
+> unmeasured projects are still enforced. Failing closed would block the fix
+> itself, because a fix for a broken merge-base is pushed against that same
+> merge-base and `--no-verify` is not allowed.
+
 Rejected options: failing closed on the first failure, which blocks a push
 for every single flake; and using a failing run's coverage anyway, which can
 blame the branch for a drop the failing test caused.
@@ -614,7 +622,9 @@ A documented one-push exception the owner approves in chat.
 *   **Cons**: Failing closed blocks a push for every single flake on master.
     Using the coverage anyway can blame the branch for lines only the failing
     test covered.
-*   **Reason for Rejection**: Retry once, then fail closed.
+*   **Reason for Rejection**: Retry once, then fail closed (superseded: an
+    unavailable baseline now warns and never blocks, see When a merge-base test
+    fails).
 
 ### Alternative O: Pinning the .NET SDK
 
@@ -1057,9 +1067,9 @@ stability script (`feat:`).
             filter; its tier part is the guard against moving the robot) with the branch's
             `coverage.runsettings`. A project with a failing
             test runs once more; if it fails again, stop measuring and
-            return the violation "baseline unavailable: <test> fails twice
+            return "baseline unavailable: <test> fails twice
             at the merge-base <commit>", which `Invoke-CoverageCheck`
-            handles by mode (see When a merge-base test fails);
+            reports as a warning (see When a merge-base test fails);
         4.  normalize against the worktree root, add the merge-base's
             `Get-CoverletVersions`, write the cache entry to a temporary file
             and rename it;
@@ -1104,7 +1114,9 @@ stability script (`feat:`).
         *   a quarantined test at the merge-base is not run, so its
             coverage is not in the baseline;
         *   a project fails twice in `Enforce` mode: the push fails, nothing
-            is cached, and the worktree is removed;
+            is cached, and the worktree is removed (superseded: the push
+            warns and passes unless a changed line or project fails, see When
+            a merge-base test fails);
         *   a project fails twice in `Report` mode: the push passes, prints
             "baseline unavailable", skips no drop and coverability, and
             caches nothing;
