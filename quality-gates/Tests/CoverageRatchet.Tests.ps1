@@ -538,7 +538,7 @@ Describe 'Format-CoverageSummary' {
 
         # Then
         $lines | Should -Be @(
-            '== C# coverage ratchet (report only: violations never fail the push)'
+            '== C# coverage ratchet (report only: violations do not fail this run)'
             '   Baseline: merge-base abc1234, key k123, cached'
             '   Uncovered changed lines: 1'
             '   Dropped lines: 1'

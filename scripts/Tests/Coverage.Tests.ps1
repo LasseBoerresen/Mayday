@@ -500,7 +500,7 @@ EndProject
 
         # Then
         $result.ExitCode | Should -Be 0
-        $result.Output | Should -Match 'report only: violations never fail the push'
+        $result.Output | Should -Match 'report only: violations do not fail this run'
         $result.Output | Should -Match 'Generic/Text.cs:4  dropped line'
     }
 
