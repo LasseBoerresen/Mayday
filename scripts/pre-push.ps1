@@ -6,7 +6,8 @@
     Reads the refs being pushed from standard input, one line per ref as git writes them:
     "<local ref> <local sha> <remote ref> <remote sha>". A push is documentation-only when every file changed by
     every pushed ref is Markdown or lies under docs/, knowledge/ or Media/. Such a push needs no build or tests and
-    passes at once. Any other push runs scripts/gate.ps1 in Release with -Physical, and its exit code decides the push.
+    passes at once. Any other push runs scripts/gate.ps1 in Release with -Physical and -CoverageMode Enforce, so the
+    coverage ratchet's violations fail it (ADR 0018), and its exit code decides the push.
 
     Before that, a pushed branch that changes a VISION.md fails when it also changes any other file, because a vision
     change stands alone in its pull request (ADR 0017). This compares the whole branch with its merge-base with
@@ -103,5 +104,5 @@ elseif ($code.Count -eq 0) {
     exit 0
 }
 
-& powershell -NoProfile -ExecutionPolicy Bypass -File $GateScript -Configuration Release -Physical
+& powershell -NoProfile -ExecutionPolicy Bypass -File $GateScript -Configuration Release -Physical -CoverageMode Enforce
 exit $LASTEXITCODE

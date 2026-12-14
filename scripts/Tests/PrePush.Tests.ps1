@@ -79,6 +79,18 @@ Describe 'pre-push.ps1' {
         Get-Content $script:GateLog | Should -Match '-Configuration Release -Physical'
     }
 
+    It 'GivenNewBranchChangingCode_WhenPushed_ThenTheGateEnforcesTheCoverageRatchet' {
+        # Given
+        $sha = New-Commit 'Code.cs' 'changed'
+
+        # When
+        $result = Invoke-PrePush (Get-RefLine $sha)
+
+        # Then: uncovered changed C# and a coverage drop fail the push (ADR 0018)
+        $result.GateRan | Should -BeTrue
+        Get-Content $script:GateLog | Should -Match '-CoverageMode Enforce'
+    }
+
     It 'GivenChangeToClaudeSettings_WhenPushed_ThenRunsTheGateBecauseHooksAreCode' {
         # Given
         $sha = New-Commit '.claude/settings.json' '{}'

@@ -244,7 +244,7 @@ function Format-CoverageSummary {
     )
     $Violations = @($Violations | Where-Object { $_ })
     $known = Get-CoverageViolationKinds
-    if ($Mode -eq 'Report') { '== C# coverage ratchet (report only: violations never fail the push)' }
+    if ($Mode -eq 'Report') { '== C# coverage ratchet (report only: violations do not fail this run)' }
     else { '== C# coverage ratchet (enforcing: any violation fails the push)' }
     "   Baseline: merge-base $MergeBase, key $Key, $BaselineSource"
     foreach ($warning in $Warnings) { "   WARNING: $warning" }
