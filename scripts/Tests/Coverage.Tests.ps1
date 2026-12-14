@@ -601,6 +601,46 @@ EndProject
     }
 }
 
+Describe 'Get-BranchDiff' {
+    It 'GivenAGitConfigWith<Setting>_WhenTheBranchDiffIsRead_ThenTheLineMapStillFindsTheChangedLine' -ForEach @(
+        @{ Setting = 'diff.noprefix' }, @{ Setting = 'diff.mnemonicPrefix' }
+    ) {
+        # Given: a user's git configuration that changes the a/ and b/ prefixes of git diff
+        $root = Join-Path $TestDrive "repo-$([guid]::NewGuid().ToString('N'))"
+        New-Item -ItemType Directory -Force -Path (Join-Path $root 'Generic') | Out-Null
+        $git = { $ErrorActionPreference = 'Continue'; git -C $root -c user.name=t -c user.email=t@t @args 2>&1 | Out-Null }
+        & $git init -q
+        & $git config core.autocrlf false
+        & $git config $Setting true
+        Set-Content -Path (Join-Path $root 'Generic/Text.cs') -Value (1..5 | ForEach-Object { "    int Line$_ = $_;" })
+        & $git add -A
+        & $git commit -q -m base
+        $base = (git -C $root rev-parse HEAD).Trim()
+        Set-Content -Path (Join-Path $root 'Generic/Text.cs') -Value (1..5 | ForEach-Object { if ($_ -eq 3) { '    int Line3 = 33;' } else { "    int Line$_ = $_;" } })
+
+        # When
+        $map = Get-ChangedLineMap -DiffText (Get-BranchDiff $root $base)
+
+        # Then
+        $map.Files.Keys | Should -Be @('Generic/Text.cs')
+        @(1..5 | Where-Object { Test-NewLine $map.Files['Generic/Text.cs'] $_ }) | Should -Be @(3)
+    }
+
+    It 'GivenGitDiffFails_WhenTheBranchDiffIsRead_ThenThrowsInsteadOfReportingNoChangedLine' {
+        # Given: a merge-base the repository does not have, so git diff exits non-zero
+        $root = Join-Path $TestDrive "repo-$([guid]::NewGuid().ToString('N'))"
+        New-Item -ItemType Directory -Force -Path $root | Out-Null
+        $git = { $ErrorActionPreference = 'Continue'; git -C $root -c user.name=t -c user.email=t@t @args 2>&1 | Out-Null }
+        & $git init -q
+        Set-Content -Path (Join-Path $root 'Text.cs') -Value 'int x = 1;'
+        & $git add -A
+        & $git commit -q -m base
+
+        # When / Then: an empty diff would hold no line to diff coverage, so the check must not go on without one
+        { Get-BranchDiff $root ('0' * 40) } | Should -Throw '*git diff against the merge-base*failed*'
+    }
+}
+
 Describe 'Test-OnlyCoverletVersionChange' {
     It 'GivenAnUntrackedFile_WhenChecked_ThenItIsMoreThanAVersionChange' {
         # When / Then

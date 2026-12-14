@@ -409,6 +409,20 @@ function Test-OnlyCoverletVersionChange([string] $DiffText, [string[]] $Untracke
     $changed -gt 0
 }
 
+<#
+.SYNOPSIS
+    The branch's changes since the merge-base, working tree included, as Get-ChangedLineMap reads them: `git diff -M
+    -U0` with a/ and b/ prefixes and unquoted paths, whatever the user's git configuration says. Throws when git diff
+    fails, since an empty diff would hold no changed line to diff coverage.
+#>
+function Get-BranchDiff([string] $RepoRoot, [string] $MergeBase) {
+    $ErrorActionPreference = 'Continue'
+    # diff.noprefix or diff.mnemonicPrefix would change the prefixes the parser recognises files by.
+    $text = git -C $RepoRoot -c core.quotepath=false diff -M -U0 --no-color --no-ext-diff --src-prefix=a/ --dst-prefix=b/ $MergeBase
+    if ($LASTEXITCODE -ne 0) { throw "git diff against the merge-base $MergeBase failed (exit $LASTEXITCODE)." }
+    $text -join "`n"
+}
+
 # The paths coverage-exemptions.txt lists: one repo-relative path per line; blank lines and # comments are skipped.
 function ConvertFrom-CoverageExemptions([string[]] $Text) {
     @($Text | ForEach-Object { $_.Trim() } | Where-Object { $_ -and -not $_.StartsWith('#') })
@@ -432,7 +446,8 @@ function ConvertFrom-CoverageExemptions([string[]] $Text) {
     changes nothing but coverlet version lines, which only prints a notice.
 
     In Report mode it never fails on a violation. In Enforce mode it leaves $LASTEXITCODE at 1 when there is any. It
-    throws when the report cannot be produced, or there is no merge-base ("fetch origin first").
+    throws when the report cannot be produced, there is no merge-base ("fetch origin first"), or git diff against it
+    fails; the gate's coverage step then fails in both modes.
 #>
 function Invoke-CoverageCheck {
     param(
@@ -466,7 +481,7 @@ function Invoke-CoverageCheck {
         -TestProjects $testProjects -ResultsDir $ResultsDir -CacheDir $CacheDir `
         -Settings (Join-Path $RepoRoot 'coverage.runsettings') -Filter $filter @seams
 
-    $diff = (git -C $RepoRoot -c core.quotepath=false diff -M -U0 --no-color --no-ext-diff $mergeBase) -join "`n"
+    $diff = Get-BranchDiff $RepoRoot $mergeBase
     $untracked = @(git -C $RepoRoot -c core.quotepath=false ls-files --others --exclude-standard)
     $violations = @()
     $notices = @()
