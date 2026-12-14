@@ -2,12 +2,19 @@
 
 ## Responsibility
 
-Portable code quality gates for Claude Code. Today: cyclomatic complexity, at most 12 per method, enforced by the .NET SDK analyzer CA1502 ([ADR 0008](../docs/adr/0008-cyclomatic-complexity-gate-with-ca1502.md)). The folder has no Mayday-specific paths; copy it into another .NET repository to reuse it.
+Portable code quality gates for Claude Code. The folder has no Mayday-specific paths; copy it into another .NET repository to reuse it. It holds two gates:
+
+- **Cyclomatic complexity**, at most 12 per method, enforced by the .NET SDK analyzer CA1502 ([ADR 0008](../docs/adr/0008-cyclomatic-complexity-gate-with-ca1502.md)).
+- **The coverage ratchet's comparison** ([ADR 0018](../docs/adr/0018-coverage-ratchet-against-the-merge-base.md)): after a branch, every uncovered line was already uncovered at the merge-base and is unchanged since. Only the comparison lives here; measuring the coverage is the repository's own work (in Mayday, `scripts/coverage.ps1`).
 
 ## Public APIs
 
 - `complexity-gate.ps1 [-ProjectRoot <dir>] [-Target <sln|csproj>] [-InitBaseline] [-UpdateBaseline]`: builds the target (default: the only `.sln`, else the only `.csproj`). Exit 0 when it builds; exit 2 with the CA1502 errors (method and complexity) or, for any other build failure, the tail of the build output. With a `complexity-baseline.json` it runs in baseline mode, see below.
 - `complexity-hook.ps1 [-GateScript] [-ProjectRoot]`: Claude Code `PostToolUse` hook. Reads the hook JSON on stdin, skips anything but `.cs` files, otherwise runs the gate and exits 2 with its message so Claude fixes the method while it is still in context.
+- `coverage-ratchet.ps1`, dot-sourced. Pure functions: they take git diff text and coverage records as plain data, read no files and run no tools.
+  - `Get-ChangedLineMap -DiffText -UntrackedFiles`: reads `git diff -M -U0 --no-color <merge-base>` (with `core.quotepath=false`) and the untracked files into, per branch file, its path at the merge-base and its hunks; also the deleted files. `Test-NewLine` says whether a branch line is added or changed, `ConvertTo-BranchLine` where a merge-base line is on the branch (nothing when it was removed or changed). Moved lines are new where they arrive.
+  - `Compare-Coverage -Base -BranchHardwareFree -BranchMerged -ChangedLines -Exemptions -BaseExemptions -ProductionProjects -ReportedAssemblies -SourceFiles [-SkipBaseline]`: coverage records are `{ Path; Line; CoveredBy }`. Returns `{ Violations; Notices }`, violations `{ Kind; Path; Line; Detail }` of the kinds `UncoveredChangedLine` (a new line coverable in the merged set and covered by no run), `DroppedLine` (an unchanged line the merge-base's hardware-free tests covered, now uncovered by the branch's), `NoLongerCoverable` (an unchanged line coverable at the merge-base that the branch's hardware-free set no longer reports, however it was hidden), `UnmeasuredProject` (a changed `.cs` file of a production project whose assembly no run reports) and `MissingExemption`. Exempt files are skipped for the first three; `-SkipBaseline` skips the two that need the merge-base. Notices name exemptions added since the merge-base.
+  - `Format-CoverageSummary -Violations -Notices -Mode Report|Enforce -MergeBase -Key -BaselineSource -ReportPath [-Limit 20]`: the fixed summary lines, ending with the report path.
 - `install/`: files to copy into the target repository root.
   - `CodeMetricsConfig.txt`: the threshold (`CA1502: 12`).
   - `Directory.Build.props`: registers that file as an analyzer input.
@@ -30,11 +37,12 @@ PowerShell 5.1, the .NET SDK (CA1502 ships in its analyzers) and Pester 5+ for t
 - The build itself fails above the threshold, so `dotnet build`, the IDE and [`scripts\gate.ps1`](../scripts/README.md) enforce it too; these scripts are the early warning, not the only check.
 - No baseline here: this repository has no violations. For a repository that does, use baseline mode below and never raise the threshold.
 - A method that must exceed the limit uses `[SuppressMessage("Maintainability", "CA1502", Justification = "...")]` with a real reason. Generated code is not analyzed.
+- The coverage comparison is pure, so `Tests/CoverageRatchet.Tests.ps1` checks it with data only (one case reads real `git diff` output from a scratch repository).
 - Tests in `Tests` build a scratch project with the real `dotnet build` (gate), replace the gate with a fake (hook) and check the wiring: root config files equal `install/`, the settings hook equals the snippet, hook scripts exist, every CA1502 suppression has a justification. ([ADR 0007](../docs/adr/0007-infrastructure-code-is-tested-like-product-code.md))
 
 ## Related Records
 
-[ADR 0008](../docs/adr/0008-cyclomatic-complexity-gate-with-ca1502.md), [ADR 0006](../docs/adr/0006-run-quality-gates-locally.md)
+[ADR 0008](../docs/adr/0008-cyclomatic-complexity-gate-with-ca1502.md), [ADR 0006](../docs/adr/0006-run-quality-gates-locally.md), [ADR 0018](../docs/adr/0018-coverage-ratchet-against-the-merge-base.md)
 
 ## Baseline mode (existing violations)
 
