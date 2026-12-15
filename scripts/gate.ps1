@@ -6,8 +6,8 @@
     The same checks as the optional GitHub workflow (.github/workflows/ci.yml): a build and the tests that are
     not marked [Quarantine]; plus the Pester tests of these scripts. Exits non-zero when any step fails.
 
-    A pass is remembered per configuration against a fingerprint of the working tree (every non-Markdown file
-    git tracks or could track). When the tree is unchanged since the last pass the gate returns immediately, so
+    A pass is remembered per configuration, and apart for -Physical and for -CoverageMode Enforce, against a
+    fingerprint of the working tree (every non-Markdown file git tracks or could track). When the tree is unchanged since the last pass the gate returns immediately, so
     it can run on every Claude Code stop and every push without repeating work. Use -Force to ignore the memory.
 
     Without -Physical the gate never drives the robot: the tests marked Tier=Physical or Tier=Manual are excluded,
@@ -323,7 +323,9 @@ function Get-RunProblems($Run, [string] $ResultsFile, [int] $ExitCode) {
 
 $gitDir = git rev-parse --absolute-git-dir
 $resultsDir = Join-Path $gitDir 'gate-results'
-$memory = Join-Path $gitDir ("gate-passed-$Configuration" + $(if ($Physical) { '-Physical' } else { '' }))
+# An Enforce pass is remembered apart: a Report pass let coverage violations through, so it must not satisfy Enforce.
+$memory = Join-Path $gitDir ("gate-passed-$Configuration" + $(if ($Physical) { '-Physical' } else { '' }) +
+    $(if ($CoverageMode -eq 'Enforce') { '-Enforce' } else { '' }))
 $fingerprint = Get-TreeFingerprint
 if ($Physical) {
     # The coverage ratchet compares with the merge-base, which the working tree fingerprint does not see: once
