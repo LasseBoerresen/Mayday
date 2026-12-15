@@ -688,6 +688,18 @@ exit `$LASTEXITCODE
         Get-Runs | Should -HaveCount 8
     }
 
+    It 'GivenReportModePhysicalPassOnUnchangedTree_WhenRunInEnforceMode_ThenRunsAgainSoTheRatchetIsEnforced' {
+        # Given: a physical pass in Report mode, where coverage violations never fail
+        Invoke-PhysicalGate | Out-Null
+
+        # When: pre-push runs the gate in Enforce mode on the same tree
+        $result = Invoke-PhysicalGate -GateArguments '-CoverageMode Enforce'
+
+        # Then
+        $result.Output | Should -Not -Match 'already passed'
+        Get-Runs | Should -HaveCount 8
+    }
+
     It 'GivenHardwareFreePassOnUnchangedTree_WhenRunPhysical_ThenRunsBecauseThePassesAreKeptApart' {
         # Given
         Invoke-Gate | Out-Null
