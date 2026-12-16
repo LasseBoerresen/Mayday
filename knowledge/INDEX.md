@@ -86,6 +86,7 @@ Start here before significant work. Read [CLAUDE.md](../CLAUDE.md), the affected
 
 ## Recently Completed Tasks
 
+- [C# coverage ratchet against the merge-base (MAY-60)](task-summaries/may-60-coverage-ratchet.md)
 - [Mayday tilts its thorax within a reach budget (MAY-111)](task-summaries/may-111-thorax-tilt.md)
 - [Mayday has Ellie's project structure, with namespace rules checked (MAY-59)](task-summaries/may-59-project-structure.md)
 - [Quarantine cleanup and right-leg mirroring (MAY-75, MAY-77, MAY-78, MAY-79)](task-summaries/quarantine-cleanup-and-right-leg-mirroring.md)
