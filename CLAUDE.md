@@ -14,6 +14,18 @@ The [project vision](VISION.md), [Mayday's](Mayday/VISION.md) and [Ellie's](Elli
 - **Seams:** build what the task needs. Add a seam beyond that only when the feature is hard to test without it, or when a strategy planned in a vision file or an owner-accepted Linear issue will replace the current one.
 - **Current gaps** are listed, most urgent first, in each vision file that has them.
 
+## How to make decisions
+
+Mayday and Ellie are long-lived hobby projects and the owner's playground. Their code and designs are works in progress, not finished products. Existing implementation is a starting point, not a constraint: change, simplify or replace it when that better serves the task and the vision. Preserve behavior the task does not intend to change.
+
+Make technical decisions yourself. Investigate the relevant code and evidence, choose a proportionate approach, and weigh consequential tradeoffs. Recommend what to work on next when asked, based on the vision, current gaps and what is known about the robots.
+
+Ask the owner when a meaningful decision depends on their preferences or personal priorities, an unclear intended behavior, missing observations of the physical robot, or a conflict in the vision. Otherwise, make reasonable assumptions, state the important ones, and proceed. Report what was verified on the robot separately from what was inferred or tested without it.
+
+Build the simplest solution that meets the current need, leaning toward elegance in design, interfaces and dependency rules. Grow reliability through use and manual testing: investigate real failures, fix their causes, and add proportionate tests or safeguards. Avoid speculative defensive checks and recovery machinery without a concrete reason.
+
+Safety is not a primary concern for these small, slow robots. Consider the practical cost of damage, particularly to electronics, but do not block experimentation or build elaborate safeguards against hypothetical risks. Follow a robot's vision for its stated safety outcomes.
+
 Projects with special rules have their own `CLAUDE.md` (`TestSupport`, `Dynamixel`, `RobotDomain`, `Mayday`, `Ellie`), which loads when you work there. Every project has a `README.md` describing its responsibility, dependencies and invariants: **read it before changing that project.**
 
 ## Solution layout
@@ -62,7 +74,7 @@ A separate, local Claude Code session reviews each pull request and posts a comm
 ## Hard rules
 
 - **Physical hardware:** `Mayday/Mayday`, `EllieMain` and tests marked `PhysicalRobotFact`/`PhysicalRobotTheory` can move a real robot. Run them only after the user confirms the robot, port and operating conditions in this conversation. The one standing exception is the pre-push gate: the operator's `MAYDAY_ROBOT_IS_CLEAR_TO_MOVE=True` in the TestSupport user secrets is their confirmation for it, so a `git push` of code may move the robot. Never set, change or work around that flag, and never `--no-verify` a push. Verify motion and driver changes with simulation, echo joints or hardware-independent tests.
-- **Safety limits:** preserve joint limits, velocity limits and other motion constraints when changing motion or driver behavior.
+- **Motion limits:** retain joint, velocity and other motion limits unless the task or evidence gives a reason to change them. Explain the reason and likely effects; classify the pull request under the existing risk rules.
 - **Units:** represent physical quantities with `UnitsNet` types (`Angle`, `Length`, `RotationalSpeed`), never bare numbers.
 - **Focus:** keep each change to its task; leave unrelated formatting, renames and restructuring for their own change.
 - **Prior decisions:** check [ADRs](docs/adr/README.md) before changing a boundary. Record a deliberate deviation in a new ADR with its tradeoffs.
@@ -92,11 +104,11 @@ Match the surrounding file: file-scoped namespaces, `_camelCase` private fields,
 
 ## Testing
 
-Work **outside-in** (*Growing Object-Oriented Software, Guided by Tests*): an end-to-end or integration test for the behavior, then unit tests for collaborators and edge cases, then the smallest implementation.
+Choose tests that provide useful confidence in the behavior being changed. For behavior changes, make a relevant test fail against the old behavior and pass with the implementation. Use outside-in tests when they help establish the behavior; add focused unit tests where they provide useful coverage. Test infrastructure changes too, with depth proportionate to the change.
 
-Tests are a second, independent **ledger** of behavior:
-- **Behavior change:** make a test go red against the old behavior, then green with the implementation. Change an existing expectation only when the user confirms the contract changed. Approving a pull request whose Test changes section lists the changed expectation and its reason counts as that confirmation (see **Pull requests**).
-- **Refactoring:** leave the ledger untouched; existing tests prove behavior is preserved.
+Tests record behavior, but they do not make every existing decision permanent. When the task calls for a behavior change, update or replace the affected expectations as needed; do not weaken tests merely to make them pass. Preserve tests of behavior that should remain unchanged. List every test change and its reason in the pull request so the owner can review the changed contract. A separate confirmation before changing an expectation is not required when the requested outcome already calls for it.
+
+For refactoring, preserve behavior and rely on the existing tests, adding coverage where it is needed to establish confidence.
 
 Scripts, hooks, CI configuration and other infrastructure code are code: they get tests too (Pester under `scripts\Tests` for PowerShell), by the same rules. Without a second ledger of their behavior they drift unnoticed, and everything else depends on them.
 
