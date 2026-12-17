@@ -110,7 +110,7 @@ Periodic cadence and cancellation affect motion safety; review before changing t
 
 ## Related Lessons Learned
 
-[Goal versus measured state](../../knowledge/lessons-learned/goal-versus-measured-state.md).
+[Goal versus measured state](../../knowledge/lessons-learned/goal-versus-measured-state.md), [A plan re-made every tick never arrives](../../knowledge/lessons-learned/replan-each-tick-never-arrives.md).
 
 ## Related Failed Attempts
 

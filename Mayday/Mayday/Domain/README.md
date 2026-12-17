@@ -384,4 +384,4 @@ Do not infer physical orientation or safe angles from numeric IDs alone; test us
 
 ## Related Failed Attempts
 
-[Measured-angle interpolation](../../../knowledge/failed-attempts/measured-angle-interpolation.md).
+[Measured-angle interpolation](../../../knowledge/failed-attempts/measured-angle-interpolation.md), [Braking forecast for reactive stepping](../../../knowledge/failed-attempts/braking-forecast-for-reactive-stepping.md).

@@ -43,6 +43,7 @@ Start here before significant work. Read [CLAUDE.md](../CLAUDE.md), the affected
 
 ## Recent Failed Attempts
 
+- [A braking forecast for reactive stepping (MAY-121)](failed-attempts/braking-forecast-for-reactive-stepping.md)
 - [Sway as a random walk within half the reach budget (MAY-111)](failed-attempts/sway-random-walk-within-half-budget.md)
 - [Wait machinery around a detached PR reviewer (PR #57)](failed-attempts/review-wait-machinery.md)
 - [Measured-angle interpolation baseline](failed-attempts/measured-angle-interpolation.md)
@@ -79,6 +80,7 @@ Start here before significant work. Read [CLAUDE.md](../CLAUDE.md), the affected
 
 ## Recent Lessons Learned
 
+- [A plan re-made from the current state every tick never arrives](lessons-learned/replan-each-tick-never-arrives.md)
 - [A ratchet that reads C# by pattern has a long tail of bypasses](lessons-learned/ratchet-by-pattern-reading-has-a-long-tail.md)
 - [Predict on the echo model before a physical run](lessons-learned/predict-on-echo-before-hardware.md)
 - [Infrastructure tests must pass inside the thing they test](lessons-learned/infrastructure-tests-run-in-a-different-environment.md)
@@ -87,6 +89,7 @@ Start here before significant work. Read [CLAUDE.md](../CLAUDE.md), the affected
 
 ## Recently Completed Tasks
 
+- [Design how Mayday walks at the commanded twist (MAY-121)](task-summaries/may-121-reactive-stepping-design.md)
 - [C# coverage ratchet against the merge-base (MAY-60)](task-summaries/may-60-coverage-ratchet.md)
 - [Mayday tilts its thorax within a reach budget (MAY-111)](task-summaries/may-111-thorax-tilt.md)
 - [Mayday has Ellie's project structure, with namespace rules checked (MAY-59)](task-summaries/may-59-project-structure.md)
