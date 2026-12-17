@@ -4,6 +4,7 @@ For significant completed work, use [the task summary template](../../templates/
 
 ## Entries
 
+- [Design how Mayday walks at the commanded twist (MAY-121)](may-121-reactive-stepping-design.md)
 - [C# coverage ratchet against the merge-base (MAY-60)](may-60-coverage-ratchet.md)
 - [Mayday tilts its thorax within a reach budget (MAY-111)](may-111-thorax-tilt.md)
 - [Mayday has Ellie's project structure, with namespace rules checked (MAY-59)](may-59-project-structure.md)

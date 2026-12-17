@@ -333,8 +333,8 @@ None recorded.
 
 ## Related Lessons Learned
 
-None recorded.
+[A plan re-made every tick never arrives](../../../../knowledge/lessons-learned/replan-each-tick-never-arrives.md).
 
 ## Related Failed Attempts
 
-None recorded.
+[Braking forecast for reactive stepping](../../../../knowledge/failed-attempts/braking-forecast-for-reactive-stepping.md).
