@@ -15,6 +15,7 @@ conventions are in [TestSupport/CLAUDE.md](../TestSupport/CLAUDE.md).
 
 | Folder | Contents |
 |---|---|
+| [Unit/Behavior](./Unit/Behavior/README.md) | `TerminalBehaviorControllerTests`: the terminal command loop, its sleep and its graceful stop, through a test subclass and a blocking test terminal. |
 | [Unit/Geometry](./Unit/Geometry/README.md) | `QTests`, `TransformTests`, `XyzTests`: rotations, transform chaining and halfway interpolation, `Xyz` construction. |
 | [Unit/Motion](./Unit/Motion/README.md) | `LinearStepsMotionPlanTests`: which step a plan returns at a time. |
 | [Unit/Structures](./Unit/Structures/README.md) | `ComponentAttachmentTests`: `Link` and `Attachment` wiring. |

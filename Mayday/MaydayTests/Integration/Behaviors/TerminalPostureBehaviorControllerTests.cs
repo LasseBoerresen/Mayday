@@ -2,6 +2,8 @@
 using Mayday.Behaviors;
 using Mayday.Domain;
 using Mayday.Domain.MotionPlanning;
+using RobotDomain.Geometry;
+using RobotDomain.Time;
 using TestSupport;
 using Xunit;
 using MaydayTestObjectMother = MaydayTests.Integration.Domain.Base.TestObjectMother;
@@ -12,11 +14,11 @@ namespace MaydayTests.Integration.Behaviors;
 public class TerminalPostureBehaviorControllerTests
 {
     [Fact]
-    public void GivenTerminalWithStandWide_WhenStart_ThenEveryLegEndsStandingWide()
+    public void GivenTerminalWithStandWide_WhenStartUntilInputEnds_ThenWakesStandsWideThenSleepsSitting()
     {
         // Given
         var structure = MaydayTestObjectMother.CreateEchoStructureWithDefaultMap();
-        var commander = new DefaultMaydayDirectMotionCommander(structure);
+        var commander = new PostureRecordingCommander(structure);
         var terminal = new TestTerminal(new Queue<string>([nameof(PostureCommand.StandWide)]));
         var controller = new TerminalPostureBehaviorController(
             commander, structure, terminal, CancellationToken.None, TimeProvider.System);
@@ -25,6 +27,35 @@ public class TerminalPostureBehaviorControllerTests
         controller.Start();
 
         // Then
-        Assert.All(structure.GetPostures(), posture => Assert.Equal(MaydayLegPosture.StandingWide, posture));
+        Assert.Equal(
+            [
+                MaydayLegPosture.Sitting, MaydayLegPosture.SittingTall, MaydayLegPosture.Sitting, // wake-up
+                MaydayLegPosture.StandingWide,
+                MaydayLegPosture.Sitting, // sleep, as input ended
+            ],
+            commander.LegPostures);
+        Assert.All(structure.GetPostures(), posture => Assert.Equal(MaydayLegPosture.Sitting, posture));
+    }
+
+    // Sets postures on the structure, like DefaultMaydayDirectMotionCommander, and records each leg posture set.
+    sealed class PostureRecordingCommander(MaydayStructure structure) : MaydayDirectMotionCommander
+    {
+        readonly DefaultMaydayDirectMotionCommander _inner = new(structure);
+
+        public List<MaydayLegPosture> LegPostures { get; } = [];
+
+        public void SetPosture(Timed<MaydayStructurePosture> postureTimed) => _inner.SetPosture(postureTimed);
+
+        public void SetPosture(Timed<MaydayLegPosture> postureTimed)
+        {
+            LegPostures.Add(postureTimed.Target);
+            _inner.SetPosture(postureTimed);
+        }
+
+        public void SetTipPositionsForLegs(Timed<MaydayStructureSet<Xyz>> tipPositionsTimed) =>
+            _inner.SetTipPositionsForLegs(tipPositionsTimed);
+
+        public void MoveTipPositions(Timed<MaydayStructureSet<Xyz>> tipDeltasTimed) =>
+            _inner.MoveTipPositions(tipDeltasTimed);
     }
 }

@@ -10,7 +10,7 @@ quarantined ones.
 
 ## Responsibility
 
-Ellie end-to-end tests in `EndToEnd`.
+Ellie end-to-end tests in `EndToEnd`, and unit tests in `Unit`.
 
 ## Public APIs
 
@@ -21,6 +21,9 @@ Ellie end-to-end tests in `EndToEnd`.
 - [EndToEnd](./EndToEnd/README.md): `EllieTests` (creating Ellie, wheel
   initialization on start, forward acceleration reaching the wheels) and
   `EllieTestExtensions.StartWaitActWaitStopWait`.
+- [Unit/Behaviors](./Unit/Behaviors/README.md):
+  `TerminalMovementBehaviorControllerTests` (the controller's loop ends in a
+  sleep that does not throw).
 
 No source files at the project root.
 
