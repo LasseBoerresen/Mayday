@@ -3,6 +3,7 @@ using JetBrains.Annotations;
 using Mayday.Domain;
 using Mayday.Domain.Components;
 using Mayday.Domain.MotionPlanning;
+using Mayday.Domain.MotionPlanning.Internal.Gait;
 using RobotDomain.Geometry;
 using UnitsNet;
 using Xunit;
@@ -13,19 +14,14 @@ namespace MaydayTests.Integration.Domain.MotionPlanning;
 
 /// <summary>
 /// Measures, and guards, how much room each leg has to step on flat ground at the standing lean, against the robot's
-/// default posture map on echo: the ground-plane tip positions the map covers, kept clear of the body by two inward
-/// filters, with overlaps between legs split between them.
+/// default posture map: the ground-plane points in each leg's coverage of <see cref="LegRegions"/>, which keeps them
+/// clear of the body and splits overlaps between legs.
 /// </summary>
-[TestSubject(typeof(LegPostureByPositionMap))]
+[TestSubject(typeof(LegRegions))]
 public class StepRoomTests(ITestOutputHelper output)
 {
-    static readonly LegPostureByPositionMap LeftLegMap = MaydayTestObjectMother.DefaultLegPostureByPositionMap;
-
-    // Inward filters until postures are kept clear of the body (MAY-76). A femur folded down past -0.25 rev can hit
-    // the body (knowledge/root-causes/rear-femur-hits-body.md). Without the outward filter, every leg's coverage
-    // reaches far under the body.
-    static readonly Angle LowestSafeFemurAngle = Angle.FromRevolutions(-0.25);
-    static readonly Length LeastDistanceBeyondMount = Length.FromCentimeters(6);
+    static readonly LegRegions Regions =
+        LegRegions.For(new PostureMapLegReach(MaydayTestObjectMother.DefaultLegPostureByPositionMap));
 
     // A 6 cm step in any direction needs a disc of half that, plus one map cell (1/64 m) of margin.
     static readonly Length LeastStepRoomRadius = Length.FromCentimeters(3) + Length.FromMeters(1.0 / 64.0);
@@ -67,11 +63,10 @@ public class StepRoomTests(ITestOutputHelper output)
 
         // When
         var coverage = MaydayLegId.AllLegIds.ToDictionary(l => l, l => CoverageOf(l, groundBelowThorax));
-        var shares = MaydayLegId.AllLegIds.ToDictionary(l => l, l => ShareOf(l, coverage));
-        var discs = shares.ToDictionary(s => s.Key, s => LargestInscribedDisc(s.Value));
+        var discs = coverage.ToDictionary(s => s.Key, s => LargestInscribedDisc(s.Value));
 
         // Then
-        WriteMeasurements(groundBelowThorax, coverage, shares, discs);
+        WriteMeasurements(groundBelowThorax, coverage, discs);
         var cramped = discs.Where(d => d.Value.Radius < LeastStepRoomRadius).ToList();
         Assert.True(
             cramped.Count == 0,
@@ -79,46 +74,13 @@ public class StepRoomTests(ITestOutputHelper output)
             + string.Join(", ", cramped.Select(d => $"{d.Key} {d.Value.Radius.Centimeters:F2} cm")));
     }
 
-    // Each leg looks up the left-leg map as MaydayLegFactory gives it, mirrored in Y for right legs (ADR 0013).
-    static LegPostureByPositionMap MapFor(MaydayLegId legId) =>
-        MirroredInYLegPostureByPositionMap.ForLeg(legId, LeftLegMap);
-
-    static bool IsCovered(MaydayLegId legId, Length x, Length y, Length groundBelowThorax)
-    {
-        var mount = Thorax.TransformFor(legId);
-        var outward = mount.Q.Rotate(new Xyz(1, 0, 0));
-        var beyondMount = (x - mount.Xyz.X) * outward.X.Meters + (y - mount.Xyz.Y) * outward.Y.Meters;
-        if (beyondMount < LeastDistanceBeyondMount)
-            return false;
-
-        var map = MapFor(legId);
-        var tipInLegFrame = new Xyz(x, y, -groundBelowThorax).ViewedFrom(legId);
-
-        return map.Covers(tipInLegFrame)
-               && map.GetFor(tipInLegFrame, MaydayLegPosture.Standing).FemurAngle >= LowestSafeFemurAngle;
-    }
-
     static bool[,] CoverageOf(MaydayLegId legId, Length groundBelowThorax)
     {
         var covered = new bool[TheGrid.Size, TheGrid.Size];
         foreach (var (i, j) in TheGrid.Points())
-            covered[i, j] = IsCovered(legId, TheGrid.X(i), TheGrid.Y(j), groundBelowThorax);
+            covered[i, j] = Regions.InCoverage(
+                legId, new Xyz(TheGrid.X(i), TheGrid.Y(j), -groundBelowThorax).ViewedFrom(legId));
         return covered;
-    }
-
-    // A leg's covered points that no other leg covers with a nearer mount: overlaps split along the bisector between
-    // the mounts.
-    static bool[,] ShareOf(MaydayLegId legId, Dictionary<MaydayLegId, bool[,]> coverage)
-    {
-        Length MountDistance(MaydayLegId l, int i, int j) =>
-            TheGrid.Distance(i, j, Thorax.TransformFor(l).Xyz.X, Thorax.TransformFor(l).Xyz.Y);
-
-        var share = new bool[TheGrid.Size, TheGrid.Size];
-        foreach (var (i, j) in TheGrid.Points().Where(p => coverage[legId][p.i, p.j]))
-            share[i, j] = !MaydayLegId.AllLegIds.Any(other =>
-                other != legId && coverage[other][i, j] && MountDistance(other, i, j) < MountDistance(legId, i, j));
-
-        return share;
     }
 
     static bool TouchesCovered(bool[,] covered, int i, int j) =>
@@ -143,20 +105,19 @@ public class StepRoomTests(ITestOutputHelper output)
     void WriteMeasurements(
         Length groundBelowThorax,
         Dictionary<MaydayLegId, bool[,]> coverage,
-        Dictionary<MaydayLegId, bool[,]> shares,
         Dictionary<MaydayLegId, Disc> discs)
     {
         double AreaCm2(bool[,] points) => TheGrid.Points().Count(p => points[p.i, p.j]) * Math.Pow(TheGrid.Step.Centimeters, 2);
 
         output.WriteLine(
             $"Ground {groundBelowThorax.Centimeters:F1} cm below the thorax, grid {TheGrid.Step.Millimeters} mm, "
-            + $"femur >= {LowestSafeFemurAngle.Revolutions} rev, tip >= {LeastDistanceBeyondMount.Centimeters} cm beyond mount.");
+            + "coverage as LegRegions filters it.");
         foreach (var legId in MaydayLegId.AllLegIds)
         {
             var disc = discs[legId];
             var footprint = Stance.GetFootprintInGroundFrameFor(legId, Motion.StandingStill.StanceRadius);
             output.WriteLine(
-                $"{Letters[legId]} {legId}: coverage {AreaCm2(coverage[legId]):F0} cm2, share {AreaCm2(shares[legId]):F0} cm2, "
+                $"{Letters[legId]} {legId}: coverage {AreaCm2(coverage[legId]):F0} cm2, "
                 + $"largest disc at ({disc.X.Centimeters:F1}, {disc.Y.Centimeters:F1}) cm, radius {disc.Radius.Centimeters:F1} cm; "
                 + $"today's footprint at ({footprint.X.Centimeters:F1}, {footprint.Y.Centimeters:F1}) cm");
         }
@@ -164,11 +125,11 @@ public class StepRoomTests(ITestOutputHelper output)
         WriteMap(coverage);
     }
 
-    // The coverage at 1 cm per character, forward up and left to the left: a-f legs, * shared, + today's
-    // footprints, o mounts. Rows with nothing covered are left out.
+    // The coverage at 1 cm per character, forward up and left to the left: a-f legs, + today's footprints, o mounts.
+    // Rows with nothing covered are left out.
     void WriteMap(Dictionary<MaydayLegId, bool[,]> coverage)
     {
-        output.WriteLine("Coverage: a LF, b LC, c LB, d RB, e RC, f RF, * shared, + today's footprint, o mount");
+        output.WriteLine("Coverage: a LF, b LC, c LB, d RB, e RC, f RF, + today's footprint, o mount");
         var footprints = MaydayLegId.AllLegIds
             .Select(l => Stance.GetFootprintInGroundFrameFor(l, Motion.StandingStill.StanceRadius))
             .Select(f => TheGrid.IndexOf(f.X, f.Y)).ToList();
@@ -197,7 +158,6 @@ public class StepRoomTests(ITestOutputHelper output)
         if (Near(mounts, i, j))
             return 'o';
 
-        var legs = MaydayLegId.AllLegIds.Where(l => coverage[l][i, j]).ToList();
-        return legs.Count switch { 0 => '.', 1 => Letters[legs[0]], _ => '*' };
+        return MaydayLegId.AllLegIds.Where(l => coverage[l][i, j]).Select(l => Letters[l]).FirstOrDefault('.');
     }
 }

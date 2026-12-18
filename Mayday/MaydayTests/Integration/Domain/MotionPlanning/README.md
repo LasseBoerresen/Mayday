@@ -43,7 +43,7 @@ File: `StepRoomTests.cs`.
 
 | Test | What it checks |
 |---|---|
-| `GivenDefaultMap_WhenStandingStill_ThenEveryLegsShareHoldsA6CmStep` | On a 5 mm ground-plane grid, finds each leg's coverage: tips the map covers, at least 6 cm beyond the coxa mount along the leg's outward direction, with the femur at −0.25 rev or above. Splits overlaps between legs along the bisector between their mounts, prints each leg's areas, its largest disc and a coverage map, and asserts every leg's largest disc has a radius of at least 3 cm plus one map cell (a 6 cm step in any direction, with margin). |
+| `GivenDefaultMap_WhenStandingStill_ThenEveryLegsShareHoldsA6CmStep` | On a 5 mm ground-plane grid, finds each leg's coverage as [`LegRegions`](../../../../Mayday/Domain/MotionPlanning/Internal/Gait/README.md) filters it: tips the map covers, at least 6 cm beyond the coxa mount along the leg's outward direction, with the femur at −0.25 rev or above, and overlaps between legs split by the nearer mount. Prints each leg's area, its largest disc and a coverage map, and asserts every leg's largest disc has a radius of at least 3 cm plus one map cell (a 6 cm step in any direction, with margin). |
 
 ### `TrackingMaydayMotionPlannerTests`
 
