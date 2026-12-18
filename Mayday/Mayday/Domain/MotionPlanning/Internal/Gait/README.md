@@ -91,6 +91,12 @@ so it leaves and touches the ground at rest. File: `SwingPath.cs`.
 | `Lengthened(duration)` | The same points over a longer duration. |
 | `ReAimed(landing, sinceLift, tick)` | The swing re-planned in flight from its current state to a new landing, keeping the duration; none when no time is left, the new landing is not ahead along the chord, or the foot would turn back along it. |
 
+### `LeanFit`
+
+The lean that best fits a set of tip positions in the thorax frame: the
+least-squares plane through them, as a height and a roll and pitch (no yaw,
+no horizontal shift). File: `LeanFit.cs`.
+
 ## Invariants
 
 - Every type is immutable and clock-free; a `TimeSpan` passed in is the only
