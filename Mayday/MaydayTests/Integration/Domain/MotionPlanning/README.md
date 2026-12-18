@@ -6,7 +6,8 @@ Measures and guards `ReachBudget.Measured` of
 [Mayday.Domain.MotionPlanning](../../../../Mayday/Domain/MotionPlanning/README.md)
 against the robot's default posture map, measures and guards each leg's room
 to step at the standing lean, checks that the planner clamps goals
-to a reach budget, and tilts and turns the body on the robot and on echo
+to a reach budget and passes direct posture and tip commands on, checks that
+the learning planner moves tips with its network's postures, and tilts and turns the body on the robot and on echo
 (namespace `MaydayTests.Integration.Domain.MotionPlanning`). The sweeps compute
 each leg's tip target with `Stance` and ask the leg's posture map whether it
 covers it; no joint moves. Three manual tests move the real Mayday and ask the
@@ -52,6 +53,20 @@ planner is not started, so no joint moves. File:
 | `GivenGoalWithinBudget_WhenSetGoal_ThenGoalReadsBackAsTheSameInstance` | A goal within budget is stored untouched. |
 | `GivenGoalOverBudget_WhenSetGoal_ThenGoalAndPlanHoldTheClampedMotion` | A goal at 1.3 times the budget reads back scaled by 1/1.3 about the same axis and direction, with its times kept and b = 1, and the plan tracks the clamped goal. |
 | `GivenGoal_WhenSetGoalToNone_ThenNoGoalAndNoPlan` | Setting `None` clears goal and plan. |
+| `GivenEchoStructure_WhenSetOnePostureForAllLegs_ThenEveryLegTakesIt` | `SetPosture` with one leg posture sets it on all six legs. |
+| `GivenEchoStructure_WhenSetAPosturePerLeg_ThenEachLegTakesItsOwn` | `SetPosture` with a structure posture sets each leg's own posture. |
+| `GivenTipPositionsOfAnotherPosture_WhenSetTipPositionsForLegs_ThenEveryTipMovesThere` | From `Standing`, `SetTipPositionsForLegs` with the tip positions of `StandingWide` moves every tip there, within 1 cm (the default map's resolution). |
+| `GivenEchoStructure_WhenMoveTipPositions_ThenThrowsNotSupported` | `MoveTipPositions` throws `NotSupportedException`. |
+
+### `StepByStepLearningMaydayMotionPlannerTests`
+
+Checks that the learning planner moves tips with the postures its network
+predicts, on an echo structure with a stand-in network that always predicts
+one posture. File: `StepByStepLearningMaydayMotionPlannerTests.cs`.
+
+| Test | What it checks |
+|---|---|
+| `GivenNetworkPredictingOnePosture_WhenMoveTipPositions_ThenEveryLegTakesThePrediction` | `MoveTipPositions` asks the network once per leg and sets the predicted posture on every leg, within float rounding; it blocks 1 s. |
 
 ### `LeanManualTests`
 

@@ -3,11 +3,38 @@
 ## Overview
 
 Tests of [Mayday.Behaviors](../../../Mayday/Behaviors/README.md) with a real
-motion planner (namespace `MaydayTests.Integration.Behaviors`): the sway's
-goals through `TrackingMaydayMotionPlanner` on an echo structure, and the sway
-on the real robot, judged by the person watching.
+motion planner (namespace `MaydayTests.Integration.Behaviors`): each
+controller's postures and tip movements on an echo structure, the sway's goals
+through `TrackingMaydayMotionPlanner` on an echo structure, and the sway on the
+real robot, judged by the person watching.
 
 ## Interface
+
+### `SwayBehaviorControllerTests`
+
+Test subject: `SwayBehaviorController`. File: `SwayBehaviorControllerTests.cs`.
+
+| Test | What it checks |
+|---|---|
+| `GivenCancelledToken_WhenStart_ThenWakesUpIntoStandingWideAndSetsNoGoal` | On an echo structure with a token cancelled before `Start`, the wake-up still runs (2 s of sleeps) and leaves every leg at `StandingWide`, and the planner has no goal. |
+
+### `BabyLegsBehaviorControllerTests`
+
+Test subject: `BabyLegsBehaviorController`. File:
+`BabyLegsBehaviorControllerTests.cs`.
+
+| Test | What it checks |
+|---|---|
+| `GivenEchoStructure_WhenStartUntilTheFirstKick_ThenLegsAreNeutralAndEveryTipIsKickedAtMostTwoCentimetres` | On an echo structure, `Start` sets every leg `Neutral`, then kicks; a recording stand-in for `MoveTipPositions` cancels after the first kick, whose six tip offsets are each within ±0.02 m on every axis. |
+
+### `TerminalPostureBehaviorControllerTests`
+
+Test subject: `TerminalPostureBehaviorController`. File:
+`TerminalPostureBehaviorControllerTests.cs`.
+
+| Test | What it checks |
+|---|---|
+| `GivenTerminalWithStandWide_WhenStart_ThenEveryLegEndsStandingWide` | With a `TestTerminal` holding `StandWide`, `Start` wakes up, executes the command, prints the tip positions and returns when the input ends (about 4 s of sleeps), with every leg of the echo structure at `StandingWide`. |
 
 ### `SwayBehaviorManualTests`
 
