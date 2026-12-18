@@ -75,7 +75,9 @@ A separate, local Claude Code session reviews each pull request and posts a comm
 
 - **Physical hardware:** `Mayday/Mayday`, `EllieMain` and tests marked `PhysicalRobotFact`/`PhysicalRobotTheory` can move a real robot. Run them only after the user confirms the robot, port and operating conditions in this conversation. The one standing exception is the pre-push gate: the operator's `MAYDAY_ROBOT_IS_CLEAR_TO_MOVE=True` in the TestSupport user secrets is their confirmation for it, so a `git push` of code may move the robot. Never set, change or work around that flag, and never `--no-verify` a push. Verify motion and driver changes with simulation, echo joints or hardware-independent tests.
 - **Motion limits:** retain joint, velocity and other motion limits unless the task or evidence gives a reason to change them. Explain the reason and likely effects; classify the pull request under the existing risk rules.
-- **Units:** represent physical quantities with `UnitsNet` types (`Angle`, `Length`, `RotationalSpeed`), never bare numbers.
+- **Units:** every value that is a physical quantity has a `UnitsNet` type (`Angle`, `Length`, `RotationalSpeed`): fields, properties, parameters, return values, locals, test data. Plain numbers appear only where a value enters or leaves the typed world, converted on the spot: persisted formats (DAOs), hardware registers, `From<Unit>` factories in the style of `Angle.FromRevolutions`, the `RobotDomain` geometry constructors documented in a fixed unit (`Xyz` in metres, `Rpy` in revolutions), and the `System.Numerics` math under `RobotDomain/Geometry`. Two exceptions, each kept private inside one type, converted at its edge, with a comment saying why:
+  - code known to be on a hot path, such as a loop over every grid cell or map sample;
+  - a quantity UnitsNet lacks, when adding it in `RobotDomain`, plugged into UnitsNet, is out of the task's scope.
 - **Focus:** keep each change to its task; leave unrelated formatting, renames and restructuring for their own change.
 - **Prior decisions:** check [ADRs](docs/adr/README.md) before changing a boundary. Record a deliberate deviation in a new ADR with its tradeoffs.
 

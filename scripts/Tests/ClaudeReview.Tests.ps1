@@ -107,6 +107,20 @@ Describe 'review-pr.ps1' {
         $prompt | Should -Match 'fold'
     }
 
+    It 'GivenOpenPullRequest_WhenRun_ThenPromptFlagsBareNumbersOutsideTheUnitsBoundariesAndExceptions' {
+        # Given: CLAUDE.md, Hard rules, Units allows plain numbers only at named boundaries and under two exceptions
+
+        # When
+        Invoke-ReviewPr | Out-Null
+
+        # Then
+        $prompt = Get-Content "$script:Log.prompt" -Raw
+        $prompt | Should -Match 'bare numbers instead of UnitsNet types'
+        $prompt | Should -Match 'UnitsNet types, outside the boundaries'
+        $prompt | Should -Match 'hot path'
+        $prompt | Should -Match 'quantity UnitsNet lacks'
+    }
+
     It 'GivenOpenPullRequest_WhenRun_ThenPromptAsksForLinearReferencesAsTitledLinksLookedUpInLinear' {
         # When
         Invoke-ReviewPr | Out-Null
