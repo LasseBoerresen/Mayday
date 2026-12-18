@@ -19,7 +19,7 @@ shift share one budget, `ReachBudget.Of(lean) = θ/R0 + |shift|/T0 ≤ 1`, and
 no extra shrink factor was needed for the whole budget to be covered. The
 lowest leg mount sat 5.46 cm above the ground in the swept leans.
 
-The map has holes: coverage along a ray can stop and start again. About
+The 1/64 rev map (rebuilt without holes on 2026-12-18) had holes: coverage along a ray could stop and start again. About
 (0, −1, −1)/√2 the rotation stops being covered at 0.047 rev and is covered
 again from about 0.049 to 0.051 rev. A binary search for the edge can step
 over such a hole, so the measurement scans outward in steps of 0.0003 rev and
