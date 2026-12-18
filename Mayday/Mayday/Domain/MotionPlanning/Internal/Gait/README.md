@@ -97,6 +97,19 @@ The lean that best fits a set of tip positions in the thorax frame: the
 least-squares plane through them, as a height and a roll and pitch (no yaw,
 no horizontal shift). File: `LeanFit.cs`.
 
+### `WalkingState`, `LegState`, `GroundedLeg`, `SwingingLeg`
+
+What the walking core carries from tick to tick: each leg's state, the twist
+ramp and the applied lean. A leg is grounded at a ground point, or swinging
+along a `SwingPath` for some time since lift; both remember the posture last
+commanded, which the next lookup starts from. File: `WalkingState.cs`.
+
+| Member | What it does |
+|---|---|
+| `AllGrounded(groundPositions, postures, lean)` | Every leg grounded at its position with its posture, the ramp at rest. |
+| `WithLeg(legId, leg)` | The same state with one leg replaced. |
+| `SwingingLeg.Position`, `.Progress` | Where the swing has the foot now, and how far through it is. |
+
 ## Invariants
 
 - Every type is immutable and clock-free; a `TimeSpan` passed in is the only
