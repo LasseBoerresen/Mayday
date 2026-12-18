@@ -77,6 +77,20 @@ has room for along L·v / (v + `VHalf`), raised to `MinimumStep` when the room
 allows, and never above the room, even below the minimum; zero when the foot
 does not drift. File: `StepLength.cs`.
 
+### `SwingPath`
+
+One swing from a lift point to a landing point: minimum-jerk along the chord,
+rising to the lift height over the first half and back down over the second,
+so it leaves and touches the ground at rest. File: `SwingPath.cs`.
+
+| Member | What it does |
+|---|---|
+| `Between(lift, landing, duration, parameters)` | A swing of `LiftHeight`. |
+| `NominalDuration(distance, driftSpeed, parameters)` | `distance` over the swing speed, the larger of `SwingToDriftRatio` times the drift speed and `SettleSpeed`, clamped to `MinSwingDuration`..`MaxSwingDuration`. |
+| `PositionAt(sinceLift)`, `ProgressAt(sinceLift)` | Where the foot is, and the share of the duration passed, 0 to 1. |
+| `Lengthened(duration)` | The same points over a longer duration. |
+| `ReAimed(landing, sinceLift, tick)` | The swing re-planned in flight from its current state to a new landing, keeping the duration; none when no time is left, the new landing is not ahead along the chord, or the foot would turn back along it. |
+
 ## Invariants
 
 - Every type is immutable and clock-free; a `TimeSpan` passed in is the only

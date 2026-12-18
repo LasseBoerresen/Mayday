@@ -52,6 +52,17 @@ values in, values out: no clock, legs or real posture map. `LegRegions` and
 |---|---|
 | `GivenDriftSpeed_WhenFor_ThenFollowsTheCurveBetweenMinimumAndLongest` (theory) | No drift, the minimum, the curve, and the cap. |
 
+### `SwingPathTests`
+
+| Test | What it checks |
+|---|---|
+| `GivenSwing_WhenPositionAtItsEnds_ThenIsTheLiftAndLandingPointsOnTheGround` | The ends. |
+| `GivenSwing_WhenPositionHalfway_ThenIsAtTheChordsMiddleAtTheLiftHeight` | The peak. |
+| `GivenDistanceAndDrift_WhenNominalDuration_ThenIsDistanceOverSwingSpeedClamped` (theory) | The nominal duration and its clamps. |
+| `GivenSwing_WhenLengthened_ThenKeepsItsPointsOverTheLongerDuration` | `Lengthened`. |
+| `GivenSwingInFlight_WhenReAimedAhead_ThenLandsThereAtTheSameDurationWithoutAJump` | A re-aim. |
+| `GivenSwingInFlight_WhenReAimedBadly_ThenIsRefused` (theory), `GivenSwingInPlace_WhenReAimed_ThenIsRefused` | Refused re-aims. |
+
 ## Invariants
 
 - Tolerances are tight (1e-9 or below) where the result is exact algebra, and
