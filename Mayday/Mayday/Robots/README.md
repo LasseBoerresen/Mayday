@@ -19,7 +19,7 @@ which faces the outside world.
 
 ## Public APIs
 
-`MaydayRobotFactory` and `Base.MaydayRobot` (`Start`, `Stop`).
+`MaydayRobotFactory` and `Base.MaydayRobot` (`Start`, `StopAsync`, `StopNow`).
 
 ## Interface
 
@@ -77,7 +77,8 @@ cancelTokenSource)`.
 | Member | What it does |
 |---|---|
 | `Unit Start()` | Calls `behaviorController.Start()`: runs the behavior on the calling thread and returns when it ends. |
-| `void Stop()` | Cancels the token source. Returns at once; it does not wait for `Start()` to return. |
+| `Task StopAsync(TimeSpan deadline)` | Stops gracefully, then hard: awaits `behaviorController.StopAsync` with a token cancelled after `deadline`, writes a warning to the console if the deadline passed first, then cancels the token source. It does not wait for `Start()` to return. |
+| `void StopNow()` | Cancels the token source at once, without asking the behavior. |
 
 `MaydayRobot` is not `IDisposable` and disposes nothing.
 
@@ -116,11 +117,15 @@ another adapter or the normal process priority through this namespace.
   `PeriodicallyBatchedJointDriver`, its behavior controller and, for the sway
   robot, the planner's tracking loop (`SwayBehaviorController` calls
   `motionPlanner.Start(ct)`; the terminal and baby-legs robots have no
-  planner). `Stop` cancels them all: the goal writes to the servos
+  planner). Cancelling it ends them all: the goal writes to the servos
   end within one 20 ms period, and the behavior ends after its current step,
   which for the terminal robot means after the next input line. It is not an
   emergency stop: the robot holds its last commanded position (see
   [Mayday.Behaviors invariants](../Behaviors/README.md#invariants)).
+- `StopAsync` orders the stop: graceful first, so the behavior finishes its
+  step (sway clears the planner's goal) while the planner and joint loops
+  still run, then hard, by cancelling the token source, even when the
+  deadline passed first ([ADR 0019](../../../docs/adr/0019-behaviors-stop-gracefully.md)).
 - A stopped robot cannot be restarted: the token stays cancelled, so its joint
   driver no longer writes to the servos.
 - Every run of a factory effect opens the serial port again and creates a new
@@ -176,15 +181,19 @@ Treat factory methods returning `Eff<MaydayRobot>` as potentially hardware-affec
   it checks only that creating the effect does not throw. It opens the FTDI
   adapter when that is plugged in (see Side Effects).
 - `MaydayTests.Integration.MaydayRobotTests`, despite its namespace, tests
-  `MaydayRobotFactory` and `MaydayRobot`: it starts the terminal and baby-legs
-  robots on a background task, calls `Stop()` after 0.5 s and returns without
-  waiting for `Start()`, which ends later. Its tests are `PhysicalRobotFact` and
-  move the robot: run them only after the operator confirms the robot, port
-  and operating conditions. No test runs `CreateWithSwayBehavior`'s effect.
+  `MaydayRobotFactory` and `MaydayRobot`: it starts the terminal, baby-legs
+  and sway robots on a background task, awaits `StopAsync(2 s)` after 0.5 s
+  and returns without waiting for `Start()`, which ends later. Those tests are
+  `PhysicalRobotFact` and move the robot: run them only after the operator
+  confirms the robot, port and operating conditions. Its hardware-free test
+  stops a hand-built sway robot on an echo structure.
+- `MaydayTests.Unit.Robots.Base.MaydayRobotTests` checks the stop order and
+  `StopNow` with a mocked behavior:
+  `dotnet test Mayday\MaydayTests\MaydayTests.csproj --filter "FullyQualifiedName~MaydayTests.Unit.Robots"`.
 
 ## Related ADRs
 
-[Hardware boundary](../../../docs/adr/0002-hardware-adapter-boundary.md).
+[Hardware boundary](../../../docs/adr/0002-hardware-adapter-boundary.md), [behaviors stop gracefully](../../../docs/adr/0019-behaviors-stop-gracefully.md).
 
 ## Related Findings
 

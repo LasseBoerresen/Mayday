@@ -1,11 +1,16 @@
-﻿using Generic.Terminals;
+﻿using System.Diagnostics;
+using Generic.Terminals;
 using JetBrains.Annotations;
 using LanguageExt;
+using Mayday.Behaviors;
+using Mayday.Domain.MotionPlanning;
 using Mayday.Robots;
 using Mayday.Robots.Base;
 using MaydayTests.Integration.Robots;
 using MaydayTests.Integration.Robots.Base;
 using TestSupport;
+using Xunit;
+using MaydayTestObjectMother = MaydayTests.Integration.Domain.Base.TestObjectMother;
 
 namespace MaydayTests.Integration;
 
@@ -16,7 +21,7 @@ public class MaydayRobotTests
     static readonly TimeProvider TimeProvider = TimeProvider.System;
     
     [PhysicalRobotFact]
-    void GivenMayWithTerminalPostureBehaviorController_WhenStartThenSleepThenStop_ThenSucceeds()
+    async Task GivenMayWithTerminalPostureBehaviorController_WhenStartThenSleepThenStop_ThenSucceeds()
     {
         // Given
         var may = TestObjectMother.MaydayRobotFactory
@@ -24,18 +29,18 @@ public class MaydayRobotTests
             .RunUnsafe();
 
         // When
-        Task.Run(may.Start);
+        _ = Task.Run(may.Start);
         
         Thread.Sleep(TimeSpan.FromSeconds(0.5));
 
-        may.Stop();
+        await may.StopAsync(TimeSpan.FromSeconds(2));
 
         // Then
         // Succeeds
     }
     
     [PhysicalRobotFact]
-    void GivenMayWithBabyLegsBehaviorController_WhenStartThenSleepThenStop_ThenSucceeds()
+    async Task GivenMayWithBabyLegsBehaviorController_WhenStartThenSleepThenStop_ThenSucceeds()
     {
         // Given
         var may = TestObjectMother.MaydayRobotFactory
@@ -43,18 +48,18 @@ public class MaydayRobotTests
             .RunUnsafe();
 
         // When
-        Task.Run(may.Start);
+        _ = Task.Run(may.Start);
         
         Thread.Sleep(TimeSpan.FromSeconds(0.5));
 
-        may.Stop();
+        await may.StopAsync(TimeSpan.FromSeconds(2));
 
         // Then
         // Succeeds
     }
     
     [PhysicalRobotFact]
-    void GivenMayWithSwayBehavior_WhenStartThenSleepThenStop_ThenSucceeds()
+    async Task GivenMayWithSwayBehavior_WhenStartThenSleepThenStop_ThenSucceeds()
     {
         // Given
         var may = TestObjectMother.MaydayRobotFactory
@@ -62,13 +67,57 @@ public class MaydayRobotTests
             .RunUnsafe();
 
         // When
-        Task.Run(may.Start);
+        _ = Task.Run(may.Start);
         
         Thread.Sleep(TimeSpan.FromSeconds(0.5));
 
-        may.Stop();
+        await may.StopAsync(TimeSpan.FromSeconds(2));
 
         // Then
         // Succeeds
+    }
+
+    [Fact]
+    public async Task GivenEchoSwayRobotAfterWakeUp_WhenStopAsync_ThenCompletesWithinASecondWithoutAGoalAndCancelsTheLoops()
+    {
+        // Given
+        CancellationTokenSource cts = new();
+        var structure = MaydayTestObjectMother.CreateEchoStructureWithDefaultMap();
+        var planner = new TrackingMaydayMotionPlanner(
+            structure, TimeProvider, new RecordingFatalErrorHandler(), ReachBudget.Measured);
+        var sway = new SwayBehaviorController(
+            planner,
+            new DefaultMaydayDirectMotionCommander(structure),
+            cts.Token,
+            TimeProvider,
+            new RecordingFatalErrorHandler());
+        var may = new MaydayRobot(sway, cts);
+        var startTask = Task.Run(may.Start);
+        await WaitUntil(() => planner.Goal.IsSome);
+
+        // When
+        var stopwatch = Stopwatch.StartNew();
+        await may.StopAsync(TimeSpan.FromSeconds(2));
+        stopwatch.Stop();
+
+        // Then
+        Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(1), $"StopAsync took {stopwatch.Elapsed}.");
+        Assert.True(planner.Goal.IsNone);
+        Assert.True(cts.IsCancellationRequested);
+        // The sway loop sees its cancelled token at the end of its 2 s period.
+        await startTask.WaitAsync(MaxWait);
+    }
+
+    // Only guards against a hung test; wake-up takes 2 s and a sway period 2 s.
+    static readonly TimeSpan MaxWait = TimeSpan.FromSeconds(10);
+
+    static async Task WaitUntil(Func<bool> condition)
+    {
+        var deadline = DateTime.UtcNow + MaxWait;
+        while (!condition())
+        {
+            Assert.True(DateTime.UtcNow < deadline, "The condition did not become true in time.");
+            await Task.Delay(TimeSpan.FromMilliseconds(10));
+        }
     }
 }

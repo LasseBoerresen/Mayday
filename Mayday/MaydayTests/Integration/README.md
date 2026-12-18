@@ -2,8 +2,9 @@
 
 ## Overview
 
-Physical tests that assemble Mayday the way the composition root does, and
-the check of each servo's rotation direction against Mayday's model:
+Physical tests that assemble Mayday the way the composition root does, an
+echo test of the sway robot's graceful stop, and the check of each servo's
+rotation direction against Mayday's model:
 [Robots](../../../Mayday/Mayday/Robots/README.md) factories and
 [Mayday.Domain](../../../Mayday/Mayday/Domain/README.md) structures over real
 [Dynamixel](../../../Dynamixel/README.md) joints. The tests in this folder are in namespace `MaydayTests.Integration`. The hardware-free
@@ -30,16 +31,19 @@ link transforms read from the structure, or asks the person watching. File:
 
 Starts and stops a whole Mayday robot. File: `MaydayRobotTests.cs`. Test
 subject: `MaydayRobot`, built with `TestObjectMother.MaydayRobotFactory`
-from [Robots/Base](Robots/Base/README.md).
+from [Robots/Base](Robots/Base/README.md), or by hand on an echo structure.
 
 | Test | What it checks |
 |---|---|
-| `GivenMayWithTerminalPostureBehaviorController_WhenStartThenSleepThenStop_ThenSucceeds` (`[PhysicalRobotFact]`) | `CreateWithTerminalPostureBehaviorController` with an empty `TestTerminal`, `Start` on a background task, 0.5 s wait, `Stop`: no exception reaches the test. |
+| `GivenMayWithTerminalPostureBehaviorController_WhenStartThenSleepThenStop_ThenSucceeds` (`[PhysicalRobotFact]`) | `CreateWithTerminalPostureBehaviorController` with an empty `TestTerminal`, `Start` on a background task, 0.5 s wait, `await StopAsync(2 s)`: no exception reaches the test. The stop comes during wake-up, so the 2 s deadline passes, with a warning, and the token is cancelled before wake-up ends; the loop then ends on cancellation, without a sleep. |
 | `GivenMayWithBabyLegsBehaviorController_WhenStartThenSleepThenStop_ThenSucceeds` (`[PhysicalRobotFact]`) | The same with `CreateWithBabyLegsBehaviorController`. |
 | `GivenMayWithSwayBehavior_WhenStartThenSleepThenStop_ThenSucceeds` (`[PhysicalRobotFact]`) | The same with `CreateWithSwayBehavior`: the stop comes during the wake-up's first posture, so the robot only starts toward sitting. |
+| `GivenEchoSwayRobotAfterWakeUp_WhenStopAsync_ThenCompletesWithinASecondWithoutAGoalAndCancelsTheLoops` (`[Fact]`) | A `MaydayRobot` built by hand from a `SwayBehaviorController` over a `TrackingMaydayMotionPlanner` on an echo structure with the default map: once sway has set a goal, `StopAsync(2 s)` completes within 1 s on the real clock, the planner has no goal and the robot's token is cancelled; `Start` then returns within 10 s. |
 
-None has an assertion: an exception thrown inside the background `Start`
-is not observed by the test.
+The physical tests have no assertion: an exception thrown inside the
+background `Start` is not observed by the test. `MaydayRobot`'s stop order and
+`StopNow` are unit-tested in
+[Unit/Robots/Base](../Unit/Robots/Base/README.md).
 
 ### `RotationDirectionOnRobotTests`
 
@@ -95,8 +99,8 @@ Read-only. File: `RotationDirectionOnRobotTests.cs`.
 - Moves the robot: `MaydayLegTests` to `Neutral` or through the tip sweep.
   The terminal posture robot schedules `Sitting`, `SittingTall`, `Sitting`
   (1 s each); `Start` is not awaited, so this continues after the test
-  returns. The baby-legs robot schedules `Neutral` over 1 s; the 0.5 s `Stop`
-  cancels it before its kick loop.
+  returns. The baby-legs robot schedules `Neutral` over 1 s; the stop at
+  0.5 s ends it before its kick loop.
 - `CreateWithBabyLegsBehaviorController` builds and compiles a TensorFlow.NET
   model (`InverseLegKinematicsNeuralNetwortTensorflowNetImpl`) and prints its
   summary.
@@ -107,6 +111,7 @@ Read-only. File: `RotationDirectionOnRobotTests.cs`.
 ## Verification
 
 - Run: `dotnet test Mayday\MaydayTests\MaydayTests.csproj --filter "FullyQualifiedName~MaydayTests.Integration&FullyQualifiedName!~MaydayTests.Integration.Domain&FullyQualifiedName!~MaydayTests.Integration.Behaviors"`.
-  All tests are `Tier=Physical` or `Tier=Manual`, and all but
-  `RotationDirectionOnRobotTests` move the robot: run only after the operator
-  confirms the robot, port and operating conditions. None is hardware-free.
+  All tests but the echo sway robot test are `Tier=Physical` or
+  `Tier=Manual`, and all of those but `RotationDirectionOnRobotTests` move the
+  robot: run only after the operator confirms the robot, port and operating
+  conditions. Add `&Tier!=Physical&Tier!=Manual` for the hardware-free test.

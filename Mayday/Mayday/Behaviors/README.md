@@ -27,8 +27,9 @@ calling thread and returns `Unit` when it ends, and `StopAsync(deadline)` asks
 it to stop gracefully (see
 [RobotDomain.Behavior](../../../RobotDomain/Behavior/README.md)). The
 `Mayday.Robots` factory `MaydayRobotFactory` constructs them; `MaydayRobot.Start()`
-calls `Start()` and `MaydayRobot.Stop()` cancels the token they watch, which
-also stops the joint driver (see Invariants).
+calls `Start()`, and `MaydayRobot.StopAsync(deadline)` calls `StopAsync`, then
+cancels the token they watch, which also stops the planner and the joint
+driver (see Invariants).
 
 | Controller | Kind | Driven by | Factory method |
 |---|---|---|---|
@@ -195,14 +196,15 @@ wake-up. Its wake-up, `TerminalPostureBehaviorController` and
 
 ## Invariants
 
-- Cancelling the token (`MaydayRobot.Stop()`) asks the behavior to shut down;
-  it is not an emergency stop. The behavior's loop finishes its current step
-  first, and that wait is intended.
+- Cancelling the token (by `MaydayRobot.StopAsync` after the graceful stop, or
+  at once by `MaydayRobot.StopNow()`) asks the behavior to shut down; it is
+  not an emergency stop. The behavior's loop finishes its current step first,
+  and that wait is intended.
 - When composed by `MaydayRobotFactory`, the same `CancellationTokenSource`
   also drives `PeriodicallyBatchedJointDriver`, the only path to the servos.
-  `Stop()` therefore ends the goal writes within one 20 ms period: the robot
-  holds its last commanded position, and postures the behavior still sets
-  never reach the servos.
+  Cancelling it therefore ends the goal writes within one 20 ms period: the
+  robot holds its last commanded position, and postures the behavior still
+  sets never reach the servos.
 - `StopAsync` is the graceful stop: each controller ends its own loop and
   leaves the robot's token, and with it the planner and joint loops, to the
   caller, which cancels it after `StopAsync` completes. Only sway clears a
@@ -276,19 +278,18 @@ Avoid constructing concrete actuator hardware inside controllers; `Mayday.Robots
   has the sway's echo twin and a manual test that runs `SwayBehaviorController`
   on the robot; `SwayStep`, the sway's goal step, has unit tests in
   [Unit/Behaviors/Internal](../../MaydayTests/Unit/Behaviors/Internal/README.md).
-- `MaydayTests.Integration.MaydayRobotTests` starts the terminal and baby-legs
-  robots on a background task, calls `Stop()` after 0.5 s and returns without
-  waiting for `Start()`. The robot stops being driven at `Stop()`, but
-  `Start()` keeps running on its thread until the wake-up's sleeps end. Their
-  only check is that nothing throws on the test thread; the terminal robot
-  ends after wake-up anyway, because `TestTerminal([])` has no input. Both tests are `PhysicalRobotFact` and move the robot: run them only after the operator confirms the robot, port and
-  operating conditions. Only the `[ManualRobotFact]` in
-  [Integration/Behaviors](../../MaydayTests/Integration/Behaviors/README.md)
-  starts `SwayBehaviorController`.
+- `MaydayTests.Integration.MaydayRobotTests` starts the terminal, baby-legs
+  and sway robots on a background task, awaits `StopAsync(2 s)` after 0.5 s
+  and returns without waiting for `Start()`. The robot stops being driven when
+  `StopAsync` cancels the token, but `Start()` keeps running on its thread
+  until the wake-up's sleeps end. Their only check is that nothing throws on
+  the test thread. These tests are `PhysicalRobotFact` and move the robot: run
+  them only after the operator confirms the robot, port and operating
+  conditions. Its echo test stops a hand-built sway robot after wake-up.
 
 ## Related ADRs
 
-[Stable abstractions](../../../docs/adr/0001-stable-robot-abstractions.md).
+[Stable abstractions](../../../docs/adr/0001-stable-robot-abstractions.md), [behaviors stop gracefully](../../../docs/adr/0019-behaviors-stop-gracefully.md).
 
 ## Related Findings
 

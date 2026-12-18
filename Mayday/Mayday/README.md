@@ -39,8 +39,21 @@ statements in `Program.cs`. In order, it:
    `FailFastFatalErrorHandler`.
 2. Reads `StartupMode` from the environment variable `mayday_startup_mode`.
 3. Creates the robot for that mode (table below) with `TimeProvider.System`.
-4. Calls `MaydayRobot.Start()` on the calling thread, inside
-   `Run(Runtime.New())`, and throws the resulting `Error` with `ThrowIfFail()`.
+4. Calls `MaydayRobot.Start()` on a thread-pool task, and waits for whichever
+   comes first: `Start()` ending or Ctrl+C (below).
+
+A failure to create the robot (steps 1 to 3) is thrown with `ThrowIfFail()`.
+
+#### Ctrl+C
+
+The first Ctrl+C does not end the process: it starts
+`MaydayRobot.StopAsync(TimeSpan.FromSeconds(2))`, which asks the behavior to
+stop gracefully, waits up to 2 s, then cancels the robot's loops; the process
+then exits with code 0. A second Ctrl+C during that wait calls
+`MaydayRobot.StopNow()`, which cancels the loops at once. If `Start()` ends by
+itself, its exception, if any, fails the process; otherwise it exits with code
+0. Neither press is an emergency stop: the robot holds its last commanded
+position ([ADR 0019](../../docs/adr/0019-behaviors-stop-gracefully.md)).
 
 | Mode | Factory method | Behavior |
 |---|---|---|
@@ -174,9 +187,8 @@ Fatal errors in the robot's periodic tasks end the process
   high-resolution Windows timer (`HighResolutionWindowsTimerSetting`).
 - `Run` moves the robot: it sits, stands wide, then sways on a periodic
   schedule. `Train` sets the neutral posture, then kicks the legs in a loop.
-- `Start()` blocks the main thread. Nothing in `Program.cs` cancels the robot, calls
-  `MaydayRobot.Stop()` or disposes the joint factory, so the behavior runs and
-  the port stays open until the process is ended.
+- The behavior runs until Ctrl+C or until `Start()` ends. Nothing disposes the
+  joint factory, so the port stays open until the process ends.
 - `Train` builds and compiles a TensorFlow.NET model and prints its summary to
   the console.
 - `FailFastFatalErrorHandler` writes the exception to the console before
