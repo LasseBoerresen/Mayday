@@ -77,6 +77,14 @@ values in, values out: no clock, legs or real posture map. `LegRegions` and
 | `GivenState_WhenWithLeg_ThenReplacesOnlyThatLeg` | `WithLeg`. |
 | `GivenSwingingLeg_WhenRead_ThenItsPositionAndProgressFollowItsSwing` | A swinging leg follows its swing. |
 
+### `PostureMapLegReachTests`
+
+| Test | What it checks |
+|---|---|
+| `GivenLeftLegMap_WhenPostureForARightLegsTip_ThenIsTheMapsPostureForTheMirroredTip` | A right leg looks up the mirrored tip, and `Covers` does too. |
+| `GivenMapWithAFoldedAndAnUprightConfiguration_WhenPostureForFromAFoldedStart_ThenIsTheUprightOne` | A folded femur is never returned where an upright posture exists. |
+| `GivenMapWithAnUprightConfiguration_WhenPostureFor_ThenIsTheOneClosestToTheStart` | Otherwise the lookup from the starting posture. |
+
 ## Invariants
 
 - Tolerances are tight (1e-9 or below) where the result is exact algebra, and

@@ -110,6 +110,20 @@ commanded, which the next lookup starts from. File: `WalkingState.cs`.
 | `WithLeg(legId, leg)` | The same state with one leg replaced. |
 | `SwingingLeg.Position`, `.Progress` | Where the swing has the foot now, and how far through it is. |
 
+### `LegReach`, `PostureMapLegReach`
+
+`LegReach` is the walking core's only view of the posture map: whether a tip
+position in the leg's own frame is covered, and the posture for it, starting
+from a given posture. `LowestSafeFemurAngle` (−0.25 rev) is the lowest femur
+a posture may have, since a femur folded further down can hit the body
+([rear femur hits body](../../../../../../knowledge/root-causes/rear-femur-hits-body.md)).
+`PostureMapLegReach` is the one implementation, over a posture map built for a
+left leg: right legs look up the map mirrored in Y
+(`MirroredInYLegPostureByPositionMap.ForLeg`), and a posture whose femur is
+below `LowestSafeFemurAngle` is replaced by the one looked up from
+`MaydayLegPosture.Standing`, so coverage and walking agree. Files:
+`LegReach.cs`, `PostureMapLegReach.cs`.
+
 ## Invariants
 
 - Every type is immutable and clock-free; a `TimeSpan` passed in is the only
