@@ -65,7 +65,7 @@ public class SwayBehaviorManualTests
         using CancellationTokenSource jointsCts = new();
         using CancellationTokenSource swayCts = new();
         using var jointFactory = DynamixelJointFactory
-            .Create(jointsCts, TimeProvider, new FailFastFatalErrorHandler())
+            .Create(JointLimits.Defaults.SpeedMax, jointsCts, TimeProvider, new FailFastFatalErrorHandler())
             .RunUnsafe();
         var structure = new MaydayStructureFactory(
                 new MaydayLegFactory(jointFactory, MaydayTestObjectMother.DefaultLegPostureByPositionMap))

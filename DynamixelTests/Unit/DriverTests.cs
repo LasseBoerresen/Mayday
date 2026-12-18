@@ -4,6 +4,7 @@ using JetBrains.Annotations;
 using Moq;
 using Xunit;
 using TestSupport;
+using UnitsNet;
 using RotationDirection = RobotDomain.Structures.RotationDirection;
 
 namespace DynamixelTests.Unit;
@@ -13,6 +14,7 @@ public class DriverTests
 {
     readonly Mock<CommunicationBus> _communicationBusMock = new();
     readonly Id _id = new(1);
+    readonly RotationalSpeed _velocityLimit = RotationalSpeed.FromRevolutionsPerSecond(0.5);
 
     public DriverTests()
     {
@@ -44,7 +46,7 @@ public class DriverTests
             .Setup(cb => cb.Read(_id, ControlRegister.DriveMode))
             .Returns(input.DriveMode);
 
-        Driver driver = new(_communicationBusMock.Object);
+        Driver driver = new(_communicationBusMock.Object, _velocityLimit);
 
         // When
         driver.Initialize(_id, input.RotationDirection);
@@ -60,7 +62,7 @@ public class DriverTests
     public void GivenActuatorAnswersPing_WhenInitialize_ThenDoesNotReboot()
     {
         // Given
-        Driver driver = new(_communicationBusMock.Object);
+        Driver driver = new(_communicationBusMock.Object, _velocityLimit);
 
         // When
         driver.Initialize(_id, RotationDirection.Forward);
@@ -90,7 +92,7 @@ public class DriverTests
             .Setup(cb => cb.Write(_id, ControlRegister.TorqueEnable, 1u))
             .Callback(() => calls.Add("TorqueEnable"));
 
-        Driver driver = new(_communicationBusMock.Object);
+        Driver driver = new(_communicationBusMock.Object, _velocityLimit);
 
         // When
         driver.Initialize(_id, RotationDirection.Forward);
@@ -115,13 +117,27 @@ public class DriverTests
             .Setup(cb => cb.Write(_id, ControlRegister.TorqueEnable, 1u))
             .Callback(() => calls.Add("TorqueEnable"));
 
-        Driver driver = new(_communicationBusMock.Object);
+        Driver driver = new(_communicationBusMock.Object, _velocityLimit);
 
         // When
         driver.Initialize(_id, RotationDirection.Forward);
 
         // Then
         calls.Should().Equal("Ping", "Reboot", "Ping", "Ping", "TorqueEnable");
+    }
+
+    [Fact]
+    public void GivenDriver_WhenInitialize_ThenWritesVelocityLimitAsProfileVelocity()
+    {
+        // Given
+        // 0.3 rev/s is 78.6 velocity steps of 0.229 rpm, rounded up to 79.
+        Driver driver = new(_communicationBusMock.Object, RotationalSpeed.FromRevolutionsPerSecond(0.3));
+
+        // When
+        driver.Initialize(_id, RotationDirection.Forward);
+
+        // Then
+        _communicationBusMock.Verify(cb => cb.Write(_id, ControlRegister.ProfileVelocity, 79u), Times.Once);
     }
 
     public record TestInput(

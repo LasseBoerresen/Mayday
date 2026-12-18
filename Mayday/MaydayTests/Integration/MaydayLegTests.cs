@@ -34,7 +34,7 @@ public class MaydayLegTests
     static readonly FatalErrorHandler FatalErrorHandler = new FailFastFatalErrorHandler();
 
     static readonly Eff<JointFactory> jointFactoryEff = DynamixelJointFactory
-        .Create(cts, TimeProvider, FatalErrorHandler)
+        .Create(JointLimits.Defaults.SpeedMax, cts, TimeProvider, FatalErrorHandler)
         .Map(JointFactory (djf) => djf);
 
     static readonly MaydayLegFactory legFactory = jointFactoryEff

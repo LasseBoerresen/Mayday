@@ -27,7 +27,7 @@ public class MaydayStructureManualTests
         // Given
         using CancellationTokenSource cts = new();
         using var jointFactory = DynamixelJointFactory
-            .Create(cts, TimeProvider, new FailFastFatalErrorHandler())
+            .Create(JointLimits.Defaults.SpeedMax, cts, TimeProvider, new FailFastFatalErrorHandler())
             .RunUnsafe();
         var structure = new MaydayStructureFactory(
                 new MaydayLegFactory(jointFactory, MaydayTestObjectMother.DefaultLegPostureByPositionMap))

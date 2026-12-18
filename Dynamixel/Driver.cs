@@ -15,11 +15,13 @@ namespace Dynamixel;
 /// Handles reboot on error at startup
 /// </remarks>
 /// <param name="_communicationBus"></param>
-public class Driver(CommunicationBus _communicationBus) : ActuatorDriver
+/// <param name="velocityLimit">
+/// The fastest an actuator turns toward its goal: <see cref="Initialize"/> writes it to every actuator as its
+/// <c>ProfileVelocity</c>, rounded up to whole velocity steps. The robot owns the value.
+/// </param>
+public class Driver(CommunicationBus _communicationBus, RotationalSpeed velocityLimit) : ActuatorDriver
 {
-    // Velocity limit cannot be high or infinite, otherwise the motors will
-    // reset on big movements, perhaps because of voltage drop. 0.5 rev/s seems to work. 
-    static readonly Option<RotationalSpeed> VelocityLimitSlow = RotationalSpeed.FromRevolutionsPerSecond(0.5);  // AngularVelocity(tau / 8)  // tau / 16;
+    readonly DynamixelRotationalSpeed _profileVelocity = DynamixelRotationalSpeed.FromRotationalSpeed(velocityLimit);
     
     // TODO use PID values or remove them!
     static uint _POSITION_P_GAIN_SOFT = 500; // 640;  // 200;
@@ -148,11 +150,7 @@ public class Driver(CommunicationBus _communicationBus) : ActuatorDriver
 
     void SetVelocityLimit(ActuatorId id)
     {
-        var dynamixelVelocity = VelocityLimitSlow
-                .Map(DynamixelRotationalSpeed.FromRotationalSpeed)
-                .IfNone(DynamixelRotationalSpeed.Infinite);
-         
-        _communicationBus.Write(Id.FromBase(id), ControlRegister.ProfileVelocity, dynamixelVelocity.Value);
+        _communicationBus.Write(Id.FromBase(id), ControlRegister.ProfileVelocity, _profileVelocity.Value);
     }
 
     void SetPIDGains(ActuatorId id)

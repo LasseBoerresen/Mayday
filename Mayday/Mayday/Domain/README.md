@@ -104,13 +104,13 @@ The postures of all six legs. A `MaydayStructureSet<MaydayLegPosture>` with
 
 #### `JointLimits`
 
-The allowed angle range of each joint. Record
-`(CoxaMin, CoxaMax, FemurMin, FemurMax, TibiaMin, TibiaMax)`.
+The allowed angle range of each joint, and the joint speed limit. Record
+`(CoxaMin, CoxaMax, FemurMin, FemurMax, TibiaMin, TibiaMax, SpeedMax)`.
 File: `JointLimits.cs`.
 
 | Member | What it does |
 |---|---|
-| `Defaults` | Coxa ±0.125 revolutions; femur and tibia ±0.4 revolutions. |
+| `Defaults` | Coxa ±0.125 revolutions; femur and tibia ±0.4 revolutions; speed 0.5 rev/s. The robot factory passes `SpeedMax` to the Dynamixel driver, which writes it to every actuator. Faster or unlimited made the motors reset on big movements, probably from the power supply's voltage drop. |
 
 ### Legs
 
@@ -360,9 +360,10 @@ Do not infer physical orientation or safe angles from numeric IDs alone; test us
 - `LegPostureByPositionMapDictImpl.GetFor` does not throw for an unreachable
   tip position, despite the interface's documented exception: a cell without
   postures yields the current posture.
-- `JointLimits.Defaults` is a mutable static field, and its values are marked
+- `JointLimits.Defaults` is a static readonly field, and its angle values are marked
   in code as ballpark estimates. Nothing in this project checks a posture
-  against them; only `ApplyForJointAngleRanges` reads them.
+  against the angle limits; only `ApplyForJointAngleRanges` reads them.
+  `MaydayRobotFactory` reads `SpeedMax`.
 - `DefaultMaydayStructure` takes gravity as straight down the thorax Z axis and
   the thorax rotation as `Q.Unit`; there is no accelerometer input.
 

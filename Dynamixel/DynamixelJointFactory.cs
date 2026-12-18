@@ -3,6 +3,7 @@ using RobotDomain.Time;
 using RobotDomain.Geometry;
 using RobotDomain.Motion;
 using RobotDomain.Structures;
+using UnitsNet;
 
 namespace Dynamixel;
 
@@ -24,6 +25,7 @@ public class DynamixelJointFactory(JointDriver jointDriver) : JointFactory, IDis
     }
     
     public static Eff<DynamixelJointFactory> Create(
+        RotationalSpeed velocityLimit,
         CancellationTokenSource cancellationTokenSource, 
         TimeProvider timeProvider,
         FatalErrorHandler fatalErrorHandler)
@@ -31,18 +33,19 @@ public class DynamixelJointFactory(JointDriver jointDriver) : JointFactory, IDis
         var communicationBusEff = NativeSerialPortCommunicationBus.CreateInitialized();
         
         return communicationBusEff.Map(communicationBus => 
-            Create(communicationBus, cancellationTokenSource, timeProvider, fatalErrorHandler));
+            Create(communicationBus, velocityLimit, cancellationTokenSource, timeProvider, fatalErrorHandler));
     }
 
     static DynamixelJointFactory Create(
         CommunicationBus communicationBus, 
+        RotationalSpeed velocityLimit,
         CancellationTokenSource cancellationTokenSource, 
         TimeProvider timeProvider,
         FatalErrorHandler fatalErrorHandler)
     {
         JointStateCacheDictImpl jointStateCache = new();
 
-        Driver driver = new(communicationBus);
+        Driver driver = new(communicationBus, velocityLimit);
 
         var jointDriver = new PeriodicallyBatchedJointDriver(
             driver, 
