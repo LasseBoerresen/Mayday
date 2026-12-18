@@ -61,6 +61,7 @@ File: `MaydayLegTests.cs`.
 | `GivenLegIdLeftFront_WhenCreateLegWithId_ThenCallsJointFactoryWithIds1And2And3` | `MaydayLegFactory.CreateLeg(LeftFront)` asks the `JointFactory` for joint ids 1, 2 and 3. |
 | `GivenLegIdRightBack_WhenCreateLegWithId_ThenCallsJointFactoryWithIds16And17And18` | `CreateLeg(RightBack)` asks for joint ids 16, 17 and 18. |
 | `GivenMockJointFactory_WhenCreateAll_ThenReturns6Legs` | `CreateAll()` returns six legs. |
+| `GivenQuarterRevolutionStep_WhenApplyForJointAngleRanges_ThenVisitsGridInsideDefaultJointLimits` | With a 0.25 rev step, `ApplyForJointAngleRanges` visits 16 postures, starting at the minimum of each joint in `JointLimits.Defaults` and staying inside the limits. |
 | `GivenLegWithJointsAtZero_WhenGetLinkTransform_ThenReturnsExpected` | Theory, 7 links: the left center echo leg's link transforms at zero joints, data from `TestObjectFactory`. |
 | `GivenLegWithJointsAtZeroButFirstAt0_25_WhenGetLinkTransform_ThenReturnsExpected` | Theory, 7 links: transforms with the coxa at 0.25 revolutions. |
 | `GivenStraightLeg__WhenGetLinkTransform__ThenReturnsExpected` | Theory, 7 links: transforms in `MaydayLegPosture.Straight`. |
