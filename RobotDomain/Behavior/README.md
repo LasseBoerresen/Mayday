@@ -65,7 +65,7 @@ Do not reach devices or the console directly from a behavior; take them through 
 
 ## Related ADRs
 
-[Stable abstractions](../../docs/adr/0001-stable-robot-abstractions.md).
+[Stable abstractions](../../docs/adr/0001-stable-robot-abstractions.md), [behaviors stop gracefully](../../docs/adr/0019-behaviors-stop-gracefully.md).
 
 ## Related Findings
 

@@ -7,16 +7,29 @@ using Mayday.DataAccess;
 using Mayday.Robots;
 using Mayday.Robots.Base;
 
-Main().Run(Runtime.New())
+var robot = CreateRobotEff<Runtime>(TimeProvider.System)
+    .Run()
     .ThrowIfFail();
-        
-static Eff<Runtime, Unit> Main()
-{
-    var timeProvider = TimeProvider.System;
 
-    return CreateRobotEff<Runtime>(timeProvider)
-        .Map(may => may.Start());
+// The first Ctrl+C stops gracefully, within 2 s; a second one, during that wait, cancels the robot's loops at once.
+var ctrlCPressed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+Console.CancelKeyPress += (_, e) =>
+{
+    e.Cancel = true;
+    if (!ctrlCPressed.TrySetResult())
+        robot.StopNow();
+};
+
+var startTask = Task.Run(robot.Start);
+if (await Task.WhenAny(startTask, ctrlCPressed.Task) == ctrlCPressed.Task)
+{
+    await robot.StopAsync(TimeSpan.FromSeconds(2));
+    return 0;
 }
+
+// Start ended by itself: rethrows its exception, if any, so the process fails.
+await startTask;
+return 0;
 
 static Eff<MaydayRobot> CreateRobotEff<RT>(
     TimeProvider timeProvider)

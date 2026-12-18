@@ -7,6 +7,8 @@ namespace (test namespace `MaydayTests.Unit.Robots`). The one test builds the ef
 that creates a Mayday robot with the sway behavior but never runs it, so it
 checks little.
 
+The stop tests of `MaydayRobot` are in [Base](./Base/README.md).
+
 ## Interface
 
 ### `MaydayDayRobotFactoryTests`
