@@ -35,8 +35,9 @@ from [Robots/Base](Robots/Base/README.md).
 |---|---|
 | `GivenMayWithTerminalPostureBehaviorController_WhenStartThenSleepThenStop_ThenSucceeds` (`[PhysicalRobotFact]`) | `CreateWithTerminalPostureBehaviorController` with an empty `TestTerminal`, `Start` on a background task, 0.5 s wait, `Stop`: no exception reaches the test. |
 | `GivenMayWithBabyLegsBehaviorController_WhenStartThenSleepThenStop_ThenSucceeds` (`[PhysicalRobotFact]`) | The same with `CreateWithBabyLegsBehaviorController`. |
+| `GivenMayWithSwayBehavior_WhenStartThenSleepThenStop_ThenSucceeds` (`[PhysicalRobotFact]`) | The same with `CreateWithSwayBehavior`: the stop comes during the wake-up's first posture, so the robot only starts toward sitting. |
 
-Neither has an assertion: an exception thrown inside the background `Start`
+None has an assertion: an exception thrown inside the background `Start`
 is not observed by the test.
 
 ### `RotationDirectionOnRobotTests`
