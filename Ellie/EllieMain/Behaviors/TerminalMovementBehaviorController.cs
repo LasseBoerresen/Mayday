@@ -20,7 +20,8 @@ public class TerminalMovementBehaviorController(
 
     protected override void SleepBehavior()
     {
-        throw new NotImplementedException();
+        ExecuteCommand(MovementCommand.Brake);
+        ExecuteCommand(MovementCommand.StraightenUp);
     }
 
     protected override void ExecuteCommand(MovementCommand command)

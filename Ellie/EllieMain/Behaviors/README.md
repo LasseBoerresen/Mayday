@@ -12,6 +12,8 @@ Interpret terminal movement commands as Ellie planner requests.
 
 Manual command selection and cancellation.
 
+**Sleep:** `TerminalMovementBehaviorController`'s sleep runs its `Brake` and then its `StraightenUp` command, both no-ops today, so it does not throw.
+
 Planned, not implemented: a remote-control controller driven by a gamepad or a
 keyboard, as another behavior controller beside the terminal one
 ([vision](../../VISION.md#can-be-remote-controlled)).
