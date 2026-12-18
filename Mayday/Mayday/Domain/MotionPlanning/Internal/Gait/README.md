@@ -56,6 +56,20 @@ typed values.
 | `Twist`, `Acceleration` | The twist now and how fast it changes (`TwistAcceleration`: x and y as `Acceleration`, yaw as `RotationalAcceleration`); past the duration, exactly the target with zero acceleration. |
 | `Target`, `Duration`, `Elapsed`, `IsAtRest` | Where it heads, how long the ramp lasts and has run (`Elapsed` stops at `Duration`), and whether it rests at a zero target. |
 
+### `GroundMotion`
+
+How a ground point moves as seen from the body walking at a twist: the body
+moves by the twist, so a fixed floor point moves by its inverse, along a
+circle when turning. File: `GroundMotion.cs`.
+
+| Member | What it does |
+|---|---|
+| `Moved(groundPoint, twist, duration)` | The point after the body walked at `twist` for `duration`, in closed form. One move equals many short ones. |
+| `Drift(groundPoint, twist)`, `DriftSpeed(…)` | The point's velocity, (−vx + ωy, −vy − ωx), and its size. |
+| `CentreOfRotation(twist)` | The one point that does not drift, (−vy/ω, vx/ω); none without a turn. |
+| `March(start, twist, step)` | The points along the drift path every `step` of arc, lazily and without end; empty when the point does not drift. |
+| `Reversed(twist)` | The opposite twist, whose drift path runs backward. |
+
 ## Invariants
 
 - Every type is immutable and clock-free; a `TimeSpan` passed in is the only

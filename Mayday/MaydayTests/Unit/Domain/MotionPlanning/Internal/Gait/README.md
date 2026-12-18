@@ -33,6 +33,19 @@ values in, values out: no clock, legs or real posture map. `LegRegions` and
 | `GivenRampAtItsTarget_WhenNextWithTheSameTarget_ThenKeepsThePlan` | An unchanged target keeps the ramp. |
 | `GivenRestingRamp_WhenRead_ThenIsAtRestAtZeroTwist` | `AtRest`. |
 
+### `GroundMotionTests`
+
+| Test | What it checks |
+|---|---|
+| `GivenPureTurn_WhenMoved_ThenKeepsTheDistanceFromTheOriginAndTurnsTheOtherWay` | A turn in place. |
+| `GivenZeroYaw_WhenMoved_ThenMovesStraightBackAgainstTheTwist` | A straight walk. |
+| `GivenTwist_WhenMovedOnceForOneSecond_ThenEqualsTwentyMovesOf50Ms` | One move equals many. |
+| `GivenSixFeet_WhenMoved1200Ticks_ThenTheirDistancesStayWithin1Micrometre` | No drift of the feet's shape over a minute of ticks. |
+| `GivenPointAndTwist_WhenDrift_ThenIsMinusVxMinusOmegaYAndVyPlusOmegaX` (theory) | The drift formula. |
+| `GivenTurningTwist_WhenCentreOfRotation_ThenIsTheOnePointThatDoesNotDrift` | The centre of rotation. |
+| `GivenStraightTwist_WhenMarch_ThenStepsAlongTheDriftEveryStep`, `GivenTurn_WhenMarch_ThenStaysOnItsCircleAtEqualSteps`, `GivenNoDrift_WhenMarch_ThenIsEmpty` | Marching. |
+| `GivenTwist_WhenReversed_ThenMovingForwardThenReversedReturnsToTheStart` | `Reversed`. |
+
 ## Invariants
 
 - Tolerances are tight (1e-9 or below) where the result is exact algebra, and
