@@ -2,10 +2,8 @@ using System.Text;
 using JetBrains.Annotations;
 using Mayday.Domain;
 using Mayday.Domain.Components;
-using Mayday.Domain.Internal;
 using Mayday.Domain.MotionPlanning;
 using RobotDomain.Geometry;
-using RobotDomain.Structures;
 using UnitsNet;
 using Xunit;
 using Xunit.Abstractions;
@@ -22,9 +20,6 @@ namespace MaydayTests.Integration.Domain.MotionPlanning;
 public class StepRoomTests(ITestOutputHelper output)
 {
     static readonly LegPostureByPositionMap LeftLegMap = MaydayTestObjectMother.DefaultLegPostureByPositionMap;
-
-    // Right legs look up the left-leg map mirrored in Y, as MaydayLegFactory gives it to them (ADR 0013).
-    static readonly LegPostureByPositionMap RightLegMap = new MirroredInYLegPostureByPositionMap(LeftLegMap);
 
     // Inward filters until postures are kept clear of the body (MAY-76). A femur folded down past -0.25 rev can hit
     // the body (knowledge/root-causes/rear-femur-hits-body.md). Without the outward filter, every leg's coverage
@@ -84,7 +79,9 @@ public class StepRoomTests(ITestOutputHelper output)
             + string.Join(", ", cramped.Select(d => $"{d.Key} {d.Value.Radius.Centimeters:F2} cm")));
     }
 
-    static LegPostureByPositionMap MapFor(MaydayLegId legId) => legId.Side == Side.Left ? LeftLegMap : RightLegMap;
+    // Each leg looks up the left-leg map as MaydayLegFactory gives it, mirrored in Y for right legs (ADR 0013).
+    static LegPostureByPositionMap MapFor(MaydayLegId legId) =>
+        MirroredInYLegPostureByPositionMap.ForLeg(legId, LeftLegMap);
 
     static bool IsCovered(MaydayLegId legId, Length x, Length y, Length groundBelowThorax)
     {

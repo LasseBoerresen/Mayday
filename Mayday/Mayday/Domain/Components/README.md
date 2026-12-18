@@ -32,8 +32,7 @@ part of the [planned namespace layout](../README.md#planned-namespace-layout).
 
 The leg IDs, the per-leg sets and the postures are about the components too,
 but nearly every type in the project uses them, so they fit a base namespace
-better (see the planned layout). `MotionPlanning` and `Internal` stay separate
-namespaces.
+better (see the planned layout). `MotionPlanning` stays a separate namespace.
 
 ## Public APIs
 

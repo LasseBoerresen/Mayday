@@ -3,7 +3,7 @@
 ## Overview
 
 Unit tests for the root types of [Mayday.Domain](../../../Mayday/Domain/README.md)
-and its `Internal` namespace (namespace `MaydayTests.Unit.Domain`): the
+(namespace `MaydayTests.Unit.Domain`): the
 structure, legs, leg factory and posture maps. Legs run on echo joints, fakes
 or Moq mocks, never on hardware.
 
@@ -81,6 +81,7 @@ File: `MirroredInYLegPostureByPositionMapTests.cs`.
 |---|---|
 | `GivenMap_WhenGetForTipPosition_ThenReturnsMapsPostureForPositionMirroredInY` | `MirroredInYLegPostureByPositionMap.GetFor` asks the wrapped (mocked) map for the position with Y negated and the same current posture, and returns its answer. |
 | `GivenMapCoveringAPosition_WhenCoversItsMirrorInY_ThenTrue` | `Covers` asks the wrapped (mocked) map about the position with Y negated: an unmirrored lookup would get the mock's default, false. |
+| `GivenLeftLegMap_WhenForLeg_ThenLeftLegsGetItAndRightLegsItsMirror` | Theory, 6 legs: `ForLeg` returns the left-leg map itself for a left leg, and for a right leg a map that looks up the mirror in Y. |
 
 ## Invariants
 

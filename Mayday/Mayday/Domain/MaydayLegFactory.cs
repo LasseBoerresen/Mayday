@@ -1,5 +1,4 @@
 ﻿using Mayday.Domain.Components;
-using Mayday.Domain.Internal;
 using RobotDomain.Geometry;
 using RobotDomain.Structures;
 using static RobotDomain.Structures.RotationDirection;
@@ -42,17 +41,18 @@ public class MaydayLegFactory(JointFactory jointFactory, LegPostureByPositionMap
         links.Add(Link.CreateTip);
         connections.Add(CrateTibiaToTipAttachment(links));
 
-        return new MaydayLeg(connections, links, LegPostureByPositionMapFor(legId));
+        // A reversed coxa makes the same joint values place the tip at the mirror in Y of where they place a left
+        // leg's tip, so the left-leg map serves the leg when asked for the mirror of its target (ADR 0013).
+        return new MaydayLeg(
+            connections, links, MirroredInYLegPostureByPositionMap.ForLeg(legId, legPostureByPositionMap));
     }
 
-    // A reversed coxa makes the same joint values place the tip at the mirror in Y of where they place a left leg's
-    // tip, so the left-leg map serves the leg when asked for the mirror of its target (ADR 0013).
-    LegPostureByPositionMap LegPostureByPositionMapFor(MaydayLegId legId) =>
-        CoxaRotationDirectionFor(legId) == Forward
-            ? legPostureByPositionMap
-            : new MirroredInYLegPostureByPositionMap(legPostureByPositionMap);
-
-    static RotationDirection CoxaRotationDirectionFor(MaydayLegId legId) => legId.Side == Left ? Forward : Reverse;
+    /// <summary>
+    /// Which way a leg's coxa turns: forward on left legs, reversed on right legs, which makes a right leg the mirror
+    /// image of a left one. The one place this is decided; the posture lookup follows it (ADR 0013).
+    /// </summary>
+    internal static RotationDirection CoxaRotationDirectionFor(MaydayLegId legId) =>
+        legId.Side == Left ? Forward : Reverse;
 
     Joint CreateCoxaMotorToCoxaJoint(MaydayLegId legId, List<Link> links)
     {
