@@ -1,0 +1,252 @@
+using JetBrains.Annotations;
+using Mayday.Domain;
+using Mayday.Domain.Components;
+using Mayday.Domain.MotionPlanning;
+using Mayday.Domain.MotionPlanning.Internal.Gait;
+using RobotDomain.Geometry;
+using TestSupport;
+using UnitsNet;
+using Xunit;
+
+namespace MaydayTests.Unit.Domain.MotionPlanning.Internal.Gait;
+
+[TestSubject(typeof(LegRegions))]
+public class LegRegionsTests
+{
+    static readonly double Cell = LegRegions.CellSize.Meters;
+    static readonly WalkingParameters Parameters = WalkingParameters.Default;
+
+    // The left centre leg reaches a box in its own frame, with its femur folded beyond x = 0.22 m. Coverage is then
+    // cells 4 to 14 in x (from 6 cm beyond the mount), -6 to 6 in y and -10 to 0 in z (cells the box covers in
+    // part); the hard region, cells the box covers whole with their faces in coverage, 5 to 13, -5 to 5 and -9 to -1;
+    // the soft region (1 cm margin) one cell less. The box ends inside cell 6 in y (at 6.4 cells).
+    static readonly LegRegions BoxRegions = LegRegions.Build(new BoxReach(MaydayLegId.LeftCenter));
+
+    // The left centre leg faces +y: its frame's x is the thorax's y less 0.1 m, its frame's y the thorax's -x.
+    static readonly Transform LeanAtCellMinus4 = Transform.FromXyz(new Xyz(0, 0, 4 * Cell));
+
+    static Xyz AtCell(double i, double j, double k) => new(i * Cell, j * Cell, k * Cell);
+
+    static Twist Sideways(double centimetersPerSecond) =>
+        new(new XyzSpeed(Speed.Zero, Speed.FromCentimetersPerSecond(centimetersPerSecond), Speed.Zero), RpySpeed.Zero);
+
+    public record PointInput(
+        TestId Id, MaydayLegId LegId, Xyz LegFramePoint, bool InCoverageExpected, bool InHardExpected)
+    {
+        public override string ToString() => Id;
+    }
+
+    public static TheoryData<PointInput> DataFor_GivenBoxReach_WhenAskedAboutAPoint_ThenAppliesTheFiltersAndErosion() =>
+    [
+        new("deep inside", MaydayLegId.LeftCenter, AtCell(9, 0, -4), InCoverageExpected: true, InHardExpected: true),
+        new("nearest the mount, in coverage", MaydayLegId.LeftCenter, AtCell(4, 0, -4), true, false),
+        new("too near the mount", MaydayLegId.LeftCenter, AtCell(3, 0, -4), false, false),
+        new("folded femur", MaydayLegId.LeftCenter, AtCell(15, 0, -4), false, false),
+        new("outermost covered layer", MaydayLegId.LeftCenter, AtCell(14, 0, -4), true, false),
+        new("first hard layer", MaydayLegId.LeftCenter, AtCell(13, 6 - 1, -1), true, true),
+        new("outside the map", MaydayLegId.LeftCenter, AtCell(9, 8, -4), false, false),
+        new("rounds to the nearest cell", MaydayLegId.LeftCenter, AtCell(4.6, 0.4, -3.6), true, true),
+        new("near the mount within its cell", MaydayLegId.LeftCenter, AtCell(3.7, 0, -4), false, false),
+        new("edge cell, the half beyond the box", MaydayLegId.LeftCenter, AtCell(9, 6.45, -4), false, false),
+        new("edge cell, the half inside the box", MaydayLegId.LeftCenter, AtCell(9, 5.7, -4), true, false),
+        new("outside the box", MaydayLegId.LeftCenter, AtCell(9, 0, 20), false, false),
+        new("another leg", MaydayLegId.LeftFront, AtCell(9, 0, -4), false, false),
+    ];
+
+    [Theory]
+    [MemberData(nameof(DataFor_GivenBoxReach_WhenAskedAboutAPoint_ThenAppliesTheFiltersAndErosion))]
+    public void GivenBoxReach_WhenAskedAboutAPoint_ThenAppliesTheFiltersAndErosion(PointInput input)
+    {
+        // Given
+        var regions = BoxRegions;
+
+        // When
+        var (inCoverage, inHard) = (
+            regions.InCoverage(input.LegId, input.LegFramePoint),
+            regions.InHard(input.LegId, input.LegFramePoint));
+
+        // Then
+        Assert.Equal((input.InCoverageExpected, input.InHardExpected), (inCoverage, inHard));
+    }
+
+    public record ClearanceInput(TestId Id, Xyz LegFramePoint, double ClearanceExpectedCells)
+    {
+        public override string ToString() => Id;
+    }
+
+    public static TheoryData<ClearanceInput> DataFor_GivenBoxReach_WhenClearance_ThenIsTheDistanceToTheNearestCellOutside() =>
+    [
+        new("deep inside: 4 cells below the top", AtCell(9, 0, -4), ClearanceExpectedCells: 3.5),
+        new("top layer", AtCell(9, 0, -1), ClearanceExpectedCells: 0.5),
+        new("first hard layer", AtCell(5, 0, -4), ClearanceExpectedCells: 0.5),
+        new("diagonal to a corner", AtCell(5, 5, -1), ClearanceExpectedCells: 0.5),
+        new("not hard", AtCell(4, 0, -4), ClearanceExpectedCells: 0),
+        new("outside the box", AtCell(30, 0, -4), ClearanceExpectedCells: 0),
+    ];
+
+    [Theory]
+    [MemberData(nameof(DataFor_GivenBoxReach_WhenClearance_ThenIsTheDistanceToTheNearestCellOutside))]
+    public void GivenBoxReach_WhenClearance_ThenIsTheDistanceToTheNearestCellOutside(ClearanceInput input)
+    {
+        // Given
+        var regions = BoxRegions;
+
+        // When
+        var clearance = regions.Clearance(MaydayLegId.LeftCenter, input.LegFramePoint);
+
+        // Then
+        Assert.Equal(input.ClearanceExpectedCells * Cell, clearance.Meters, 1e-12);
+    }
+
+    [Fact]
+    public void GivenReachOverlappingForEveryLeg_WhenBuild_ThenTheLegWithTheNearerMountGetsThePoint()
+    {
+        // Given
+        var regions = LegRegions.Build(new BoxReach(Leg: null));
+        var thoraxPoint = new Xyz(0.09, 0.17, -0.08);
+
+        // When
+        var front = regions.InCoverage(MaydayLegId.LeftFront, thoraxPoint.ViewedFrom(MaydayLegId.LeftFront));
+        var centre = regions.InCoverage(MaydayLegId.LeftCenter, thoraxPoint.ViewedFrom(MaydayLegId.LeftCenter));
+
+        // Then
+        Assert.True(front, "The left front leg, whose mount is nearer, should keep the point.");
+        Assert.False(centre, "The left centre leg should leave the point to the left front leg.");
+    }
+
+    [Fact]
+    public void GivenAHoleAtADiagonalNeighbour_WhenInHard_ThenTheCellIsCoveredButNotHard()
+    {
+        // Given
+        var regions = LegRegions.Build(new BoxReach(MaydayLegId.LeftCenter, Hole: (10, 1, -3)));
+
+        // When
+        var (inCoverage, inHard) = (
+            regions.InCoverage(MaydayLegId.LeftCenter, AtCell(9, 0, -4)),
+            regions.InHard(MaydayLegId.LeftCenter, AtCell(9, 0, -4)));
+
+        // Then
+        Assert.True(inCoverage, "The cell's centre should still be covered.");
+        Assert.False(inHard, "The cell's points toward the hole are not covered, so it should not be hard.");
+        Assert.True(regions.InHard(MaydayLegId.LeftCenter, AtCell(7, -2, -6)), "A cell away from the hole stays hard.");
+    }
+
+    public record TravelInput(TestId Id, double GroundY, Twist Twist, double SoftTravelExpectedCm, double HardTravelExpectedCm)
+    {
+        public override string ToString() => Id;
+    }
+
+    // The foot at leg-frame x = groundY - 0.1 m drifts toward the mount when walking left. The soft region spans x
+    // cells 6 to 12, the hard region 5 to 13; a point leaves them past their cells' outer halves.
+    public static TheoryData<TravelInput> DataFor_GivenFootInTheBox_WhenTravel_ThenIsHowFarItDriftsInsideTheRegion() =>
+    [
+        new("toward the mount", GroundY: 0.24, Twist: Sideways(3), SoftTravelExpectedCm: 5.0, HardTravelExpectedCm: 6.5),
+        new("away from the mount", GroundY: 0.24, Twist: Sideways(-3), SoftTravelExpectedCm: 5.5, HardTravelExpectedCm: 7.0),
+        new("no drift", GroundY: 0.24, Twist: Twist.Zero, SoftTravelExpectedCm: 50, HardTravelExpectedCm: 50),
+        new("outside the soft region", GroundY: 0.18, Twist: Sideways(3), SoftTravelExpectedCm: 0, HardTravelExpectedCm: 0.5),
+    ];
+
+    [Theory]
+    [MemberData(nameof(DataFor_GivenFootInTheBox_WhenTravel_ThenIsHowFarItDriftsInsideTheRegion))]
+    public void GivenFootInTheBox_WhenTravel_ThenIsHowFarItDriftsInsideTheRegion(TravelInput input)
+    {
+        // Given
+        var foot = new Xyz(0, input.GroundY, 0);
+
+        // When
+        var soft = BoxRegions.RemainingTravel(MaydayLegId.LeftCenter, foot, input.Twist, LeanAtCellMinus4, Parameters);
+        var hard = BoxRegions.HardTravel(MaydayLegId.LeftCenter, foot, input.Twist, LeanAtCellMinus4);
+
+        // Then
+        Assert.Equal(input.SoftTravelExpectedCm, soft.Centimeters, 1e-9);
+        Assert.Equal(input.HardTravelExpectedCm, hard.Centimeters, 1e-9);
+    }
+
+    [Theory]
+    [InlineData(0.02, 3.0)]
+    [InlineData(-0.02, 7.0)]
+    public void GivenThoraxShiftedTowardOrAwayFromTheLeg_WhenRemainingTravelTowardTheMount_ThenIsShorterOrLonger(
+        double shiftTowardTheLegMeters, double travelExpectedCm)
+    {
+        // Given
+        var foot = new Xyz(0, 0.24, 0);
+        var lean = LeanAtCellMinus4 with { Xyz = LeanAtCellMinus4.Xyz + new Xyz(0, shiftTowardTheLegMeters, 0) };
+
+        // When
+        var travel = BoxRegions.RemainingTravel(MaydayLegId.LeftCenter, foot, Sideways(3), lean, Parameters);
+
+        // Then
+        Assert.Equal(travelExpectedCm, travel.Centimeters, 1e-9);
+    }
+
+    public record MaxStepInput(TestId Id, double GroundY, Twist Twist, double MaxStepExpectedCm)
+    {
+        public override string ToString() => Id;
+    }
+
+    public static TheoryData<MaxStepInput> DataFor_GivenFootprint_WhenMaxStep_ThenIsTwiceTheShorterTravelCapped() =>
+    [
+        new("near the mount: twice the 3 cm toward it", GroundY: 0.22, Twist: Sideways(3), MaxStepExpectedCm: 6),
+        new("same both ways", GroundY: 0.22, Twist: Sideways(-3), MaxStepExpectedCm: 6),
+        new("room for more: capped at 8 cm", GroundY: 0.24, Twist: Sideways(3), MaxStepExpectedCm: 8),
+        new("no drift: capped at 8 cm", GroundY: 0.22, Twist: Twist.Zero, MaxStepExpectedCm: 8),
+    ];
+
+    [Theory]
+    [MemberData(nameof(DataFor_GivenFootprint_WhenMaxStep_ThenIsTwiceTheShorterTravelCapped))]
+    public void GivenFootprint_WhenMaxStep_ThenIsTwiceTheShorterTravelCapped(MaxStepInput input)
+    {
+        // Given
+        var footprint = new Xyz(0, input.GroundY, 0);
+
+        // When
+        var maxStep = BoxRegions.MaxStep(MaydayLegId.LeftCenter, footprint, input.Twist, LeanAtCellMinus4, Parameters);
+
+        // Then
+        Assert.Equal(input.MaxStepExpectedCm, maxStep.Centimeters, 1e-9);
+    }
+
+    [Fact]
+    public void GivenPostureMapReach_WhenForTwice_ThenBuildsOnceForThatMap()
+    {
+        // Given
+        var map = new EmptyMap();
+
+        // When
+        var first = LegRegions.For(new PostureMapLegReach(map));
+        var second = LegRegions.For(new PostureMapLegReach(map));
+
+        // Then
+        Assert.Same(first, second);
+        Assert.NotSame(first, LegRegions.For(new PostureMapLegReach(new EmptyMap())));
+        Assert.False(first.InCoverage(MaydayLegId.LeftCenter, AtCell(9, 0, -4)));
+    }
+
+    // Reaches a box in the leg frame, for one leg or for every leg, with its femur folded beyond x = 0.22 m. A hole,
+    // given in cells, leaves out the points within 0.6 cells of it, as a missing map cell leaves out every point
+    // whose own or nearest neighbour cell it is.
+    sealed record BoxReach(MaydayLegId? Leg, (double I, double J, double K)? Hole = null) : LegReach
+    {
+        public bool Covers(MaydayLegId legId, Xyz legFrameTip) =>
+            (Leg is null || legId == Leg)
+            && legFrameTip.X.Meters is >= 0.0 and <= 0.25
+            && Math.Abs(legFrameTip.Y.Meters) <= 0.1
+            && legFrameTip.Z.Meters is >= -0.15 and <= 0.0
+            && !NearHole(legFrameTip);
+
+        bool NearHole(Xyz tip) =>
+            Hole is var (i, j, k)
+            && Math.Max(Math.Abs(tip.X.Meters / Cell - i), Math.Max(Math.Abs(tip.Y.Meters / Cell - j), Math.Abs(tip.Z.Meters / Cell - k)))
+            < 0.6;
+
+        public MaydayLegPosture PostureFor(MaydayLegId legId, Xyz legFrameTip, MaydayLegPosture startingPosture) =>
+            legFrameTip.X.Meters > 0.22 ? MaydayLegPosture.Sitting : MaydayLegPosture.Standing;
+    }
+
+    sealed class EmptyMap : LegPostureByPositionMap
+    {
+        public MaydayLegPosture GetFor(Xyz tipPosition, MaydayLegPosture currentPosture) => currentPosture;
+
+        public bool Covers(Xyz tipPosition) => false;
+    }
+}

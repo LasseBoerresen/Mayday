@@ -124,6 +124,42 @@ below `LowestSafeFemurAngle` is replaced by the one looked up from
 `MaydayLegPosture.Standing`, so coverage and walking agree. Files:
 `LegReach.cs`, `PostureMapLegReach.cs`.
 
+### `LegRegions`
+
+Where each leg can put its foot, per leg on a grid of 1/64 m cells in the
+leg's own frame, built once from a `LegReach` (`Build`) or taken from a cache
+per posture map (`For`). Building the default map's regions takes about 9 s.
+File: `LegRegions.cs`.
+
+A posture map covers a point when it holds the point's cell and the neighbour
+cell nearest the point. So the reach is asked once per cell and neighbour, at
+a point inside the cell toward that neighbour, and each cell remembers toward
+which of its 26 neighbours it is covered.
+
+- **Coverage**: cells whose centre lies at least 6 cm beyond the mount along
+  the leg's outward direction, that the reach covers toward some neighbour,
+  with a femur at `LowestSafeFemurAngle` or above at the centre, and that no
+  leg whose mount is nearer (seen from above in the thorax frame) also
+  reaches. `InCoverage` of a point also needs the point itself 6 cm beyond
+  the mount and the reach covering it toward its nearest neighbour, so it
+  answers as the reach would at that point.
+- **Hard region**: coverage cells covered toward all 26 neighbours, so every
+  point in them is covered, whose six face neighbours are in coverage.
+- **Clearance**: from a hard cell's centre to the nearest edge of a non-hard
+  cell.
+- **Soft region**: hard cells with a clearance of at least `SoftRegionMargin`.
+
+The grid spans 50 cm in x and y around the mount and from 20 cm below it to
+5 cm above; a point is looked up at its nearest cell centre, and one outside
+the grid is in no region.
+
+| Member | What it does |
+|---|---|
+| `InCoverage(legId, legFramePoint)`, `InHard(…)`, `Clearance(…)` | Grid reads. |
+| `RemainingTravel(legId, groundPoint, twist, lean, parameters)` | Marches the point along its drift path every 0.5 cm (`TravelStep`), seen from the leg through `lean`, until it leaves the soft region: zero when it starts outside, `TravelLimit` (50 cm) when it does not drift or does not leave. |
+| `HardTravel(legId, groundPoint, twist, lean)` | The same to the hard region's edge. |
+| `MaxStep(legId, footprint, twist, lean, parameters)` | Twice the smaller of the soft travel forward and backward, at most `MaxStepLength`. |
+
 ## Invariants
 
 - Every type is immutable and clock-free; a `TimeSpan` passed in is the only
@@ -138,3 +174,4 @@ below `LowestSafeFemurAngle` is replaced by the one looked up from
 ## Verification
 
 - Unit: [`MaydayTests/Unit/Domain/MotionPlanning/Internal/Gait`](../../../../../MaydayTests/Unit/Domain/MotionPlanning/Internal/Gait/README.md).
+- Integration, on the default posture map: [`MaydayTests/Integration/Domain/MotionPlanning/Internal/Gait`](../../../../../MaydayTests/Integration/Domain/MotionPlanning/Internal/Gait/README.md).

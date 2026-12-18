@@ -85,6 +85,22 @@ values in, values out: no clock, legs or real posture map. `LegRegions` and
 | `GivenMapWithAFoldedAndAnUprightConfiguration_WhenPostureForFromAFoldedStart_ThenIsTheUprightOne` | A folded femur is never returned where an upright posture exists. |
 | `GivenMapWithAnUprightConfiguration_WhenPostureFor_ThenIsTheOneClosestToTheStart` | Otherwise the lookup from the starting posture. |
 
+### `LegRegionsTests`
+
+On a fake reach covering a box in each leg's frame, with its femur folded
+beyond x = 0.22 m (comment in the class).
+
+| Test | What it checks |
+|---|---|
+| `GivenBoxReach_WhenAskedAboutAPoint_ThenAppliesTheFiltersAndErosion` (theory) | The outward filter at the cell and at the point, the femur filter, erosion, nearest-cell rounding, a cell the box ends inside (the half beyond the box is not covered), the grid's bounds and the per-leg grids. |
+| `GivenBoxReach_WhenClearance_ThenIsTheDistanceToTheNearestCellOutside` (theory) | Clearance. |
+| `GivenAHoleAtADiagonalNeighbour_WhenInHard_ThenTheCellIsCoveredButNotHard` | A cell whose points toward a missing diagonal neighbour are not covered stays in coverage but leaves the hard region. |
+| `GivenReachOverlappingForEveryLeg_WhenBuild_ThenTheLegWithTheNearerMountGetsThePoint` | The overlap share. |
+| `GivenFootInTheBox_WhenTravel_ThenIsHowFarItDriftsInsideTheRegion` (theory) | Soft and hard travel toward and away from the mount, without drift, and from outside the soft region. |
+| `GivenThoraxShiftedTowardOrAwayFromTheLeg_WhenRemainingTravelTowardTheMount_ThenIsShorterOrLonger` | The lean moves the region. |
+| `GivenFootprint_WhenMaxStep_ThenIsTwiceTheShorterTravelCapped` (theory) | `MaxStep`. |
+| `GivenPostureMapReach_WhenForTwice_ThenBuildsOnceForThatMap` | The cache per map. |
+
 ## Invariants
 
 - Tolerances are tight (1e-9 or below) where the result is exact algebra, and
