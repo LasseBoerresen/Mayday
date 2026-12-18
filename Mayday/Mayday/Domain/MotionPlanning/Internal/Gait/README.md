@@ -70,6 +70,13 @@ circle when turning. File: `GroundMotion.cs`.
 | `March(start, twist, step)` | The points along the drift path every `step` of arc, lazily and without end; empty when the point does not drift. |
 | `Reversed(twist)` | The opposite twist, whose drift path runs backward. |
 
+### `StepLength`
+
+The step length for a drift speed: growing toward the longest step the leg
+has room for along L·v / (v + `VHalf`), raised to `MinimumStep` when the room
+allows, and never above the room, even below the minimum; zero when the foot
+does not drift. File: `StepLength.cs`.
+
 ## Invariants
 
 - Every type is immutable and clock-free; a `TimeSpan` passed in is the only
