@@ -40,6 +40,22 @@ caller uses. File: `MinimumJerk.cs`.
 | `End`, `DurationSeconds` | Where and when it ends. |
 | `Sample(timeSeconds)` | The state at that time; before zero, the start; at or after the duration, the end at rest. |
 
+### `TwistRamp`, `TwistAcceleration`
+
+Ramps the commanded twist toward its target with a minimum-jerk profile per
+axis, so the body accelerates smoothly. Immutable: each tick returns the next
+ramp. File: `TwistRamp.cs`. It keeps its per-axis state (x, y in m/s, yaw in
+rad/s, with two derivatives each) private as plain doubles, because
+re-planning needs the jerk and UnitsNet has no rotational jerk; it exposes only
+typed values.
+
+| Member | What it does |
+|---|---|
+| `AtRest` | At rest at a zero twist. |
+| `Next(target, tick, parameters)` | The ramp one tick later. An unchanged target keeps the plan; a changed one re-plans from the current state, so twist, acceleration and jerk stay continuous. A new plan lasts the longest of `MinRampDuration`, the linear change over `AverageLinearAcceleration` and the yaw change over `AverageAngularAcceleration`. |
+| `Twist`, `Acceleration` | The twist now and how fast it changes (`TwistAcceleration`: x and y as `Acceleration`, yaw as `RotationalAcceleration`); past the duration, exactly the target with zero acceleration. |
+| `Target`, `Duration`, `Elapsed`, `IsAtRest` | Where it heads, how long the ramp lasts and has run (`Elapsed` stops at `Duration`), and whether it rests at a zero target. |
+
 ## Invariants
 
 - Every type is immutable and clock-free; a `TimeSpan` passed in is the only
