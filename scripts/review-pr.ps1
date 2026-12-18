@@ -119,7 +119,8 @@ Look for, in order of importance:
 - Correctness bugs and missed edge cases.
 - Physical safety: weakened joint limits, velocity limits or other motion constraints; code or tests that could start
   or move real hardware (Mayday/Mayday, EllieMain, PhysicalRobotFact/PhysicalRobotTheory).
-- Physical quantities as bare numbers instead of UnitsNet types.
+- Physical quantities as bare numbers instead of UnitsNet types, outside the boundaries and the two exceptions (hot path,
+  quantity UnitsNet lacks) CLAUDE.md allows.
 - Architecture: dependencies pointing outward, robot-specific or hardware dependencies in RobotDomain or Generic,
   reaching into another namespace's Internal types, boundary changes without an ADR.
 - Tests: behavior changes without a test that fails against the old behavior; changed expectations in existing tests;
