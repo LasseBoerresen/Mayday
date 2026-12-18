@@ -52,4 +52,23 @@ public class MaydayRobotTests
         // Then
         // Succeeds
     }
+    
+    [PhysicalRobotFact]
+    void GivenMayWithSwayBehavior_WhenStartThenSleepThenStop_ThenSucceeds()
+    {
+        // Given
+        var may = TestObjectMother.MaydayRobotFactory
+            .CreateWithSwayBehavior(TimeProvider)
+            .RunUnsafe();
+
+        // When
+        Task.Run(may.Start);
+        
+        Thread.Sleep(TimeSpan.FromSeconds(0.5));
+
+        may.Stop();
+
+        // Then
+        // Succeeds
+    }
 }
