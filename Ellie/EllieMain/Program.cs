@@ -40,7 +40,8 @@ Ellie CreateEllie(CommunicationBus communicationBus)
     // TODO replace with Language.Ext.Runtime.TimeProvider to be more safe
     var timeProvider = TimeProvider.System;
     
-    Dynamixel.Driver driver = new(communicationBus);
+    // Mayday's joint speed limit, which Ellie had through the shared driver; not yet measured on Ellie.
+    Dynamixel.Driver driver = new(communicationBus, UnitsNet.RotationalSpeed.FromRevolutionsPerSecond(0.5));
     PeriodicallyBatchedWheelDriver wheelDriver = new(driver);
     DefaultEllieStructure structure = new(wheelDriver);
     

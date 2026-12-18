@@ -135,7 +135,7 @@ public class LeanManualTests
         using CancellationTokenSource jointsCts = new();
         using CancellationTokenSource trackingCts = new();
         using var jointFactory = DynamixelJointFactory
-            .Create(jointsCts, TimeProvider, new FailFastFatalErrorHandler())
+            .Create(JointLimits.Defaults.SpeedMax, jointsCts, TimeProvider, new FailFastFatalErrorHandler())
             .RunUnsafe();
         var structure = new MaydayStructureFactory(
                 new MaydayLegFactory(jointFactory, MaydayTestObjectMother.DefaultLegPostureByPositionMap))

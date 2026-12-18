@@ -16,7 +16,7 @@ public class MaydayRobotFactory(LegPostureByPositionMap LegPostureByPositionMap,
     public Eff<MaydayRobot> CreateWithTerminalPostureBehaviorController(Terminal terminal, TimeProvider timeProvider) 
     {
         CancellationTokenSource cts = new();
-        var jointFactoryEff = DynamixelJointFactory.Create(cts, timeProvider, fatalErrorHandler);
+        var jointFactoryEff = DynamixelJointFactory.Create(JointLimits.Defaults.SpeedMax, cts, timeProvider, fatalErrorHandler);
         
         return jointFactoryEff
             .Map(jointFactory => new MaydayLegFactory(jointFactory, LegPostureByPositionMap))
@@ -29,7 +29,7 @@ public class MaydayRobotFactory(LegPostureByPositionMap LegPostureByPositionMap,
     public Eff<MaydayRobot> CreateWithBabyLegsBehaviorController(TimeProvider timeProvider)
     {
         CancellationTokenSource cts = new();
-        var jointFactoryEff = DynamixelJointFactory.Create(cts, timeProvider, fatalErrorHandler);
+        var jointFactoryEff = DynamixelJointFactory.Create(JointLimits.Defaults.SpeedMax, cts, timeProvider, fatalErrorHandler);
         
         return jointFactoryEff
             .Map(jointFactory => new MaydayLegFactory(jointFactory, LegPostureByPositionMap))
@@ -44,7 +44,7 @@ public class MaydayRobotFactory(LegPostureByPositionMap LegPostureByPositionMap,
     public Eff<MaydayRobot> CreateWithSwayBehavior(TimeProvider timeProvider)
     {
         CancellationTokenSource cts = new();
-        var jointFactoryEff = DynamixelJointFactory.Create(cts, timeProvider, fatalErrorHandler);
+        var jointFactoryEff = DynamixelJointFactory.Create(JointLimits.Defaults.SpeedMax, cts, timeProvider, fatalErrorHandler);
         
         return jointFactoryEff
             .Map(jointFactory => new MaydayLegFactory(jointFactory, LegPostureByPositionMap))

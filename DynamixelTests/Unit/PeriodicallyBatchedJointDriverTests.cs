@@ -21,6 +21,7 @@ public class PeriodicallyBatchedJointDriverTests : IDisposable
     readonly TimeProvider _timeProvider = TimeProvider.System;
     readonly TimeSpan _updatePeriod = TimeSpan.FromMilliseconds(1);
     readonly RecordingFatalErrorHandler _fatalErrorHandler = new();
+    readonly RotationalSpeed _velocityLimit = RotationalSpeed.FromRevolutionsPerSecond(0.5);
 
     public PeriodicallyBatchedJointDriverTests()
     {
@@ -43,7 +44,7 @@ public class PeriodicallyBatchedJointDriverTests : IDisposable
             .Setup(pa => pa.Read(It.IsAny<Id>(), ControlRegister.HardwareErrorStatus))
             .Returns(0u);
 
-        Driver driver = new(_communicationBusMock.Object);
+        Driver driver = new(_communicationBusMock.Object, _velocityLimit);
         JointStateCacheDictImpl jointStateCache = new();
         
         _JointDriver = new PeriodicallyBatchedJointDriver(
@@ -72,7 +73,7 @@ public class PeriodicallyBatchedJointDriverTests : IDisposable
 
         // When
         using PeriodicallyBatchedJointDriver driver = new(
-            new Driver(failingBusMock.Object),
+            new Driver(failingBusMock.Object, _velocityLimit),
             new JointStateCacheDictImpl(),
             new CancellationTokenSource(),
             _timeProvider,
@@ -97,7 +98,7 @@ public class PeriodicallyBatchedJointDriverTests : IDisposable
         var answeringId = Id.FromBase(_id);
         RecordingFatalErrorHandler fatalErrorHandler = new();
         using PeriodicallyBatchedJointDriver driver = new(
-            new Driver(new NativeSerialPortCommunicationBus(port)),
+            new Driver(new NativeSerialPortCommunicationBus(port), _velocityLimit),
             new JointStateCacheDictImpl(),
             new CancellationTokenSource(),
             _timeProvider,

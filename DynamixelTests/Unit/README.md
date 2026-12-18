@@ -38,8 +38,8 @@ File: `DynamixelRotationalSpeedTests.cs`.
 
 ### `DriverTests`
 
-Checks what `Driver.Initialize` writes to the Drive Mode register, and when it
-reboots the actuator.
+Checks what `Driver.Initialize` writes to the Drive Mode and Profile Velocity
+registers, and when it reboots the actuator.
 File: `DriverTests.cs`.
 
 | Test | What it checks |
@@ -47,6 +47,7 @@ File: `DriverTests.cs`.
 | `GivenDriveMode_WhenInitializeWithRotationDirection_ThenWritesExpectedDriveMode` (theory, `TheoryData<TestInput>`) | Whatever Drive Mode the servo reports, `Initialize` writes `0b0001` for `RotationDirection.Reverse` and `0b0000` for `Forward` to `ControlRegister.DriveMode`, once: the direction bit is set and the time-based-profile and torque-on-goal bits are cleared. |
 | `GivenActuatorAnswersPing_WhenInitialize_ThenDoesNotReboot` | An actuator that answers its first ping is not rebooted. |
 | `GivenActuatorAnswersPingButReportsHardwareError_WhenInitialize_ThenRebootsBeforeEnablingTorque` | An actuator that answers its ping but reports a hardware error (overload) is rebooted, pinged, and only then gets torque enabled. |
+| `GivenDriver_WhenInitialize_ThenWritesVelocityLimitAsProfileVelocity` | With a 0.3 rev/s limit, `Initialize` writes 79 velocity steps (78.6 rounded up) to `ControlRegister.ProfileVelocity`, once. |
 | `GivenActuatorAnswersOnlyAfterSecondPingAfterReboot_WhenInitialize_ThenRebootsAndPingsUntilAnswerBeforeEnablingTorque` | An actuator that fails its ping is rebooted, pinged until it answers (here the second ping after the reboot), and only then gets torque enabled. Blocks about 0.4 s on the driver's real reboot wait and backoff. |
 
 ### `NativeSerialPortCommunicationBusTests`

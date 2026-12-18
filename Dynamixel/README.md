@@ -24,9 +24,10 @@ All types are in namespace `Dynamixel`.
 
 - `DynamixelJointFactory(JointDriver)` (`DynamixelJointFactory.cs`):
   `JointFactory`, `IDisposable`.
-  - `static Eff<DynamixelJointFactory> Create(CancellationTokenSource,
-    TimeProvider, FatalErrorHandler)`: opens the bus with
-    `NativeSerialPortCommunicationBus.CreateInitialized`, then wires a `Driver`,
+  - `static Eff<DynamixelJointFactory> Create(RotationalSpeed velocityLimit,
+    CancellationTokenSource, TimeProvider, FatalErrorHandler)`: opens the bus with
+    `NativeSerialPortCommunicationBus.CreateInitialized`, then wires a `Driver`
+    with the velocity limit,
     a `JointStateCacheDictImpl` and a `PeriodicallyBatchedJointDriver` into a
     factory. Fails with the bus's error when the port cannot be opened.
   - `New(Link parent, Link child, Transform passiveTransform, JointId,
@@ -43,12 +44,15 @@ All types are in namespace `Dynamixel`.
 
 ### Actuator driver
 
-- `Driver(CommunicationBus)` (`Driver.cs`): `ActuatorDriver` in actuator units.
+- `Driver(CommunicationBus, RotationalSpeed velocityLimit)` (`Driver.cs`):
+  `ActuatorDriver` in actuator units. The robot owns the velocity limit and
+  passes it in.
   - `Initialize(ActuatorId, RobotDomain.Structures.RotationDirection)`: reboots
     the actuator if `CommunicationBus.Ping` returns `false` or it reports a
     non-zero `HardwareErrorStatus` (logged, and logged again if the reboot does
     not clear it), disables
-    torque, writes `ProfileVelocity` (0.5 rev/s, rounded up to whole steps), the
+    torque, writes the velocity limit to `ProfileVelocity` (rounded up to whole
+    steps), the
     `DriveMode` direction bit, position P/I/D gains (500, 200, 4000) and
     `ReturnDelayTime` 0, then enables torque.
   - `ReadAngles(IEnumerable<ActuatorId>)`: one group read of `PresentPosition`;
@@ -111,7 +115,7 @@ All types are in namespace `Dynamixel`.
 - `StepAngle` (`StepAngle.cs`): `StepCenter` (2,048), `ToAngle(uint)`,
   `ToSteps(Angle)`.
 - `DynamixelRotationalSpeed(uint Value)` (`DynamixelRotationalSpeed.cs`):
-  `StepSize` (0.229 rpm), `Infinite` (0), `FromRotationalSpeed(RotationalSpeed)`,
+  `StepSize` (0.229 rpm), `FromRotationalSpeed(RotationalSpeed)`,
   which rounds up to the next step.
 - `RotationDirection(uint Value)` (`RotationDirection.cs`): `Forward` (0),
   `Reverse` (1), `FromDomain(RobotDomain.Structures.RotationDirection)`.
@@ -177,7 +181,7 @@ Keep native SDK calls within this adapter; higher-level code should use stable c
 
 `Driver.Initialize` sends the EEPROM writes (`DriveMode`, `ReturnDelayTime`) after the torque-disable write, and enables torque last. It does not check that torque is off: with `NativeSerialPortCommunicationBus` a failed torque-disable write is only logged, and the actuator can then reject the EEPROM writes, which is also only logged, so the stored direction stays unchanged without any error.
 
-The velocity limit stays finite (0.5 rev/s): `Driver` notes that a high or infinite limit made the motors reset on big movements.
+The velocity limit must stay finite: the actuator reads a `ProfileVelocity` of 0 as no limit. Mayday's limit, and why it is low, is `JointLimits.Defaults.SpeedMax` in `Mayday.Domain`.
 
 ## Side Effects
 

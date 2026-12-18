@@ -36,8 +36,10 @@ Every method returns an `Eff<MaydayRobot>`. Calling the method, before the
 effect runs:
 
 1. Creates a new `CancellationTokenSource`, which the robot will own.
-2. Calls `DynamixelJointFactory.Create(cts, timeProvider, fatalErrorHandler)`,
-   which already looks up the FTDI adapter (see Side Effects).
+2. Calls `DynamixelJointFactory.Create(JointLimits.Defaults.SpeedMax, cts,
+   timeProvider, fatalErrorHandler)`, which already looks up the FTDI adapter
+   (see Side Effects). The driver writes that joint speed limit to every
+   actuator.
 
 Running the effect then builds, in order:
 
