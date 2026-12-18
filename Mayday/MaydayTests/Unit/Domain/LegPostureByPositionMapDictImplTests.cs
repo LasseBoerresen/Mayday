@@ -3,6 +3,7 @@ using JetBrains.Annotations;
 using Mayday.Domain;
 using RobotDomain.Geometry;
 using TestSupport;
+using UnitsNet;
 using Xunit;
 
 namespace MaydayTests.Unit.Domain;
@@ -87,6 +88,41 @@ public class LegPostureByPositionMapDictImplTests
         // Then
         covered.Should().Be(input.CoveredExpected, input.Id);
     }
+
+    // Coarse steps keep these builds fast; the robot's map is built the same way at 1/192 rev.
+    static readonly Angle CoarseStep = Angle.FromRevolutions(1.0 / 16);
+
+    [Fact]
+    public void GivenCoarseStep_WhenBuildNew_ThenNoCellHoldsTwoPosturesThatReachItTheSameWay()
+    {
+        // When
+        var map = LegPostureByPositionMapDictImpl.BuildNew(CoarseStep);
+
+        // Then
+        var sameWay = map.Map
+            .SelectMany(cell => cell.Value.SelectMany((a, i) => cell.Value.Skip(i + 1).Select(b => (a, b))))
+            .Where(pair => MaxJointDifference(pair.a, pair.b) < Angle.FromRevolutions(0.05))
+            .ToList();
+        map.Map.Should().NotBeEmpty();
+        sameWay.Should().BeEmpty("each way of reaching a cell keeps one posture");
+    }
+
+    [Fact]
+    public void GivenHalfTheStep_WhenBuildNew_ThenKeepsEveryCellOfTheCoarserMapAndFillsMore()
+    {
+        // When
+        var coarse = LegPostureByPositionMapDictImpl.BuildNew(CoarseStep);
+        var fine = LegPostureByPositionMapDictImpl.BuildNew(CoarseStep / 2);
+
+        // Then
+        coarse.Map.Keys.Should().BeSubsetOf(fine.Map.Keys);
+        fine.Map.Count.Should().BeGreaterThan(coarse.Map.Count);
+    }
+
+    static Angle MaxJointDifference(MaydayLegPosture a, MaydayLegPosture b) =>
+        new[] { a.CoxaAngle - b.CoxaAngle, a.FemurAngle - b.FemurAngle, a.TibiaAngle - b.TibiaAngle }
+            .Select(d => d < Angle.Zero ? -d : d)
+            .Max();
 
     [Fact]
     public void GivenEchoLegFactory_WhenCreateEchoStructure_ThenSucceeds()
