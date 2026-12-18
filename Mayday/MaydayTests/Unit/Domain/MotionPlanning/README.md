@@ -3,7 +3,7 @@
 ## Overview
 
 Unit tests for `Stance`, the stance geometry, `ReachBudget`, the lean limit,
-and the tracking loop of `TrackingMaydayMotionPlanner`, of
+`WalkingParameters`, and the tracking loop of `TrackingMaydayMotionPlanner`, of
 [Mayday.Domain.MotionPlanning](../../../../Mayday/Domain/MotionPlanning/README.md)
 (namespace `MaydayTests.Unit.Domain.MotionPlanning`). They call the static
 `Stance` methods and a `ReachBudget` built with test limits directly: pure
@@ -68,6 +68,20 @@ Test data records nested in the class:
 
 Budgets are compared within 1e-5, because `Q` builds rotations in float
 precision.
+
+### `WalkingParametersTests`
+
+Checks the default walking parameters and the constructor's validation.
+File: `WalkingParametersTests.cs`.
+
+| Test | What it checks |
+|---|---|
+| `GivenDefault_WhenRead_ThenHoldsTheDesignsValues` | `Default` holds the values of the MAY-121 design's parameter table. |
+| `GivenThreeLegsInAirAndARatioJustAboveOne_WhenCreate_ThenIsValid` | With three legs in the air, a swing-to-drift ratio just above 6 / 3 − 1 is accepted. |
+| `GivenInvalidValue_WhenCreate_ThenThrows` (theory, 21 rows) | Each invalid value, one per row, throws `ArgumentOutOfRangeException` naming its parameter. |
+
+The nested `Values` record holds the defaults as plain values, so a row
+changes one with `with` and builds through the validating constructor.
 
 ### `TrackingMaydayMotionPlannerTests`
 
