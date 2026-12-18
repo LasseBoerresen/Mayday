@@ -12,6 +12,9 @@ mock `MaydayStructure`.
 
 ## Interface
 
+The walking core's building blocks have their own tests in
+[Internal/Gait](./Internal/Gait/README.md).
+
 ### `StanceTests`
 
 Checks where `Stance` places each leg's footprint on the ground and each tip

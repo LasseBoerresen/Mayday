@@ -25,6 +25,9 @@ Plan hexapod movements and evaluate/learn inverse leg kinematics.
 All types are in namespace `Mayday.Domain.MotionPlanning`. Each heading below
 is one type; the line under it says what the type is for.
 
+The building blocks of the walking core are internal, in
+[Internal/Gait](./Internal/Gait/README.md).
+
 ### Motion and stance
 
 #### `Motion`
