@@ -150,39 +150,10 @@ public record LegPostureByPositionMapDictImpl : LegPostureByPositionMap
     }
 
     /// <summary>
-    /// Find the single closest neighbouring cell position 
+    /// Find the single closest neighbouring cell position: the one whose segment from the tip's cell centre passes
+    /// nearest the tip, the first in offset order on a tie.
     /// </summary>
     static Xyz GetNeighborCellCenterPositionFor(Xyz tipPosition)
-    {
-        var centerCellPos = GetCellCenterPositionFor(tipPosition);
-
-        List<Length> offsets = [-CellSize, Length.FromMeters(0.0), CellSize];
-        
-        Dictionary<Xyz, Length> distancesByPositions = new(); 
-        
-        foreach (var x in offsets)
-        foreach (var y in offsets)
-        foreach (var z in offsets)
-            AddDistanceFor(new Xyz(x, y, z));
-
-        var distancesByPositionsOrdered = distancesByPositions.OrderBy(kvp => kvp.Value);
-        var neighborCellCenterPosition = distancesByPositionsOrdered.First().Key;
-        
-        return neighborCellCenterPosition;
-
-        void AddDistanceFor(Xyz xyzOffset)
-        {
-            if (xyzOffset == Xyz.Zero) 
-                return;
-            
-            var xyz = centerCellPos + xyzOffset;
-            var distance = tipPosition.DistanceToLineSegmentBetween(centerCellPos, xyz);
-           
-            distancesByPositions[xyz] = distance;
-        }
-    }
-    
-    static Xyz GetNeighborCellCenterPositionForFast(Xyz tipPosition)
     {
         var centerCellPos = GetCellCenterPositionFor(tipPosition);
 
