@@ -147,6 +147,30 @@ public class MaydayLegTests
         Assert.Equal(6, actualLegsDict.Count);
     }
 
+    [Fact]
+    void GivenQuarterRevolutionStep_WhenApplyForJointAngleRanges_ThenVisitsGridInsideDefaultJointLimits()
+    {
+        // Given
+        var angleStep = Angle.FromRevolutions(0.25);
+        List<MaydayLegPosture> visited = [];
+
+        // When
+        MaydayLeg.ApplyForJointAngleRanges(visited.Add, angleStep);
+
+        // Then
+        // Each range runs from its minimum, included, to its maximum, excluded: one coxa angle (-0.125 rev) and four
+        // femur and tibia angles each (-0.4, -0.15, 0.1 and 0.35 rev).
+        var limits = JointLimits.Defaults;
+        Assert.Equal(16, visited.Count);
+        Assert.Equal(new MaydayLegPosture(limits.CoxaMin, limits.FemurMin, limits.TibiaMin), visited[0]);
+        Assert.All(visited, posture =>
+        {
+            Assert.InRange(posture.CoxaAngle, limits.CoxaMin, limits.CoxaMax);
+            Assert.InRange(posture.FemurAngle, limits.FemurMin, limits.FemurMax);
+            Assert.InRange(posture.TibiaAngle, limits.TibiaMin, limits.TibiaMax);
+        });
+    }
+
     public static TheoryData<string, LinkName, Transform>
         DataFor_GivenLegWithJointsAtZero_WhenGetLinkTransform_ThenReturnsExpected()
     {
