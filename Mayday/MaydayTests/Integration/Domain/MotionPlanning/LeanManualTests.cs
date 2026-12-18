@@ -141,6 +141,7 @@ public class LeanManualTests
                 new MaydayLegFactory(jointFactory, MaydayTestObjectMother.DefaultLegPostureByPositionMap))
             .CreateDefault();
         var planner = new TrackingMaydayMotionPlanner(structure, TimeProvider, new FailFastFatalErrorHandler(), Budget);
+        var directMotionCommander = new DefaultMaydayDirectMotionCommander(structure);
 
         // A failed assertion or an unanswered prompt still stops tracking and sits the robot down before the joints
         // are released.
@@ -148,7 +149,8 @@ public class LeanManualTests
         {
             // The fixed standing joint angles sway also wakes up into, then the standing-still stance, tracked.
             Human.Tell("Standing up.");
-            MoveAndSettle(() => planner.SetPosture(TimeProvider.ScheduleIn(MaydayLegPosture.StandingWide, MoveDuration)));
+            MoveAndSettle(() => directMotionCommander.SetPosture(
+                TimeProvider.ScheduleIn(MaydayLegPosture.StandingWide, MoveDuration)));
             // Tracking starts before the goal is set, so the move to the stance is spread over its whole duration
             // instead of jumping to a goal whose arrival has already passed.
             planner.Start(trackingCts.Token);

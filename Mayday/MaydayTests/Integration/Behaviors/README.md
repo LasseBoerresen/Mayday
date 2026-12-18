@@ -2,11 +2,12 @@
 
 ## Overview
 
-Tests of [Mayday.Behaviors](../../../Mayday/Behaviors/README.md) with a real
-motion planner (namespace `MaydayTests.Integration.Behaviors`): each
-controller's postures and tip movements on an echo structure, the sway's goals
-through `TrackingMaydayMotionPlanner` on an echo structure, and the sway on the
-real robot, judged by the person watching.
+Tests of [Mayday.Behaviors](../../../Mayday/Behaviors/README.md) (namespace
+`MaydayTests.Integration.Behaviors`): each controller's postures and tip
+movements through a direct motion commander on an echo structure (a recording
+stand-in for baby-legs' kicks), the sway's goals through a real
+`TrackingMaydayMotionPlanner` on an echo structure, and the sway on the real
+robot, judged by the person watching.
 
 ## Interface
 

@@ -9,7 +9,7 @@ using Length = UnitsNet.Length;
 namespace Mayday.Behaviors;
 
 public class BabyLegsBehaviorController(
-    MaydayMotionPlanner motionPlanner,
+    MaydayDirectMotionCommander directMotionCommander,
     CancellationTokenSource cancelTokenSource,
     TimeProvider timeProvider) : BehaviorController
 {
@@ -18,7 +18,7 @@ public class BabyLegsBehaviorController(
     {
         var initTimeStep = TimeSpan.FromSeconds(1.0);
         
-        motionPlanner.SetPosture(timeProvider.ScheduleIn(MaydayLegPosture.Neutral, initTimeStep));
+        directMotionCommander.SetPosture(timeProvider.ScheduleIn(MaydayLegPosture.Neutral, initTimeStep));
         Thread.Sleep(initTimeStep);
     
         var kickSize = Length.FromMeters(0.02);
@@ -44,6 +44,6 @@ public class BabyLegsBehaviorController(
                 Xyz.Random() * ks.Meters,
                 Xyz.Random() * ks.Meters));
             
-        motionPlanner.MoveTipPositions(tipDeltas);
+        directMotionCommander.MoveTipPositions(tipDeltas);
     }
 }

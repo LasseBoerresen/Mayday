@@ -44,8 +44,8 @@ statements in `Program.cs`. In order, it:
 
 | Mode | Factory method | Behavior |
 |---|---|---|
-| `Run` | `MaydayRobotFactory.CreateWithSwayBehavior` | `SwayBehaviorController` over a `TrackingMaydayMotionPlanner`. |
-| `Train` | `MaydayRobotFactory.CreateWithBabyLegsBehaviorController` | `BabyLegsBehaviorController` over a `StepByStepLearningMaydayMotionPlanner` with `InverseLegKinematicsNeuralNetwortTensorflowNetImpl`. |
+| `Run` | `MaydayRobotFactory.CreateWithSwayBehavior` | `SwayBehaviorController` over a `TrackingMaydayMotionPlanner` and a `DefaultMaydayDirectMotionCommander`. |
+| `Train` | `MaydayRobotFactory.CreateWithBabyLegsBehaviorController` | `BabyLegsBehaviorController` over a `StepByStepLearningMaydayDirectMotionCommander` with `InverseLegKinematicsNeuralNetwortTensorflowNetImpl`. |
 
 #### `StartupMode`
 

@@ -43,11 +43,7 @@ public class MaydayLegTests
 
     static readonly MaydayStructure structure = new MaydayStructureFactory(legFactory).CreateDefault();
     
-    static readonly MaydayMotionPlanner MotionPlanner = new TrackingMaydayMotionPlanner(
-        structure, 
-        TimeProvider,
-        FatalErrorHandler,
-        ReachBudget.Measured);
+    static readonly MaydayDirectMotionCommander DirectMotionCommander = new DefaultMaydayDirectMotionCommander(structure);
     
     public static TheoryData<string, LinkName, Transform>
         DataFor_GivenLegWithJointsAtZero_WhenGetLinkTransform_ThenReturnsExpected()
@@ -56,7 +52,7 @@ public class MaydayLegTests
     }
 
     /// <summary>
-    /// Tests basic movements of legs, on real robot. The rows are leg-frame transforms; the planner reports
+    /// Tests basic movements of legs, on real robot. The rows are leg-frame transforms; the structure reports
     /// body-frame ones, so each row is placed at the LF leg's mount on the thorax before comparing.
     /// </summary>
     [PhysicalRobotTheory]
@@ -68,11 +64,11 @@ public class MaydayLegTests
         var timeStep = TimeSpan.FromSeconds(1);
         var timedPosture = TimeProvider.ScheduleIn(MaydayLegPosture.Neutral, timeStep);
         
-        MotionPlanner.SetPosture(timedPosture);
+        DirectMotionCommander.SetPosture(timedPosture);
         Thread.Sleep(timeStep);
         
         // When
-        var actualTransform = MotionPlanner.GetTransformsOf(linkName).LF;
+        var actualTransform = structure.GetTransformsOf(linkName).LF;
 
         // Then
         var expectedInBodyFrame = Thorax.LeftFrontTransform + expectedInLegFrame;
@@ -96,7 +92,7 @@ public class MaydayLegTests
             var tipPositionsTimed = TimeProvider.ScheduleIn(tipPositions, timeStep);
             _testOutputHelper.WriteLine($"{TimeProvider.GetUtcNow()}: Setting tip positions to {tipPositionsTimed}");
 
-            MotionPlanner.SetTipPositionsForLegs(tipPositionsTimed);
+            DirectMotionCommander.SetTipPositionsForLegs(tipPositionsTimed);
             _testOutputHelper.WriteLine($"{TimeProvider.GetUtcNow()}: Sleeping");
             Thread.Sleep(timeStep);
         }
@@ -107,7 +103,7 @@ public class MaydayLegTests
             var tipPositionsTimed = TimeProvider.ScheduleIn(tipPositions, timeStep);
             _testOutputHelper.WriteLine($"{TimeProvider.GetUtcNow()}: Setting tip positions to {tipPositionsTimed}");
 
-            MotionPlanner.SetTipPositionsForLegs(tipPositionsTimed);
+            DirectMotionCommander.SetTipPositionsForLegs(tipPositionsTimed);
             _testOutputHelper.WriteLine($"{TimeProvider.GetUtcNow()}: Sleeping");
             Thread.Sleep(timeStep);
         }

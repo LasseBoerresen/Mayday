@@ -78,36 +78,6 @@ public class TrackingMaydayMotionPlanner
                 ct);
     }
 
-    public MaydayStructureSet<MaydayLegPosture> GetPostures() => Structure.GetPostures();
-
-    public MaydayLegPosture GetPostureOf(MaydayLegId legId) => Structure.GetPostureOf(legId);
-    
-    public virtual void MoveTipPositions(Timed<MaydayStructureSet<Xyz>> tipDeltasTimed)
-    {
-        throw new NotSupportedException(
-            "This tracking motion planner does not support moving tip positions.");
-    }
-
-    public void SetTipPositionsForLegs(Timed<MaydayStructureSet<Xyz>> tipPositionsTimed)
-    {
-        Structure.MoveTipsTo(tipPositionsTimed);
-    }
-
-    public MaydayLegPosture GetPosture(MaydayLegId legId) => Structure.GetPostureOf(legId);
-
-    public void SetPosture(Timed<MaydayStructurePosture> postureTimed) => Structure.SetPosture(postureTimed);
-    
-    public void SetPosture(Timed<MaydayLegPosture> postureTimed) 
-        => SetPosture(postureTimed.Map(MaydayStructurePosture.FromSingle));
-
-    public MaydayStructureSet<Xyz> GetPositionsOf(LinkName linkName) => Structure.GetPositionsOf(linkName);
-
-    public Xyz GetPositionOf(LinkName linkName, MaydayLegId legId) => Structure.GetPositionOf(linkName, legId);
-
-    public MaydayStructureSet<Q> GetOrientationsOf(LinkName linkName) => Structure.GetOrientationsOf(linkName);
-    
-    public MaydayStructureSet<Transform> GetTransformsOf(LinkName linkName) => Structure.GetTransformsOf(linkName);
-
     Timed<Motion> ClampToReachBudget(Timed<Motion> goal)
     {
         var clamp = _reachBudget.Clamp(goal.Target);

@@ -1,4 +1,4 @@
-using JetBrains.Annotations;
+﻿using JetBrains.Annotations;
 using Mayday.Behaviors;
 using Mayday.Domain;
 using Mayday.Domain.MotionPlanning;
@@ -20,7 +20,12 @@ public class SwayBehaviorControllerTests
         var structure = MaydayTestObjectMother.CreateEchoStructureWithDefaultMap();
         var planner = new TrackingMaydayMotionPlanner(
             structure, TimeProvider.System, new RecordingFatalErrorHandler(), ReachBudget.Measured);
-        var controller = new SwayBehaviorController(planner, cts.Token, TimeProvider.System, new RecordingFatalErrorHandler());
+        var controller = new SwayBehaviorController(
+            planner,
+            new DefaultMaydayDirectMotionCommander(structure),
+            cts.Token,
+            TimeProvider.System,
+            new RecordingFatalErrorHandler());
 
         // When
         controller.Start();

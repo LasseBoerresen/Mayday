@@ -3,14 +3,16 @@
 ## Overview
 
 Mayday's behavior controllers: they decide what the robot does next and hand
-it to a `MaydayMotionPlanner`. Despite the namespace's name, only one of them is
+it to a `MaydayMotionPlanner` (motion goals) or a `MaydayDirectMotionCommander`
+(postures and tip movements). Each takes only the interfaces it uses. Despite the namespace's name, only one of them is
 manual; the other two run on their own once started. Renaming the namespace to
 match is planned.
 
 ## Responsibility
 
 Decide Mayday's behavior, from terminal commands or automatically, and turn it
-into postures, tip movements or motion goals for the motion planner.
+into postures and tip movements for the direct motion commander, or motion
+goals for the motion planner.
 
 ## Public APIs
 
@@ -45,12 +47,14 @@ setting a new random lean goal every 2 seconds, anywhere within the measured
 reach budget: it shifts, tilts and turns the body. File:
 `SwayBehaviorController.cs`.
 
-Constructor: `(MaydayMotionPlanner motionPlanner, CancellationToken ct,
-TimeProvider timeProvider, FatalErrorHandler fatalErrorHandler)`.
+Constructor: `(MaydayMotionPlanner motionPlanner, MaydayDirectMotionCommander
+directMotionCommander, CancellationToken ct, TimeProvider timeProvider,
+FatalErrorHandler fatalErrorHandler)`.
 
 `Start()`, in order:
 
-1. Wakes up: `SetPosture(MaydayLegPosture.Sitting)`, then
+1. Wakes up through `directMotionCommander`:
+   `SetPosture(MaydayLegPosture.Sitting)`, then
    `SetPosture(MaydayLegPosture.StandingWide)`, each scheduled 1 s ahead and
    followed by a blocking 1 s `Thread.Sleep`.
 2. Calls `motionPlanner.Start(ct)`, so the planner starts tracking its goal.
@@ -75,19 +79,19 @@ values.
 Sets the neutral posture, then kicks every leg tip by a small random amount
 in a loop until cancelled. File: `BabyLegsBehaviorController.cs`.
 
-Constructor: `(MaydayMotionPlanner motionPlanner, CancellationTokenSource
-cancelTokenSource, TimeProvider timeProvider)`. It only reads the source's
+Constructor: `(MaydayDirectMotionCommander directMotionCommander,
+CancellationTokenSource cancelTokenSource, TimeProvider timeProvider)`. It only reads the source's
 `Token`; it never cancels it.
 
 `Start()`, in order:
 
 1. `SetPosture(MaydayLegPosture.Neutral)` scheduled 1 s ahead, then a
    blocking 1 s `Thread.Sleep`.
-2. Until the token is cancelled: calls `motionPlanner.MoveTipPositions` with a
+2. Until the token is cancelled: calls `directMotionCommander.MoveTipPositions` with a
    random delta of up to ±0.02 m on each axis for each of the six tips, due
    immediately (0 s ahead), with no pause between kicks.
 
-It does not call `motionPlanner.Start`.
+It takes no motion planner.
 
 ### Manual behavior
 
@@ -97,8 +101,9 @@ Moves the robot into the posture named by each command typed in a terminal.
 Derives from `RobotDomain.Behavior.TerminalBehaviorController<PostureCommand>`,
 which owns the read-command loop. File: `TerminalPostureBehaviorController.cs`.
 
-Constructor: `(MaydayMotionPlanner motionPlanner, Terminal terminal,
-CancellationToken cancelToken, TimeProvider timeProvider)`.
+Constructor: `(MaydayDirectMotionCommander directMotionCommander,
+MaydayStructureView structureView, Terminal terminal, CancellationToken
+cancelToken, TimeProvider timeProvider)`.
 
 `Start()`, inherited, in order:
 
@@ -107,11 +112,12 @@ CancellationToken cancelToken, TimeProvider timeProvider)`.
 2. Writes the command list (`<number>: <name>`) to the terminal.
 3. Until the token is cancelled or `Terminal.ReadLine` returns `null`: prompts
    `Next command: `, executes the command, then writes the tip positions and
-   orientations (`GetPositionsOf`/`GetOrientationsOf(LinkName.Tip)`) to the
+   orientations (`structureView.GetPositionsOf`/`GetOrientationsOf(LinkName.Tip)`) to the
    console.
 
-Each posture is set with `SetPosture`, scheduled 1 s ahead and followed by a
-blocking 1 s `Thread.Sleep`. It does not call `motionPlanner.Start`.
+Each posture is set with `directMotionCommander.SetPosture`, scheduled 1 s
+ahead and followed by a blocking 1 s `Thread.Sleep`. It takes no motion
+planner.
 
 Input is parsed with `Enum.TryParse<PostureCommand>(..., ignoreCase: true)`:
 names in any case and numbers are accepted. Anything that does not parse
@@ -146,7 +152,8 @@ sequencing, sway goal (random lean within the reach budget).
 
 ## Dependencies
 
-`Mayday.Domain` (`MaydayMotionPlanner`, `MaydayLegPosture`, `Motion`,
+`Mayday.Domain` (`MaydayMotionPlanner`, `MaydayDirectMotionCommander`,
+`MaydayStructureView`, `MaydayLegPosture`, `Motion`,
 `MaydayStructureSet`), `RobotDomain` (`BehaviorController`,
 `TerminalBehaviorController`, `PeriodicScheduler`, `FatalErrorHandler`,
 `Timed`, `Transform`, `Xyz`, `LinkName`), `Generic` (`Terminal`, through
@@ -160,8 +167,8 @@ Behavior selects goals; motion planning and device communication belong to their
 This is the intended rule, not yet the current state. Only
 `SwayBehaviorController` sets goals (`motionPlanner.Goal`), and only after its
 wake-up. Its wake-up, `TerminalPostureBehaviorController` and
-`BabyLegsBehaviorController` still command the planner directly with
-`SetPosture` and `MoveTipPositions`.
+`BabyLegsBehaviorController` still command the legs directly through a
+`MaydayDirectMotionCommander`, with `SetPosture` and `MoveTipPositions`.
 
 ## Invariants
 
@@ -191,17 +198,18 @@ wake-up. Its wake-up, `TerminalPostureBehaviorController` and
   a fresh target drawn within it, so goals never drift. The planner's clamp,
   which would write a console line, is a safety net the sway does not rely on;
   the echo twin below checks that it keeps every goal.
-- `BabyLegsBehaviorController` needs a planner that supports
-  `MoveTipPositions`: `TrackingMaydayMotionPlanner` throws
-  `NotSupportedException`, so the factory pairs it with
-  `StepByStepLearningMaydayMotionPlanner`.
+- `BabyLegsBehaviorController` needs a commander that supports
+  `MoveTipPositions`: `DefaultMaydayDirectMotionCommander` throws
+  `NotSupportedException`, so the factory gives it a
+  `StepByStepLearningMaydayDirectMotionCommander`.
 - An exception in a sway period goes to the injected `FatalErrorHandler`; if
   the handler returns, the sway ends. Exceptions in the other controllers
   propagate out of `Start()`.
 
 ## Side Effects
 
-- All three move the real robot through the motion planner when composed by
+- All three move the real robot through the direct motion commander, and sway
+  also through the motion planner, when composed by
   `MaydayRobotFactory`, which opens the Dynamixel port.
 - `SwayBehaviorController` starts the planner's tracking loop, which runs on a
   thread-pool thread until `ct` is cancelled. Its `PeriodicScheduler` raises
@@ -212,7 +220,7 @@ wake-up. Its wake-up, `TerminalPostureBehaviorController` and
   It writes each goal lean to the console, and the scheduler writes
   `Action exceeded time slot ...` when a period overruns.
 - `BabyLegsBehaviorController` kicks without pausing; any rate limit comes
-  from the planner (`StepByStepLearningMaydayMotionPlanner` sleeps 1 s after
+  from the commander (`StepByStepLearningMaydayDirectMotionCommander` sleeps 1 s after
   each movement).
 - `TerminalPostureBehaviorController` reads from and writes to its `Terminal`,
   and writes tip positions and orientations to the console, not the terminal.

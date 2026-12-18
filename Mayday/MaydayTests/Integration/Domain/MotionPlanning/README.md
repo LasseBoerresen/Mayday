@@ -6,8 +6,9 @@ Measures and guards `ReachBudget.Measured` of
 [Mayday.Domain.MotionPlanning](../../../../Mayday/Domain/MotionPlanning/README.md)
 against the robot's default posture map, measures and guards each leg's room
 to step at the standing lean, checks that the planner clamps goals
-to a reach budget and passes direct posture and tip commands on, checks that
-the learning planner moves tips with its network's postures, and tilts and turns the body on the robot and on echo
+to a reach budget, checks that the direct motion commanders pass posture and
+tip commands on and that the learning one moves tips with its network's
+postures, and tilts and turns the body on the robot and on echo
 (namespace `MaydayTests.Integration.Domain.MotionPlanning`). The sweeps compute
 each leg's tip target with `Stance` and ask the leg's posture map whether it
 covers it; no joint moves. Three manual tests move the real Mayday and ask the
@@ -53,16 +54,25 @@ planner is not started, so no joint moves. File:
 | `GivenGoalWithinBudget_WhenSetGoal_ThenGoalReadsBackAsTheSameInstance` | A goal within budget is stored untouched. |
 | `GivenGoalOverBudget_WhenSetGoal_ThenGoalAndPlanHoldTheClampedMotion` | A goal at 1.3 times the budget reads back scaled by 1/1.3 about the same axis and direction, with its times kept and b = 1, and the plan tracks the clamped goal. |
 | `GivenGoal_WhenSetGoalToNone_ThenNoGoalAndNoPlan` | Setting `None` clears goal and plan. |
+
+### `DefaultMaydayDirectMotionCommanderTests`
+
+Checks that the default commander passes direct posture and tip commands to
+an echo structure with the default map. File:
+`DefaultMaydayDirectMotionCommanderTests.cs`.
+
+| Test | What it checks |
+|---|---|
 | `GivenEchoStructure_WhenSetOnePostureForAllLegs_ThenEveryLegTakesIt` | `SetPosture` with one leg posture sets it on all six legs. |
 | `GivenEchoStructure_WhenSetAPosturePerLeg_ThenEachLegTakesItsOwn` | `SetPosture` with a structure posture sets each leg's own posture. |
 | `GivenTipPositionsOfAnotherPosture_WhenSetTipPositionsForLegs_ThenEveryTipMovesThere` | From `Standing`, `SetTipPositionsForLegs` with the tip positions of `StandingWide` moves every tip there, within 1 cm (the default map's resolution). |
 | `GivenEchoStructure_WhenMoveTipPositions_ThenThrowsNotSupported` | `MoveTipPositions` throws `NotSupportedException`. |
 
-### `StepByStepLearningMaydayMotionPlannerTests`
+### `StepByStepLearningMaydayDirectMotionCommanderTests`
 
-Checks that the learning planner moves tips with the postures its network
+Checks that the learning commander moves tips with the postures its network
 predicts, on an echo structure with a stand-in network that always predicts
-one posture. File: `StepByStepLearningMaydayMotionPlannerTests.cs`.
+one posture. File: `StepByStepLearningMaydayDirectMotionCommanderTests.cs`.
 
 | Test | What it checks |
 |---|---|
@@ -83,7 +93,8 @@ the same angles to 0, then the same in the negative direction. File:
 | `GivenStandingRobot_WhenPitchingStepByStep_ThenBodyPitchesBothWays` (`[ManualRobotFact]`) | Pitching about Y: the front dipped for positive angles and rose for negative ones. |
 | `GivenStandingRobot_WhenYawingStepByStep_ThenBodyTurnsBothWays` (`[ManualRobotFact]`) | Yawing about Z: the body turned left (anticlockwise seen from above) for positive angles and right for negative ones. |
 
-Each manual test sets `StandingWide` through the planner, starts tracking,
+Each manual test sets `StandingWide` through a
+`DefaultMaydayDirectMotionCommander`, starts the planner's tracking,
 sets the standing-still goal, and asks the human to confirm Mayday
 stands still and level about 8 cm above the floor, standing up at 2 s per move
 plus 1 s to settle. It then sets each step's goal over 2/3 s and waits 1/3 s

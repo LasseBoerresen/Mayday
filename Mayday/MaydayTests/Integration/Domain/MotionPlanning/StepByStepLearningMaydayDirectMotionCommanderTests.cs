@@ -1,17 +1,16 @@
-using JetBrains.Annotations;
+﻿using JetBrains.Annotations;
 using Mayday.Domain;
 using Mayday.Domain.MotionPlanning;
 using RobotDomain.Geometry;
 using RobotDomain.Time;
-using TestSupport;
 using UnitsNet;
 using Xunit;
 using MaydayTestObjectMother = MaydayTests.Integration.Domain.Base.TestObjectMother;
 
 namespace MaydayTests.Integration.Domain.MotionPlanning;
 
-[TestSubject(typeof(StepByStepLearningMaydayMotionPlanner))]
-public class StepByStepLearningMaydayMotionPlannerTests
+[TestSubject(typeof(StepByStepLearningMaydayDirectMotionCommander))]
+public class StepByStepLearningMaydayDirectMotionCommanderTests
 {
     [Fact]
     public void GivenNetworkPredictingOnePosture_WhenMoveTipPositions_ThenEveryLegTakesThePrediction()
@@ -21,12 +20,11 @@ public class StepByStepLearningMaydayMotionPlannerTests
         structure.SetPostureForAllLegs(Timed<MaydayLegPosture>.Passed(MaydayLegPosture.Standing));
         var predicted = MaydayLegPosture.FromRevolutions(0.0, 0.1, -0.2);
         var network = new ConstantNetwork(InverseLegKinematicsOutput.Create(predicted));
-        var planner = new StepByStepLearningMaydayMotionPlanner(
-            structure, network, TimeProvider.System, new RecordingFatalErrorHandler(), ReachBudget.Measured);
+        var commander = new StepByStepLearningMaydayDirectMotionCommander(structure, network);
         var tipDeltas = MaydayStructureSet<Xyz>.FromSingle(new Xyz(0.01, 0, 0));
 
         // When
-        planner.MoveTipPositions(Timed<MaydayStructureSet<Xyz>>.Passed(tipDeltas));
+        commander.MoveTipPositions(Timed<MaydayStructureSet<Xyz>>.Passed(tipDeltas));
 
         // Then
         Assert.Equal(6, network.Inputs.Count);
