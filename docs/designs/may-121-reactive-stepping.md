@@ -842,9 +842,12 @@ needs no rule of its own:
 
 ### Joint speed
 
-The joint speed limit is `Dynamixel.Driver.VelocityLimit` (0.5 rev/s), which
-the driver writes as `ProfileVelocity`; the composition root passes the same
-value to the planner. Before allowing a lift, the core samples the planned
+The joint speed limit is `JointLimits.Defaults.SpeedMax` (0.5 rev/s), in
+`Mayday.Domain` beside the joint angle limits, because it is a fact about
+Mayday (its power supply sags on fast moves), not about the actuator model
+(owner, 2026-12-18). The composition root passes the same value to the
+Dynamixel driver, which writes it as `ProfileVelocity`, and to the planner.
+Before allowing a lift, the core samples the planned
 swing at tick resolution, looks up the postures, and checks that no joint
 moves faster than `JointSpeedHeadroom` of the limit between samples.
 
@@ -974,8 +977,9 @@ Invalid values fail at construction with `ArgumentOutOfRangeException`:
 
 Four values live elsewhere, with the component that owns each:
 
-*   **Joint speed limit** (0.5 rev/s): `Dynamixel.Driver.VelocityLimit`; the
-    composition root passes it to the planner's constructor.
+*   **Joint speed limit** (0.5 rev/s): `JointLimits.Defaults.SpeedMax`; the
+    composition root passes it to the driver and to the planner's
+    constructor.
 *   **Tick** (50 ms): the planner shell's.
 *   **Goal timeout** (0.5 s): a planner constructor argument, a policy about
     callers rather than about walking.
@@ -1319,13 +1323,18 @@ prove it.
 
 ### Step 3: One joint speed limit
 
-One value, read by the driver and later by the planner. No behavior changes.
+One value, owned by Mayday's joint limits, given to the driver now and to
+the planner later. The robots drive as before.
 
 | File | Change | Why |
 |---|---|---|
-| `Dynamixel/Driver.cs` | The private static `VelocityLimitSlow` becomes `public static readonly RotationalSpeed VelocityLimit` (0.5 rev/s), with an XML doc saying the driver writes it as `ProfileVelocity`. | The planner can read the same value. |
-| `DynamixelTests/Unit/PeriodicallyBatchedJointDriverTests.cs` | New `GivenDriver_WhenInitialize_ThenWritesVelocityLimitAsProfileVelocity`: the written value equals `DynamixelRotationalSpeed.FromRotationalSpeed(Driver.VelocityLimit)`. The existing `Given_WhenInitialize_ThenCallsCommunicationBusWriteVelocityLimit` is unchanged. | Pins the value the planner will rely on, without changing an existing expectation. |
-| `Dynamixel/README.md` | Name the public limit. | API change. |
+| `Mayday/Mayday/Domain/JointLimits.cs` | Gains `RotationalSpeed SpeedMax`; `Defaults` sets 0.5 rev/s, with the comment on why (the motors reset on big movements with a faster or infinite limit, probably from the power supply's voltage drop). | The limit is a property of Mayday, beside its angle limits (owner, 2026-12-18). |
+| `Dynamixel/Driver.cs` | The private static `VelocityLimitSlow` goes; `Driver` takes the limit as a constructor argument, writes it as `ProfileVelocity`, and rejects a limit that is not positive, which the actuator would read as no limit. `DynamixelRotationalSpeed.Infinite` goes with the fallback that used it. | The driver applies the robot's limit instead of owning it. |
+| `Dynamixel/DynamixelJointFactory.cs` | `Create` takes the limit and passes it to the `Driver`. | Wiring. |
+| `Mayday/Mayday/Robots/MaydayRobotFactory.cs`, the manual tests that call `DynamixelJointFactory.Create` | Pass `JointLimits.Defaults.SpeedMax`. | Wiring. |
+| `Ellie/EllieMain/Program.cs` | Passes its own 0.5 rev/s, the value it had through the shared driver. | Ellie's limit is Ellie's. |
+| `DynamixelTests/Unit/DriverTests.cs`, `DynamixelTests/Unit/PeriodicallyBatchedJointDriverTests.cs` | New in `DriverTests`: `GivenDriver_WhenInitialize_ThenWritesVelocityLimitAsProfileVelocity` (0.3 rev/s is written as 79 velocity steps) and `GivenZeroVelocityLimit_WhenConstruct_ThenThrows`. Both classes pass a limit to the `Driver` they build; the existing `Given_WhenInitialize_ThenCallsCommunicationBusWriteVelocityLimit` keeps its assertion. | Pins that the driver writes the limit it is given. |
+| `Dynamixel/README.md`, `Mayday/Mayday/Domain/README.md`, `Mayday/Mayday/Robots/README.md`, `DynamixelTests/Unit/README.md` | Describe the limit and the constructor. | API change. |
 
 ### Step 4: The walking core's building blocks
 
@@ -1344,7 +1353,7 @@ The mirror promotion is a refactoring commit before them.
 | `…/Internal/Gait/MinimumJerk.cs` | Quintic from a start position, velocity and acceleration to an end at rest over a duration; sample position, velocity and acceleration. Tests: rest at both ends; peak speed 15/8 of the average from rest; acceleration continuous when re-planned from a sampled state. | Swings and the ramp. |
 | `…/Internal/Gait/TwistRamp.cs` | A plan over x, y and yaw (each a `double` in SI units): `Start(state, target, parameters)` and `Sample(plan, time)`; `Next` re-plans only when the target changes. Tests: the 0.3 s floor; a fixed target is reached exactly, with zero derivatives; from 5 cm/s to 0 the twist is exactly at rest within 0.3 s plus one tick; from rest the ramp never passes its target; retargeting mid-ramp keeps acceleration continuous. | Stage 1. |
 | `…/Internal/Gait/SwingPath.cs` | Straight chord, minimum-jerk along it; lift height as a minimum-jerk rise and fall peaking at the midpoint; nominal duration from the swing distance, the ratio and settle speed, clamped to `MinSwingDuration`..`MaxSwingDuration`; `Lengthened(duration)`; re-aim only toward a point ahead along the chord, within the remaining time, refused if the horizontal velocity would reverse. Tests: a re-aim never lengthens a swing; zero drift speed gives the settle speed; the duration clamps; a re-aim that would reverse is refused. | Stage 6. |
-| `Mayday/MaydayTests/Integration/Domain/MotionPlanning/Internal/Gait/SwingJointSpeedTests.cs` (new) | On the default map, a 3 cm-lift swing of a full step at each footprint, at 0.3, 0.4, 0.5 and 0.8 s: prints each leg's peak joint speed per duration and asserts the 0.8 s swing stays within 80% of `Driver.VelocityLimit`. | Measures how short a swing can be (owner, 2026-12-17). |
+| `Mayday/MaydayTests/Integration/Domain/MotionPlanning/Internal/Gait/SwingJointSpeedTests.cs` (new) | On the default map, a 3 cm-lift swing of a full step at each footprint, at 0.3, 0.4, 0.5 and 0.8 s: prints each leg's peak joint speed per duration and asserts the 0.8 s swing stays within 80% of `JointLimits.Defaults.SpeedMax`. | Measures how short a swing can be (owner, 2026-12-17). |
 | `…/Internal/Gait/GroundMotion.cs` | The planar rigid motion of a `Twist` over a tick duration, in `double` with `Math.Cos` and `Math.Sin`; the drift of a point; the centre of rotation; marching a point along its drift path. Tests: a pure turn keeps the radius; zero yaw gives a line; one 1 s motion equals twenty 50 ms motions; distances between 6 points stay within 1 µm over 1,200 ticks. | Stages 1–2. |
 | `…/Internal/Gait/StepLength.cs` | `For(driftSpeed, lMax, parameters)`: the curve, at least `MinimumStep` while drifting, at most `lMax`. Tests: zero drift speed gives zero; `VHalf` gives half of `lMax` when that is above the minimum; low drift speed gives `MinimumStep`. | Stage 3. |
 | `…/Internal/Gait/LeanFit.cs` | The least-squares plane through six tips: height, roll and pitch; x, y and yaw zero. Tests: tips on a known plane give it back. | Seeding. |
@@ -1415,7 +1424,7 @@ use the standing lean.
 | `Mayday/Mayday/Domain/MaydayStructure.cs`, `Mayday/Mayday/Domain/DefaultMaydayStructure.cs`, `Mayday/Mayday/Domain/MotionPlanning/Stance.cs` | Delete `SetStance`, `Stance.GetTipPositionsInThoraxFrameFor`, and the lean estimate `LeanFit` replaces (`GetCurrentLean`, `CalculateGroundPlane`) together with `MoveThoraxTo`, which nothing calls; delete their tests in `Mayday/MaydayTests/Unit/Domain/DefaultMaydayStructureTests.cs` and `Mayday/MaydayTests/Unit/Domain/MotionPlanning/StanceTests.cs`. | The planner sends tips through `MoveTipsTo`; one lean estimate (owner, 2026-12-17). Tests removed with the behavior they cover. |
 | `Mayday/Mayday/Domain/MotionPlanning/DefaultMaydayDirectMotionCommander.cs`, `Mayday/Mayday/Domain/MotionPlanning/StepByStepLearningMaydayDirectMotionCommander.cs` | Constructor gains the `MaydayMotionPlanner`; refuse every command with `InvalidOperationException` unless `planner.Status.IsIdle`. | The idle guard. |
 | `Mayday/Mayday/Behaviors/SwayBehaviorController.cs` | `StopAsync` waits for `Status.IsIdle` after setting `Goal = None`, polling every 50 ms with `Task.Delay(TimeSpan, timeProvider, deadline)`. | The graceful stop now covers swings. |
-| `Mayday/Mayday/Robots/MaydayRobotFactory.cs` | Pass `WalkingParameters.Default`, the posture map, `Driver.VelocityLimit` and a 0.5 s goal timeout to the planner; give every commander the robot's planner. | Wiring. |
+| `Mayday/Mayday/Robots/MaydayRobotFactory.cs` | Pass `WalkingParameters.Default`, the posture map, `JointLimits.Defaults.SpeedMax` and a 0.5 s goal timeout to the planner; give every commander the robot's planner. | Wiring. |
 | `Mayday/MaydayTests/Integration/Behaviors/SwayBehaviorManualTests.cs`, `Mayday/MaydayTests/Integration/Domain/MotionPlanning/LeanManualTests.cs` | Drive the planner through `TickOnce()` under a `FakeTimeProvider` instead of calling `SetStance`; assertions unchanged. | They now test the path sway runs. |
 | `Mayday/MaydayTests/Integration/MaydayLegTests.cs`, `Mayday/MaydayTests/Integration/MaydayRobotTests.cs` | Construct the planner with the new arguments and every commander with its planner; assertions unchanged. | Compile. |
 | `Mayday/MaydayTests/Integration/Domain/MotionPlanning/TrackingMaydayMotionPlannerTests.cs` | Existing assertions unchanged. New cases: the goal's set time is recorded; the twist is zeroed after 0.5 s and the lean kept; the status is idle before `Start` and not idle right after a goal is set; seeding waits for the arrival time; seeding fits the plane of the commanded tips. | Tests the shell. |
