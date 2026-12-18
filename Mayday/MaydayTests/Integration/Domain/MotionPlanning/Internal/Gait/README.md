@@ -15,6 +15,17 @@ on the robot's default posture map (namespace
 |---|---|
 | `GivenDefaultMap_WhenStandingAtTheDiscCentres_ThenEveryLegHas3CmOfSoftTravelAlongEveryHeading` | At the centre of each leg's largest step disc on the default map, as `StepRoomTests` measures it ((±19.5, ±18.5) and (0, ±26.5) cm), and the standing lean, the soft travel walking toward and away from each of 8 headings is at least 3 cm, the room the foot-drift cap of Step 5c relies on. Prints the travel per leg and heading and the build time. |
 
+### `SwingJointSpeedTests`
+
+| Test | What it checks |
+|---|---|
+| `GivenFullStepAtEachFootprint_WhenSwungFor0_3To0_8Seconds_ThenTheLongestSwingTurnsSlowerThanTheShortest` | Swings each leg through a full step (`MaxStepLength` along x, centred on today's footprint, `LiftHeight` lift) in 0.3, 0.4, 0.5 and 0.8 s, looks the tips up every 50 ms through `PostureMapLegReach`, and prints each leg's fastest joint per duration beside the headroom of `JointLimits.Defaults.SpeedMax`, marking swings that leave coverage. Asserts only that the 0.8 s swing turns slower than the 0.3 s one: today's speed limit is a rough value to be re-set in physical testing, so it does not gate. |
+
+On the default map every 0.8 s swing peaks above that headroom (0.53 to
+0.62 rev/s against 0.40): lookups move the posture in small jumps between the
+postures kept per cell, and front and rear swings rise past the top of their
+coverage (remarks in the class).
+
 ## Side Effects
 
 - Loads the default posture map; prints to the test output.
