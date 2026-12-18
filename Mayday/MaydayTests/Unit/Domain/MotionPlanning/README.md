@@ -2,12 +2,13 @@
 
 ## Overview
 
-Unit tests for `Stance`, the stance geometry, and `ReachBudget`, the lean
-limit, of
+Unit tests for `Stance`, the stance geometry, `ReachBudget`, the lean limit,
+and the tracking loop of `TrackingMaydayMotionPlanner`, of
 [Mayday.Domain.MotionPlanning](../../../../Mayday/Domain/MotionPlanning/README.md)
 (namespace `MaydayTests.Unit.Domain.MotionPlanning`). They call the static
 `Stance` methods and a `ReachBudget` built with test limits directly: pure
-geometry, no legs, joints or posture maps.
+geometry, no legs, joints or posture maps. The planner test runs against a
+mock `MaydayStructure`.
 
 ## Interface
 
@@ -67,6 +68,16 @@ Test data records nested in the class:
 
 Budgets are compared within 1e-5, because `Q` builds rotations in float
 precision.
+
+### `TrackingMaydayMotionPlannerTests`
+
+Checks that the started planner tracks its goal, on a mock `MaydayStructure`
+and test limits (R0 = 0.05 rev, T0 = 4 cm). File:
+`TrackingMaydayMotionPlannerTests.cs`.
+
+| Test | What it checks |
+|---|---|
+| `GivenGoal_WhenStart_ThenSetsTheStructureStanceToTheGoal` | After `Start`, the tracking loop's first tick calls `SetStance` with the goal's motion (its arrival time is past), within 5 s, and no error reaches the fatal error handler. Runs the real `PeriodicScheduler` on `TimeProvider.System`. |
 
 ## Invariants
 
