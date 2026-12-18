@@ -46,6 +46,12 @@ values in, values out: no clock, legs or real posture map. `LegRegions` and
 | `GivenStraightTwist_WhenMarch_ThenStepsAlongTheDriftEveryStep`, `GivenTurn_WhenMarch_ThenStaysOnItsCircleAtEqualSteps`, `GivenNoDrift_WhenMarch_ThenIsEmpty` | Marching. |
 | `GivenTwist_WhenReversed_ThenMovingForwardThenReversedReturnsToTheStart` | `Reversed`. |
 
+### `StepLengthTests`
+
+| Test | What it checks |
+|---|---|
+| `GivenDriftSpeed_WhenFor_ThenFollowsTheCurveBetweenMinimumAndLongest` (theory) | No drift, the minimum, the curve, and the cap. |
+
 ## Invariants
 
 - Tolerances are tight (1e-9 or below) where the result is exact algebra, and
