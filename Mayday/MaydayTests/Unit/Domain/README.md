@@ -37,7 +37,8 @@ File: `DefaultMaydayStructureTests.cs`.
 
 ### `LegPostureByPositionMapDictImplTests`
 
-Checks the neutral posture map, which tip positions a map covers, and that the
+Checks the neutral posture map, which tip positions a map covers, how a new map is
+built, and that the
 echo structure can be built.
 File: `LegPostureByPositionMapDictImplTests.cs`.
 
@@ -46,6 +47,8 @@ File: `LegPostureByPositionMapDictImplTests.cs`.
 | `GivenNeutralMap_WhenGetForOrigin_ThenReturnsNeutralPosture` | `LegPostureByPositionMapDictImpl.CreateNeutral()` returns `MaydayLegPosture.Neutral` for `Xyz.Zero`. |
 | `GivenNeutralMap_WhenGetForUnmappedPosition_ThenFallsBackToCurrentPosture` | For an unmapped position the map returns the current posture. |
 | `GivenMappedCells_WhenCovers_ThenTrueOnlyWhenCellAndBlendNeighbourAreMapped` | Theory, 4 rows: for a tip 0.3 cells along +x from the origin cell, `Covers` is true only when both the origin cell and the +x cell it blends with are mapped; false with the cell missing, the neighbour missing, or only the −x cell mapped. |
+| `GivenCoarseStep_WhenBuildNew_ThenNoCellHoldsTwoPosturesThatReachItTheSameWay` | `BuildNew` at 1/16 rev keeps no two postures in a cell within 0.05 rev in every joint. |
+| `GivenHalfTheStep_WhenBuildNew_ThenKeepsEveryCellOfTheCoarserMapAndFillsMore` | `BuildNew` at 1/32 rev holds every cell of the 1/16 rev map, and more. |
 | `GivenEchoLegFactory_WhenCreateEchoStructure_ThenSucceeds` | `MaydayStructureFactory.CreateEcho()` does not throw. |
 
 ### `MaydayLegTests`

@@ -58,8 +58,8 @@ put the tip there, with angles in revolutions:
 
 ### Non-code assets
 
-`DefaultLegPostureByPositionMap.json` (about 5 MB), built by
-`LegPostureByPositionMapDictImpl.BuildNew()`. `Mayday.csproj` copies it to the
+`DefaultLegPostureByPositionMap.json` (about 2.6 MB: 8605 cells, 16,113
+postures), built by `LegPostureByPositionMapDictImpl.BuildNew(BuildAngleStep)`. `Mayday.csproj` copies it to the
 root of the output directory (`PreserveNewest`, linked as
 `DefaultLegPostureByPositionMap.json`), so it also lands beside the binaries of
 every project that references `Mayday/Mayday`.

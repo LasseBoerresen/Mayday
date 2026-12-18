@@ -39,6 +39,15 @@ center, built with `TestObjectMother.CreateEchoLegWithDefaultMap`.
 |---|---|
 | `WhenSetReachableTipPositionTo_TheReachesThatPosition` (`[Fact]`) | After `SetTipPositionTo` (0.2, 0, 0) m, `GetTransformOf(LinkName.Tip).Xyz` is that position within 1 cm. |
 
+### `DefaultLegPostureByPositionMapTests`
+
+Guards the robot's posture map against holes. File:
+`DefaultLegPostureByPositionMapTests.cs`.
+
+| Test | What it checks |
+|---|---|
+| `GivenDefaultMap_WhenLookingForMissingCells_ThenNoneHasAllSixFaceNeighboursInTheMap` | No cell is missing whose six face neighbours are all in the map. The map built at 1/64 rev had 37 such holes. |
+
 ### `MaydayStructureManualTests`
 
 Moves the real Mayday and asks the person watching whether it moved as

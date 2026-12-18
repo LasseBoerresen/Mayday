@@ -57,7 +57,7 @@ public class LegPostureByPositionMapFileRepoTests(ITestOutputHelper testOutputHe
     // [Fact]
     public void RebuildDictLegPostureByPositionMap()
     {
-        var newMap = LegPostureByPositionMapDictImpl.BuildNew();
+        var newMap = LegPostureByPositionMapDictImpl.BuildNew(LegPostureByPositionMapDictImpl.BuildAngleStep);
         Print(newMap);
         
         FileInfo mapFileInfo = new(Path.Combine(TestDataDirInfo.FullName, "DefaultLegPostureByPositionMap.json"));

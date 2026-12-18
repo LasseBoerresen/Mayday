@@ -19,7 +19,7 @@ File: `LegPostureByPositionMapFileRepoTests.cs`.
 |---|---|
 | `GivenMapFileWithOneMappingAndNeighbor__WhenLoad__ThenMapShouldUseThatMapping` | `Load()` of `SingleLegPostureByPositionMap.json` gives a map whose `GetFor(Xyz(0,0,0), …)` returns `MaydayLegPosture.FromRevolutions(0.1, 0.2, 0.3)`. |
 | `GivenEmptyMapFile__WhenLoad__ThenThrowsEmptyMapException` | `Load()` of `EmptyLegPostureByPositionMap.json` throws `LegPostureByPositionMapDictImpl.EmptyMapException`. |
-| `RebuildDictLegPostureByPositionMap` | **Manual, not a test.** Trait `Tier=Manual` and `[Fact(Skip = …)]`, so it never runs unless the `Skip` is removed by hand. Builds a new map with `LegPostureByPositionMapDictImpl.BuildNew()`, prints it and stores it with `Store()`. |
+| `RebuildDictLegPostureByPositionMap` | **Manual, not a test.** Trait `Tier=Manual` and `[Fact(Skip = …)]`, so it never runs unless the `Skip` is removed by hand. Builds a new map with `LegPostureByPositionMapDictImpl.BuildNew(BuildAngleStep)`, prints it and stores it with `Store()`. |
 
 ### Test data (`TestData/`)
 

@@ -99,39 +99,60 @@ public record LegPostureByPositionMapDictImpl : LegPostureByPositionMap
     //  basically only knee direction thaT matters... Find the two best postures, 
     //  which lies closest to the cell center, and throw away others. Maybe it
     //  is even a pair, with optional values, not a list of postures.  
-    public static LegPostureByPositionMapDictImpl BuildNew()
-    {
-        var dict = BuildNewDictionary();
-        
-        return new LegPostureByPositionMapDictImpl(dict);
-    }
-    
-    static IReadOnlyDictionary<Xyz, List<MaydayLegPosture>> BuildNewDictionary()    
+    /// <summary>
+    /// Builds a new map for a left leg from an echo leg, stepping each joint through its range by
+    /// <paramref name="angleStep"/>: every reachable cell holds, for each distinct way the leg reaches it, the posture
+    /// that puts the tip nearest the cell's centre. <see cref="BuildAngleStep"/> builds the robot's map.
+    /// </summary>
+    public static LegPostureByPositionMapDictImpl BuildNew(Angle angleStep)
     {
         var leg = CreateEchoLeg();
-    
-        var angleStep = Angle.FromRevolutions(1.0 / 64);
-        
-        
-        var map = new Dictionary<Xyz, List<MaydayLegPosture>>();
+        var samples = new Dictionary<Xyz, List<(MaydayLegPosture Posture, Length FromCentre)>>();
 
         MaydayLeg.ApplyForJointAngleRanges(AppendPosture, angleStep);
 
-        // EnsureCellDensity(map);
+        return new LegPostureByPositionMapDictImpl(
+            samples.ToDictionary(kvp => kvp.Key, kvp => DistinctPosturesNearestCentre(kvp.Value)));
 
-        return map;
-
-        // local func
         void AppendPosture(MaydayLegPosture posture)
         {
             leg.SetPosture(Timed<MaydayLegPosture>.Passed(posture));
-                    
+
             var position = leg.GetTipPosition();
             var cellPosition = GetCellCenterPositionFor(position);
 
-            map.AppendElement(key: cellPosition, element: posture);
+            samples.AppendElement(key: cellPosition, element: (posture, (position - cellPosition).Length));
         }
     }
+
+    // A third of the 1/64 rev step the map was first built with. At that step a joint turn moved a tip at full reach
+    // about 2 cm, more than a cell, so far cells were missed and the map had holes; at a third, about 0.7 cm.
+    /// <summary>The joint step the robot's map is built with: fine enough that the map has no holes.</summary>
+    public static readonly Angle BuildAngleStep = Angle.FromRevolutions(1.0 / 192);
+
+    // Postures in a cell closer than this in every joint are the same way of reaching it. The two ways a leg reaches
+    // a point (femur up or down) differ by far more.
+    static readonly Angle SameReachSpacing = Angle.FromRevolutions(0.05);
+
+    // Per cell, greedily from the posture nearest the centre: keep a posture unless a kept one reaches the cell the
+    // same way. This keeps the map about the size it was, and puts each kept posture's tip nearer its cell centre.
+    static List<MaydayLegPosture> DistinctPosturesNearestCentre(
+        List<(MaydayLegPosture Posture, Length FromCentre)> samples)
+    {
+        var kept = new List<MaydayLegPosture>();
+        foreach (var (posture, _) in samples.OrderBy(s => s.FromCentre))
+            if (!kept.Any(k => ReachesTheSameWay(k, posture)))
+                kept.Add(posture);
+
+        return kept;
+    }
+
+    static bool ReachesTheSameWay(MaydayLegPosture a, MaydayLegPosture b) =>
+        Abs(a.CoxaAngle - b.CoxaAngle) < SameReachSpacing
+        && Abs(a.FemurAngle - b.FemurAngle) < SameReachSpacing
+        && Abs(a.TibiaAngle - b.TibiaAngle) < SameReachSpacing;
+
+    static Angle Abs(Angle angle) => angle < Angle.Zero ? -angle : angle;
 
     static MaydayLeg CreateEchoLeg()
     {
