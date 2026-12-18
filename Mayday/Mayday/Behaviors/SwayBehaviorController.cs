@@ -11,6 +11,7 @@ namespace Mayday.Behaviors;
 
 public class SwayBehaviorController(
     MaydayMotionPlanner motionPlanner,
+    MaydayDirectMotionCommander directMotionCommander,
     CancellationToken ct,
     TimeProvider timeProvider,
     FatalErrorHandler fatalErrorHandler) 
@@ -37,10 +38,10 @@ public class SwayBehaviorController(
         //  joints directly. This is a better use of the robot structure
         //  abstraction  
         var timeStep = TimeSpan.FromSeconds(1.0);
-        motionPlanner.SetPosture(timeProvider.ScheduleIn(MaydayLegPosture.Sitting, timeStep));
+        directMotionCommander.SetPosture(timeProvider.ScheduleIn(MaydayLegPosture.Sitting, timeStep));
         Thread.Sleep(timeStep);
         
-        motionPlanner.SetPosture(timeProvider.ScheduleIn(MaydayLegPosture.StandingWide, timeStep));
+        directMotionCommander.SetPosture(timeProvider.ScheduleIn(MaydayLegPosture.StandingWide, timeStep));
         Thread.Sleep(timeStep);
     }
 

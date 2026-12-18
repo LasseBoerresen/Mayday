@@ -8,15 +8,22 @@ using Duration = UnitsNet.Duration;
 
 namespace Mayday.Domain.MotionPlanning;
 
-public class StepByStepLearningMaydayMotionPlanner(
+/// <summary>
+/// An experiment in learned inverse leg kinematics: a direct motion commander that moves tips by an offset with
+/// postures a neural network predicts. <see cref="MoveTipPositions"/> blocks until the move should have settled.
+/// </summary>
+/// <param name="structure">The structure the commands move.</param>
+/// <param name="neuralNetwork">Predicts the posture that moves a tip from where it is to where it should go.</param>
+public class StepByStepLearningMaydayDirectMotionCommander(
         MaydayStructure structure,
-        InverseLegKinematicsNeuralNetwork neuralNetwork,
-        TimeProvider timeProvider,
-        FatalErrorHandler fatalErrorHandler,
-        ReachBudget reachBudget)
-    : TrackingMaydayMotionPlanner(structure, timeProvider, fatalErrorHandler, reachBudget)
+        InverseLegKinematicsNeuralNetwork neuralNetwork)
+    : DefaultMaydayDirectMotionCommander(structure)
 {
 
+    /// <summary>
+    /// Moves each tip by its offset with the postures the network predicts, then blocks the calling thread for 1 s
+    /// while the legs settle. The network is not trained yet: the measured errors are computed and discarded.
+    /// </summary>
     public override void MoveTipPositions(Timed<MaydayStructureSet<Xyz>> tipDeltasTimed)
     {
         var inputsTimed = tipDeltasTimed.Map(tipDeltas => tipDeltas.Map(CreateInput));
@@ -101,8 +108,8 @@ public class StepByStepLearningMaydayMotionPlanner(
     {
         return deltaXyzs.Map(
             deltaXyz => InverseLegKinematicsInput.Create(
-                endXyz: GetPositionOf(LinkName.Tip, deltaXyzs.LegId) + deltaXyz,
-                startXyz: GetPositionOf(LinkName.Tip, deltaXyzs.LegId),
-                startPosture: GetPostureOf(deltaXyzs.LegId)));
+                endXyz: Structure.GetPositionOf(LinkName.Tip, deltaXyzs.LegId) + deltaXyz,
+                startXyz: Structure.GetPositionOf(LinkName.Tip, deltaXyzs.LegId),
+                startPosture: Structure.GetPostureOf(deltaXyzs.LegId)));
     }
 }

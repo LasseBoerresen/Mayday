@@ -21,9 +21,8 @@ public class MaydayRobotFactory(LegPostureByPositionMap LegPostureByPositionMap,
         return jointFactoryEff
             .Map(jointFactory => new MaydayLegFactory(jointFactory, LegPostureByPositionMap))
             .Map(legFactory => new MaydayStructureFactory(legFactory).CreateDefault())
-            .Map(structure => new TrackingMaydayMotionPlanner(
-                structure, timeProvider, fatalErrorHandler, ReachBudget.Measured))
-            .Map(motionPlanner => new TerminalPostureBehaviorController(motionPlanner, terminal, cts.Token, timeProvider))
+            .Map(structure => new TerminalPostureBehaviorController(
+                new DefaultMaydayDirectMotionCommander(structure), structure, terminal, cts.Token, timeProvider))
             .Map(behaviorController => new MaydayRobot(behaviorController, cts));
     }
 
@@ -35,13 +34,10 @@ public class MaydayRobotFactory(LegPostureByPositionMap LegPostureByPositionMap,
         return jointFactoryEff
             .Map(jointFactory => new MaydayLegFactory(jointFactory, LegPostureByPositionMap))
             .Map(legFactory => new MaydayStructureFactory(legFactory).CreateDefault())
-            .Map(structure => new StepByStepLearningMaydayMotionPlanner(
+            .Map(structure => new StepByStepLearningMaydayDirectMotionCommander(
                 structure, 
-                new InverseLegKinematicsNeuralNetwortTensorflowNetImpl(),
-                timeProvider,
-                fatalErrorHandler,
-                ReachBudget.Measured))
-            .Map(motionPlanner => new BabyLegsBehaviorController(motionPlanner, cts, timeProvider))
+                new InverseLegKinematicsNeuralNetwortTensorflowNetImpl()))
+            .Map(directMotionCommander => new BabyLegsBehaviorController(directMotionCommander, cts, timeProvider))
             .Map(behaviorController => new MaydayRobot(behaviorController, cts));
     }
 
@@ -53,9 +49,12 @@ public class MaydayRobotFactory(LegPostureByPositionMap LegPostureByPositionMap,
         return jointFactoryEff
             .Map(jointFactory => new MaydayLegFactory(jointFactory, LegPostureByPositionMap))
             .Map(legFactory => new MaydayStructureFactory(legFactory).CreateDefault())
-            .Map(structure => new TrackingMaydayMotionPlanner(
-                structure, timeProvider, fatalErrorHandler, ReachBudget.Measured))
-            .Map(motionPlanner => new SwayBehaviorController(motionPlanner, cts.Token, timeProvider, fatalErrorHandler))
+            .Map(structure => new SwayBehaviorController(
+                new TrackingMaydayMotionPlanner(structure, timeProvider, fatalErrorHandler, ReachBudget.Measured),
+                new DefaultMaydayDirectMotionCommander(structure),
+                cts.Token,
+                timeProvider,
+                fatalErrorHandler))
             .Map(behaviorController => new MaydayRobot(behaviorController, cts));
     }
 }

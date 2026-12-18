@@ -72,7 +72,12 @@ public class SwayBehaviorManualTests
             .CreateDefault();
         var planner = new TrackingMaydayMotionPlanner(
             structure, TimeProvider, new FailFastFatalErrorHandler(), ReachBudget.Measured);
-        var controller = new SwayBehaviorController(planner, swayCts.Token, TimeProvider, new FailFastFatalErrorHandler());
+        var controller = new SwayBehaviorController(
+            planner,
+            new DefaultMaydayDirectMotionCommander(structure),
+            swayCts.Token,
+            TimeProvider,
+            new FailFastFatalErrorHandler());
         Task? swaying = null;
 
         // A failed assertion or an unanswered prompt still stops the sway and sits the robot down before the joints

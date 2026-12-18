@@ -1,4 +1,4 @@
-using JetBrains.Annotations;
+﻿using JetBrains.Annotations;
 using Mayday.Behaviors;
 using Mayday.Domain;
 using Mayday.Domain.MotionPlanning;
@@ -16,10 +16,10 @@ public class TerminalPostureBehaviorControllerTests
     {
         // Given
         var structure = MaydayTestObjectMother.CreateEchoStructureWithDefaultMap();
-        var planner = new TrackingMaydayMotionPlanner(
-            structure, TimeProvider.System, new RecordingFatalErrorHandler(), ReachBudget.Measured);
+        var commander = new DefaultMaydayDirectMotionCommander(structure);
         var terminal = new TestTerminal(new Queue<string>([nameof(PostureCommand.StandWide)]));
-        var controller = new TerminalPostureBehaviorController(planner, terminal, CancellationToken.None, TimeProvider.System);
+        var controller = new TerminalPostureBehaviorController(
+            commander, structure, terminal, CancellationToken.None, TimeProvider.System);
 
         // When
         controller.Start();

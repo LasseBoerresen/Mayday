@@ -1,30 +1,10 @@
-﻿using LanguageExt;
-using RobotDomain.Geometry;
-using RobotDomain.Motion;
-using RobotDomain.Structures;
-using RobotDomain.Time;
+﻿using RobotDomain.Motion;
 
 namespace Mayday.Domain.MotionPlanning;
 
-public interface MaydayMotionPlanner : MotionPlanner<Motion>
-{
-    MaydayStructureSet<MaydayLegPosture> GetPostures();
-    
-    MaydayLegPosture GetPostureOf(MaydayLegId legId);
-    
-    void MoveTipPositions(Timed<MaydayStructureSet<Xyz>> tipDeltasTimed);
-    
-    void SetTipPositionsForLegs(Timed<MaydayStructureSet<Xyz>> tipPositionsTimed);
-    
-    void SetPosture(Timed<MaydayStructurePosture> postureTimed);
-    
-    void SetPosture(Timed<MaydayLegPosture> postureTimed);
-    
-    MaydayStructureSet<Xyz> GetPositionsOf(LinkName linkName);
-    
-    Xyz GetPositionOf(LinkName linkName, MaydayLegId legId);
-    
-    MaydayStructureSet<Q> GetOrientationsOf(LinkName linkName);
-    
-    MaydayStructureSet<Transform> GetTransformsOf(LinkName linkName);
-}
+/// <summary>
+/// Plans and executes Mayday's motion toward a goal <see cref="Motion"/>: the contract walking callers get. Direct
+/// posture and tip commands are on <see cref="MaydayDirectMotionCommander"/>, and queries on
+/// <see cref="MaydayStructureView"/>.
+/// </summary>
+public interface MaydayMotionPlanner : MotionPlanner<Motion>;

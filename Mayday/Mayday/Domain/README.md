@@ -12,7 +12,7 @@ Mayday's hexapod structure, leg geometry, posture, limits, kinematics, and motio
 
 ## Public APIs
 
-`MaydayLeg`, `MaydayStructure` and its read-only `MaydayStructureView`, their factories, `LegPostureByPositionMap`, and [motion planners](MotionPlanning/README.md).
+`MaydayLeg`, `MaydayStructure` and its read-only `MaydayStructureView`, their factories, `LegPostureByPositionMap`, and [motion planners and direct motion commanders](MotionPlanning/README.md).
 
 ## Interface
 
@@ -25,7 +25,7 @@ do with it.
 | Folder | Holds |
 |---|---|
 | [Components](./Components/README.md) | Link dimensions and thorax mounts: `Coxa`, `Femur`, `Tibia`, `Thorax`. |
-| [MotionPlanning](./MotionPlanning/README.md) | `Motion`, `Stance`, the motion planners and the experimental learned inverse leg kinematics. |
+| [MotionPlanning](./MotionPlanning/README.md) | `Motion`, `Stance`, the motion planners, the direct motion commanders and the experimental learned inverse leg kinematics. |
 | [Internal](./Internal/README.md) | Implementation details: `MirroredInYLegPostureByPositionMap`. |
 
 ### Identifying legs
@@ -350,7 +350,7 @@ What stands in the way:
   leg. A base namespace would need that constant.
 - Components and `MotionPlanning` depend on each other. `MaydayStructure`
   takes a `Motion`, and `DefaultMaydayStructure` calls `Stance`; the planners
-  in `MotionPlanning` take a `MaydayStructure`. Moving types does not remove
+  and direct motion commanders in `MotionPlanning` take a `MaydayStructure`. Moving types does not remove
   this cycle: `Stance` also needs `Components.Thorax`.
 
 ## Common Pitfalls

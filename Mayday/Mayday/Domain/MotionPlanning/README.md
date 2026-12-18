@@ -5,7 +5,8 @@
 Decides how Mayday executes a motion (namespace
 `Mayday.Domain.MotionPlanning`). Behavior chooses what the robot should do, for
 example move forward, as a goal `Motion`; motion planning turns that goal into
-commands on a `MaydayStructure`.
+commands on a `MaydayStructure`. Behaviors that never walk command postures
+and tips directly through a `MaydayDirectMotionCommander` instead.
 
 The folder also holds a neural-network approach to inverse leg kinematics. It
 is unfinished, and planned as a later step toward learned control (see
@@ -17,7 +18,7 @@ Plan hexapod movements and evaluate/learn inverse leg kinematics.
 
 ## Public APIs
 
-`MaydayMotionPlanner`, `TrackingMaydayMotionPlanner`, `StepByStepLearningMaydayMotionPlanner`, `ReachBudget`, `ReachClamp`, inverse-kinematics input/output/evaluators.
+`MaydayMotionPlanner`, `TrackingMaydayMotionPlanner`, `MaydayDirectMotionCommander`, `DefaultMaydayDirectMotionCommander`, `StepByStepLearningMaydayDirectMotionCommander`, `ReachBudget`, `ReachClamp`, inverse-kinematics input/output/evaluators.
 
 ## Interface
 
@@ -88,18 +89,11 @@ The result of `ReachBudget.Clamp`. Record. File: `ReachBudget.cs`.
 
 #### `MaydayMotionPlanner`
 
-The interface behaviors use to move Mayday. It extends
-`RobotDomain.Motion.MotionPlanner<Motion>`, which brings `Goal` and `Start`.
-File: `MaydayMotionPlanner.cs`.
-
-| Member | What it does |
-|---|---|
-| `GetPostures()`, `GetPostureOf(legId)` | The current posture of every leg, or of one. |
-| `GetPositionsOf(linkName)`, `GetPositionOf(linkName, legId)` | The position of a link, for every leg or for one. |
-| `GetOrientationsOf(linkName)`, `GetTransformsOf(linkName)` | The orientation or full transform of a link, for every leg. |
-| `SetPosture(posture)` | Sets a posture per leg, or one posture for all legs. |
-| `SetTipPositionsForLegs(tipPositions)` | Moves each tip to a position. |
-| `MoveTipPositions(tipDeltas)` | Moves each tip by an offset. |
+The interface walking behaviors use to move Mayday toward a goal `Motion`. It
+is `RobotDomain.Motion.MotionPlanner<Motion>` and adds nothing: `Start`, `Goal`
+and `Plan`. Direct posture and tip commands are on
+`MaydayDirectMotionCommander`, and link and posture queries on
+`MaydayStructureView` ([Domain](../README.md)). File: `MaydayMotionPlanner.cs`.
 
 #### `TrackingMaydayMotionPlanner`
 
@@ -113,17 +107,41 @@ and a `ReachBudget`. File: `TrackingMaydayMotionPlanner.cs`.
 | `Goal` | The motion to reach, as clamped to the reach budget. Setting it clamps the goal with `ReachBudget.Clamp`, keeping its times, writes one console line with b and the requested and clamped rotation (rev) and shift (cm) when it was clamped, and replaces `Plan` with a `LinearStepsMotionPlan<Motion>` holding the clamped goal, or with `None`. A goal within budget reads back as the same instance; one over budget reads back scaled down. |
 | `Plan` | The current plan. Read-only from outside. |
 | `Start(cancellationToken)` | Creates a `PeriodicScheduler`. Every 0.2 s until cancelled, when a plan exists, it calls `Structure.SetStance` with the plan's target for the current time. |
+
+### Direct motion commanders
+
+#### `MaydayDirectMotionCommander`
+
+The interface behaviors that never walk (wake-up, terminal postures,
+baby-legs) and tests use to command the legs directly, by posture or tip
+position. It plans nothing and checks no reach budget. File:
+`MaydayDirectMotionCommander.cs`.
+
+| Member | What it does |
+|---|---|
+| `SetPosture(posture)` | Sets a posture per leg, or one posture for all legs. |
+| `SetTipPositionsForLegs(tipPositions)` | Moves each tip to a position. |
+| `MoveTipPositions(tipDeltas)` | Moves each tip by an offset. An implementation may throw `NotSupportedException`. |
+
+#### `DefaultMaydayDirectMotionCommander`
+
+Passes each command straight to a `MaydayStructure`, which it holds as the
+protected `Structure`. Constructed from the structure. File:
+`DefaultMaydayDirectMotionCommander.cs`.
+
+| Member | What it does |
+|---|---|
+| `SetPosture(structurePosture)` | Calls `Structure.SetPosture`. |
+| `SetPosture(legPosture)` | Calls `Structure.SetPostureForAllLegs`: the same posture on all six legs. |
 | `SetTipPositionsForLegs` | Calls `Structure.MoveTipsTo`. |
-| `SetPosture(legPosture)` | Applies the posture to all six legs. |
 | `MoveTipPositions` | Throws `NotSupportedException`. Virtual. A gap to fill, not a design choice. |
-| `GetPosture(legId)` | Same as `GetPostureOf`. Not on the interface. A leftover, to be removed. |
-| Everything else | Forwards to the structure. |
 
-#### `StepByStepLearningMaydayMotionPlanner`
+#### `StepByStepLearningMaydayDirectMotionCommander`
 
-An experiment: a `TrackingMaydayMotionPlanner` that moves tips with postures
-predicted by a neural network. Takes an `InverseLegKinematicsNeuralNetwork` in
-addition, and passes the `ReachBudget` on. File: `StepByStepLearningMaydayMotionPlanner.cs`.
+An experiment: a `DefaultMaydayDirectMotionCommander` that moves tips with
+postures predicted by a neural network. Constructed from a `MaydayStructure`
+and an `InverseLegKinematicsNeuralNetwork`. File:
+`StepByStepLearningMaydayDirectMotionCommander.cs`.
 
 `MoveTipPositions` is its one override. For each leg it:
 
@@ -219,7 +237,7 @@ Behavior chooses goals; planning transforms them without owning native port acce
 
 ## Invariants
 
-Goals must respect leg reachability, joint limits, and units. Ensuring this is a core responsibility of motion planning, not of the behavior layer: behavior decides the desired motion, planning decides how to execute it. Today `TrackingMaydayMotionPlanner` enforces the reach budget for the lean of goals set through `Goal`; calls straight to the structure (`SetPosture`, `SetTipPositionsForLegs`) are not checked, and neither are joint limits (see Limitations and planned work).
+Goals must respect leg reachability, joint limits, and units. Ensuring this is a core responsibility of motion planning, not of the behavior layer: behavior decides the desired motion, planning decides how to execute it. Today `TrackingMaydayMotionPlanner` enforces the reach budget for the lean of goals set through `Goal`; direct commands (`MaydayDirectMotionCommander`'s `SetPosture`, `SetTipPositionsForLegs`) are not checked, and neither are joint limits (see Limitations and planned work).
 
 `Stance` assumes flat ground at z = 0 in the ground frame and measures the
 stance radius from the thorax origin, so all six footprints lie on one circle.
@@ -246,10 +264,9 @@ lean is done (see Reach budget).
 |---|---|
 | `Motion.Twist` is ignored: the robot cannot move away from its spot. | Stepping, so a twist is executed. |
 | A goal becomes a plan of one step, and the structure receives the final target at once. | Plans that start at the current state and split the movement into steps. |
-| `TrackingMaydayMotionPlanner.MoveTipPositions` throws. | Implement it. |
+| `DefaultMaydayDirectMotionCommander.MoveTipPositions` throws. | Implement it. |
 | Only the lean of a goal is checked, against a reach budget measured once; joint limits and the reach of other movements are not checked. | Planning checks the reach of every goal, and joint limits. |
 | Planning reports little back: a clamped goal reads back scaled down, and the clamp is only logged. | Planning tells behavior what it found, for example that a motion was impossible, so behavior can decide better. |
-| `TrackingMaydayMotionPlanner.GetPosture(legId)` duplicates `GetPostureOf`. | Remove it. |
 
 ### Naming of stance and lean
 
@@ -271,13 +288,13 @@ posture map (today), then analytical inverse kinematics, then learned inverse
 kinematics, each answering the same question: which joint posture places the
 tip at a given position (`LegPostureByPositionMap.GetFor`). Today the
 neural-network types use their own interface instead. `Train` throws, the
-learning planner only predicts, and the evaluator and loss types wait for the
+learning commander only predicts, and the evaluator and loss types wait for the
 training to be written.
 
 Under consideration: a sub-namespace of its own, for example
 `NeuralNetworkInverseKinematics`, holding the `InverseLegKinematics*` types,
 `LegLossEvaluator`, `PositionLoss` and
-`StepByStepLearningMaydayMotionPlanner`.
+`StepByStepLearningMaydayDirectMotionCommander`.
 
 ## Side Effects
 
@@ -290,10 +307,10 @@ Under consideration: a sub-namespace of its own, for example
   high-resolution Windows timer. If the tracking action throws, the exception
   goes to the `FatalErrorHandler`; a handler used on a real robot ends the
   process.
-- `SetTipPositionsForLegs`, both `SetPosture` overloads and
-  `StepByStepLearningMaydayMotionPlanner.MoveTipPositions` set joint goals on
-  the structure.
-- `StepByStepLearningMaydayMotionPlanner.MoveTipPositions` blocks the calling
+- The direct commanders' `SetTipPositionsForLegs`, both `SetPosture`
+  overloads and `StepByStepLearningMaydayDirectMotionCommander.MoveTipPositions`
+  set joint goals on the structure.
+- `StepByStepLearningMaydayDirectMotionCommander.MoveTipPositions` blocks the calling
   thread for 1 s (`Thread.Sleep`).
 - Constructing `InverseLegKinematicsNeuralNetwortTensorflowNetImpl` builds a
   TensorFlow model and calls its `summary()`.

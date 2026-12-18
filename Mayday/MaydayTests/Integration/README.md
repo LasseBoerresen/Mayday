@@ -15,14 +15,15 @@ domain tests are in [Domain](./Domain/README.md), the sway behavior's tests in
 
 ### `MaydayLegTests`
 
-Moves the real legs through a `TrackingMaydayMotionPlanner` and checks link
-transforms or asks the person watching. File: `MaydayLegTests.cs`. Production
-types: `DynamixelJointFactory`, `MaydayLegFactory`, `MaydayStructureFactory`,
-`TrackingMaydayMotionPlanner`.
+Moves the real legs through a `DefaultMaydayDirectMotionCommander` and checks
+link transforms read from the structure, or asks the person watching. File:
+`MaydayLegTests.cs`. Production types: `DynamixelJointFactory`,
+`MaydayLegFactory`, `MaydayStructureFactory`,
+`DefaultMaydayDirectMotionCommander`.
 
 | Test | What it checks |
 |---|---|
-| `GivenLegWithJointsAtZero_WhenGetLinkTransform_ThenReturnsExpected` (`[PhysicalRobotTheory]`, rows from `TestObjectFactory.DataFor_GivenLegWithJointsAtZero_WhenGetLinkTransform_ThenReturnsExpected`) | Sets `MaydayLegPosture.Neutral` over 1 s, waits 1 s, and compares the LF leg's transform of each link from `GetTransformsOf`, which is in the body frame, with the leg-frame row placed at the LF mount (`Thorax.LeftFrontTransform + row`), within 1 cm and 0.01 rev. Its echo prediction is in [Mayday.Domain](Domain/README.md). |
+| `GivenLegWithJointsAtZero_WhenGetLinkTransform_ThenReturnsExpected` (`[PhysicalRobotTheory]`, rows from `TestObjectFactory.DataFor_GivenLegWithJointsAtZero_WhenGetLinkTransform_ThenReturnsExpected`) | Sets `MaydayLegPosture.Neutral` over 1 s, waits 1 s, and compares the LF leg's transform of each link from the structure's `GetTransformsOf`, which is in the body frame, with the leg-frame row placed at the LF mount (`Thorax.LeftFrontTransform + row`), within 1 cm and 0.01 rev. Its echo prediction is in [Mayday.Domain](Domain/README.md). |
 | `GivenTipsAtStanceWidth_WhenMoveAllTipsDownThenUp_ThenAllTipsMoveVertically` (`[ManualRobotFact]`) | Sets all tips with `SetTipPositionsForLegs` to (0.125, 0, z) m, in 1 cm steps of 0.125 s: z from 0.18 m down to about −0.21 m, then from −0.22 m up to about 0.17 m (each loop stops before its bound), then asserts the human confirms all six tips moved straight down about 40 cm and back up. |
 
 ### `MaydayRobotTests`
@@ -69,7 +70,7 @@ Read-only. File: `RotationDirectionOnRobotTests.cs`.
 - Physical tests keep `FailFastFatalErrorHandler`: an exception in a periodic
   loop ends the test process.
 - Nothing is disposed. `MaydayLegTests` holds its joint factory, structure and
-  planner in `static readonly` fields, so the port stays open for the whole
+  direct motion commander in `static readonly` fields, so the port stays open for the whole
   test process; each `MaydayRobotTests` test opens its own and never closes
   it. Run each physical method in its own process, as `gate.ps1 -Physical`
   does ([root cause](../../../knowledge/root-causes/physical-tests-leak-the-serial-adapter.md),

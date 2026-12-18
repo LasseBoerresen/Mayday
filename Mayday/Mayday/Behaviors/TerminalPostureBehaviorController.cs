@@ -9,7 +9,8 @@ using RobotDomain.Time;
 namespace Mayday.Behaviors;
 
 public class TerminalPostureBehaviorController(
-    MaydayMotionPlanner motionPlanner,
+    MaydayDirectMotionCommander directMotionCommander,
+    MaydayStructureView structureView,
     Terminal terminal,
     CancellationToken cancelToken,
     TimeProvider timeProvider) 
@@ -20,8 +21,8 @@ public class TerminalPostureBehaviorController(
     protected override void PrintUpdate()
     {
         Console.WriteLine("Tip positions");
-        Console.WriteLine(motionPlanner.GetPositionsOf(LinkName.Tip));
-        Console.WriteLine(motionPlanner.GetOrientationsOf(LinkName.Tip));
+        Console.WriteLine(structureView.GetPositionsOf(LinkName.Tip));
+        Console.WriteLine(structureView.GetOrientationsOf(LinkName.Tip));
     }
 
     protected override void ExecuteCommand(PostureCommand command)
@@ -76,7 +77,7 @@ public class TerminalPostureBehaviorController(
     
     void SchedulePosture(MaydayLegPosture posture)
     {
-        motionPlanner.SetPosture(timeProvider.ScheduleIn(posture, TimeStep));
+        directMotionCommander.SetPosture(timeProvider.ScheduleIn(posture, TimeStep));
         Thread.Sleep(TimeStep);
     }
 }

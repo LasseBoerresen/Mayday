@@ -1,10 +1,9 @@
-using JetBrains.Annotations;
+﻿using JetBrains.Annotations;
 using Mayday.Behaviors;
 using Mayday.Domain;
 using Mayday.Domain.MotionPlanning;
 using RobotDomain.Geometry;
 using RobotDomain.Time;
-using TestSupport;
 using Xunit;
 using MaydayTestObjectMother = MaydayTests.Integration.Domain.Base.TestObjectMother;
 
@@ -19,15 +18,15 @@ public class BabyLegsBehaviorControllerTests
         // Given
         using CancellationTokenSource cts = new();
         var structure = MaydayTestObjectMother.CreateEchoStructureWithDefaultMap();
-        var planner = new KickRecordingPlanner(structure, cts);
-        var controller = new BabyLegsBehaviorController(planner, cts, TimeProvider.System);
+        var commander = new KickRecordingCommander(structure, cts);
+        var controller = new BabyLegsBehaviorController(commander, cts, TimeProvider.System);
 
         // When
         controller.Start();
 
         // Then
         Assert.All(structure.GetPostures(), posture => Assert.Equal(MaydayLegPosture.Neutral, posture));
-        var kick = Assert.Single(planner.Kicks);
+        var kick = Assert.Single(commander.Kicks);
         Assert.All(kick, delta =>
         {
             Assert.InRange(Math.Abs(delta.X.Meters), 0, 0.02);
@@ -37,8 +36,8 @@ public class BabyLegsBehaviorControllerTests
     }
 
     // Records each kick and stops the behavior after the first.
-    sealed class KickRecordingPlanner(MaydayStructure structure, CancellationTokenSource cts)
-        : TrackingMaydayMotionPlanner(structure, TimeProvider.System, new RecordingFatalErrorHandler(), ReachBudget.Measured)
+    sealed class KickRecordingCommander(MaydayStructure structure, CancellationTokenSource cts)
+        : DefaultMaydayDirectMotionCommander(structure)
     {
         public List<MaydayStructureSet<Xyz>> Kicks { get; } = [];
 

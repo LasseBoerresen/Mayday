@@ -3,13 +3,14 @@
 ## Overview
 
 Builds a runnable Mayday robot: it wires the Dynamixel joints, the default
-hexapod structure, a motion planner and one behavior controller into a
+hexapod structure, a direct motion commander, a motion planner where the
+behavior walks, and one behavior controller into a
 `MaydayRobot` that can be started and stopped. `Program.cs` calls it at startup and
 the tests in `MaydayTests` call it to drive the real robot.
 
 ## Responsibility
 
-Assemble Mayday structures, planners, behavior, and actuator factory into a runnable robot.
+Assemble Mayday structures, planners, direct motion commanders, behavior, and actuator factory into a runnable robot.
 
 Robots knows what Mayday is made of, not how it is used: it does not know
 which program starts it, from where its configuration comes or how the
@@ -45,7 +46,10 @@ Running the effect then builds, in order:
 2. A `MaydayLegFactory` over that joint factory and the map, and the default
    structure from `MaydayStructureFactory.CreateDefault()`, which creates and
    initializes every joint.
-3. The planner and behavior controller in the table below. Every planner gets
+3. The direct motion commander, the planner and the behavior controller in
+   the table below. Each behavior gets only the interfaces it uses: the
+   planner, the commander, or the structure as a read-only
+   `MaydayStructureView`. Only the sway robot builds a planner, which gets
    `ReachBudget.Measured`, so it clamps lean goals to what the default posture
    map covers.
 4. A `MaydayRobot` over the controller and the token source.
@@ -54,11 +58,11 @@ The token source belongs to the call, not to a run. Running the same effect a
 second time opens the serial port again, which fails while the first robot
 holds it (see Invariants), so it does not give a second robot.
 
-| Method | Planner | Behavior controller | Called by |
-|---|---|---|---|
-| `CreateWithTerminalPostureBehaviorController(Terminal, TimeProvider)` | `TrackingMaydayMotionPlanner` | `TerminalPostureBehaviorController`, reading commands from the `Terminal` | Tests only |
-| `CreateWithBabyLegsBehaviorController(TimeProvider)` | `StepByStepLearningMaydayMotionPlanner` with `InverseLegKinematicsNeuralNetwortTensorflowNetImpl` | `BabyLegsBehaviorController` | `Main` (`Train`), tests |
-| `CreateWithSwayBehavior(TimeProvider)` | `TrackingMaydayMotionPlanner` | `SwayBehaviorController` | `Program.cs` (`Run`), tests |
+| Method | Direct motion commander | Planner | Behavior controller | Called by |
+|---|---|---|---|---|
+| `CreateWithTerminalPostureBehaviorController(Terminal, TimeProvider)` | `DefaultMaydayDirectMotionCommander` | None | `TerminalPostureBehaviorController`, reading commands from the `Terminal` and printing tip positions from the structure | Tests only |
+| `CreateWithBabyLegsBehaviorController(TimeProvider)` | `StepByStepLearningMaydayDirectMotionCommander` with `InverseLegKinematicsNeuralNetwortTensorflowNetImpl` | None | `BabyLegsBehaviorController` | `Main` (`Train`), tests |
+| `CreateWithSwayBehavior(TimeProvider)` | `DefaultMaydayDirectMotionCommander` | `TrackingMaydayMotionPlanner` | `SwayBehaviorController` | `Program.cs` (`Run`), tests |
 
 The behaviors are described in [Mayday.Behaviors](../Behaviors/README.md).
 
@@ -85,8 +89,8 @@ Concrete composition, cancellation token ownership, alternative behavior configu
 
 `Mayday.Behaviors` directly and its transitive domain/adapter/data-access
 dependencies. The code uses `Dynamixel` (`DynamixelJointFactory`),
-`Mayday.Domain` (`LegPostureByPositionMap` and the leg, structure and planner
-types), `RobotDomain` (`BehaviorController`, `FatalErrorHandler`), `Generic`
+`Mayday.Domain` (`LegPostureByPositionMap` and the leg, structure, planner
+and commander types), `RobotDomain` (`BehaviorController`, `FatalErrorHandler`), `Generic`
 (`Terminal`) and `LanguageExt` (`Eff`, `Unit`). `MaydayRobotFactory.cs` has a
 `using Mayday.DataAccess;` that no code uses. `Program.cs` and `MaydayTests`
 use it.
@@ -111,8 +115,8 @@ another adapter or the normal process priority through this namespace.
 - Each robot's `CancellationTokenSource` drives its
   `PeriodicallyBatchedJointDriver`, its behavior controller and, for the sway
   robot, the planner's tracking loop (`SwayBehaviorController` calls
-  `motionPlanner.Start(ct)`; the terminal and baby-legs controllers do not
-  start the planner). `Stop` cancels them all: the goal writes to the servos
+  `motionPlanner.Start(ct)`; the terminal and baby-legs robots have no
+  planner). `Stop` cancels them all: the goal writes to the servos
   end within one 20 ms period, and the behavior ends after its current step,
   which for the terminal robot means after the next input line. It is not an
   emergency stop: the robot holds its last commanded position (see
