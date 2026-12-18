@@ -1,8 +1,10 @@
 using System.Numerics;
 using JetBrains.Annotations;
 using LanguageExt;
+using Mayday.Domain;
 using Mayday.Domain.MotionPlanning;
 using RobotDomain.Geometry;
+using RobotDomain.Structures;
 using RobotDomain.Time;
 using TestSupport;
 using UnitsNet;
@@ -20,11 +22,10 @@ public class TrackingMaydayMotionPlannerTests
         Angle.FromRevolutions(0.05), Length.FromCentimeters(4), Motion.StandingStill.Lean.Xyz);
 
     static TrackingMaydayMotionPlanner CreatePlanner() =>
-        new(
-            MaydayTestObjectMother.CreateEchoStructureWithDefaultMap(),
-            TimeProvider.System,
-            new RecordingFatalErrorHandler(),
-            Budget);
+        CreatePlanner(MaydayTestObjectMother.CreateEchoStructureWithDefaultMap());
+
+    static TrackingMaydayMotionPlanner CreatePlanner(MaydayStructure structure) =>
+        new(structure, TimeProvider.System, new RecordingFatalErrorHandler(), Budget);
 
     static Timed<Motion> TimedLean(Q rotation, Xyz shift) =>
         new(
@@ -89,6 +90,74 @@ public class TrackingMaydayMotionPlannerTests
         // Then
         Assert.True(planner.Goal.IsNone);
         Assert.True(planner.Plan.IsNone);
+    }
+
+    [Fact]
+    public void GivenEchoStructure_WhenSetOnePostureForAllLegs_ThenEveryLegTakesIt()
+    {
+        // Given
+        var structure = MaydayTestObjectMother.CreateEchoStructureWithDefaultMap();
+        var planner = CreatePlanner(structure);
+
+        // When
+        planner.SetPosture(Timed<MaydayLegPosture>.Passed(MaydayLegPosture.StandingWide));
+
+        // Then
+        Assert.All(structure.GetPostures(), posture => Assert.Equal(MaydayLegPosture.StandingWide, posture));
+    }
+
+    [Fact]
+    public void GivenEchoStructure_WhenSetAPosturePerLeg_ThenEachLegTakesItsOwn()
+    {
+        // Given
+        var structure = MaydayTestObjectMother.CreateEchoStructureWithDefaultMap();
+        var planner = CreatePlanner(structure);
+        var postures = new MaydayStructurePosture(
+            RF: MaydayLegPosture.Standing,
+            RC: MaydayLegPosture.StandingWide,
+            RB: MaydayLegPosture.StandingHigh,
+            LF: MaydayLegPosture.Sitting,
+            LC: MaydayLegPosture.SittingTall,
+            LB: MaydayLegPosture.Neutral);
+
+        // When
+        planner.SetPosture(Timed<MaydayStructurePosture>.Passed(postures));
+
+        // Then
+        Assert.Equal(postures.ToSet(), structure.GetPostures());
+    }
+
+    [Fact]
+    public void GivenTipPositionsOfAnotherPosture_WhenSetTipPositionsForLegs_ThenEveryTipMovesThere()
+    {
+        // Given
+        var structure = MaydayTestObjectMother.CreateEchoStructureWithDefaultMap();
+        var planner = CreatePlanner(structure);
+        structure.SetPostureForAllLegs(Timed<MaydayLegPosture>.Passed(MaydayLegPosture.StandingWide));
+        var tipPositions = structure.GetPositionsOf(LinkName.Tip);
+        structure.SetPostureForAllLegs(Timed<MaydayLegPosture>.Passed(MaydayLegPosture.Standing));
+
+        // When
+        planner.SetTipPositionsForLegs(Timed<MaydayStructureSet<Xyz>>.Passed(tipPositions));
+
+        // Then
+        var actual = structure.GetPositionsOf(LinkName.Tip);
+        foreach (var (expectedTip, actualTip) in tipPositions.Zip(actual))
+            TestObjectFactory.AssertXyzEqual("tip", expectedTip, actualTip, Length.FromCentimeters(1));
+    }
+
+    [Fact]
+    public void GivenEchoStructure_WhenMoveTipPositions_ThenThrowsNotSupported()
+    {
+        // Given
+        var planner = CreatePlanner();
+        var tipDeltas = MaydayStructureSet<Xyz>.FromSingle(new Xyz(0.01, 0, 0));
+
+        // When
+        void MoveTips() => planner.MoveTipPositions(Timed<MaydayStructureSet<Xyz>>.Passed(tipDeltas));
+
+        // Then
+        Assert.Throws<NotSupportedException>(MoveTips);
     }
 
     static void AssertLeanEqual(TestId id, Transform expected, Transform actual)
