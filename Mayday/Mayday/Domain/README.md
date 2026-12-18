@@ -12,7 +12,7 @@ Mayday's hexapod structure, leg geometry, posture, limits, kinematics, and motio
 
 ## Public APIs
 
-`MaydayLeg`, `MaydayStructure`, their factories, `LegPostureByPositionMap`, and [motion planners](MotionPlanning/README.md).
+`MaydayLeg`, `MaydayStructure` and its read-only `MaydayStructureView`, their factories, `LegPostureByPositionMap`, and [motion planners](MotionPlanning/README.md).
 
 ## Interface
 
@@ -171,18 +171,29 @@ File: `EchoJointFactory.cs`.
 
 ### The whole robot
 
-#### `MaydayStructure`
+#### `MaydayStructureView`
 
-The interface to the robot's body: ask where its parts are, and tell its legs
-where to go. File: `MaydayStructure.cs`.
-
-Queries:
+The read-only queries on the robot's body: ask where its parts are and what
+posture each leg is in, without moving anything. Positions, orientations and
+transforms are seen from the thorax link. Behaviors and tests that only read
+take this instead of the whole structure. File: `MaydayStructureView.cs`.
 
 | Member | What it returns |
 |---|---|
 | `GetPositionsOf(linkName)`, `GetPositionOf(linkName, legId)` | The position of a link, for every leg or for one. |
 | `GetOrientationsOf(linkName)`, `GetTransformsOf(linkName)` | The orientation or full transform of a link, for every leg. |
 | `GetPostures()`, `GetPostureOf(legId)` | The current posture of every leg, or of one. |
+
+#### `MaydayStructure`
+
+The interface to the robot's body: ask where its parts are, and tell its legs
+where to go. It extends `MaydayStructureView` with the lean and the commands.
+File: `MaydayStructure.cs`.
+
+Queries, besides those of `MaydayStructureView`:
+
+| Member | What it returns |
+|---|---|
 | `GetCurrentLean()` | The pose of the thorax relative to the ground. |
 
 Commands:
@@ -198,7 +209,7 @@ Commands:
 
 #### `DefaultMaydayStructure`
 
-The implementation of `MaydayStructure`: a thorax link and six `MaydayLeg`s.
+The implementation of `MaydayStructure`, and so of `MaydayStructureView`: a thorax link and six `MaydayLeg`s.
 File: `DefaultMaydayStructure.cs`.
 
 | Member | How it behaves |
@@ -330,7 +341,7 @@ Applied to the current types:
 | Namespace | Types | Why |
 |---|---|---|
 | Base | `MaydayLegId`, `SidePosition`, `LegProperty<T>`, `MaydayStructureSet<T>` and its extensions, `MaydayLegPosture`, `MaydayStructurePosture` | The project's vocabulary: which leg, one value per leg, a posture. They depend only on each other and are used throughout. |
-| [Components](./Components/README.md) | `MaydayStructure`, `DefaultMaydayStructure`, `MaydayLeg`, `JointLimits`, `MaydayLegFactory`, `EchoJointFactory`, the `LegPostureByPositionMap` types | Focused on the physical components. |
+| [Components](./Components/README.md) | `MaydayStructureView`, `MaydayStructure`, `DefaultMaydayStructure`, `MaydayLeg`, `JointLimits`, `MaydayLegFactory`, `EchoJointFactory`, the `LegPostureByPositionMap` types | Focused on the physical components. |
 | Root | `MaydayStructureFactory`, or nothing | The closest fit: no sub-namespace uses it. It does not reach `MotionPlanning`, so it is not a true top. No type here ties components and motion planning together; `Robots` and `Main` do that. |
 
 What stands in the way:

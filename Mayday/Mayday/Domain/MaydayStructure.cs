@@ -5,21 +5,9 @@ using RobotDomain.Time;
 
 namespace Mayday.Domain;
 
-public interface MaydayStructure
+public interface MaydayStructure : MaydayStructureView
 {
-    MaydayStructureSet<Xyz> GetPositionsOf(LinkName linkName);
-
-    Xyz GetPositionOf(LinkName linkName, MaydayLegId legId);
-
-    MaydayStructureSet<Q> GetOrientationsOf(LinkName linkName);
-
-    MaydayStructureSet<Transform> GetTransformsOf(LinkName linkName);
-
     void SetPosture(Timed<MaydayStructurePosture> postureTimed);
-
-    MaydayStructureSet<MaydayLegPosture> GetPostures();
-
-    MaydayLegPosture GetPostureOf(MaydayLegId legId);
 
     void SetPostureForAllLegs(Timed<MaydayLegPosture> postureTimed);
 
