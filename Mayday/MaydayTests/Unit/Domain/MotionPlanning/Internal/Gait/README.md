@@ -69,6 +69,14 @@ values in, values out: no clock, legs or real posture map. `LegRegions` and
 |---|---|
 | `GivenTipsOnAKnownPlane_WhenOf_ThenGivesItsLeanBack` (theory) | Height, roll and pitch of a lean are recovered from the tips it gives. |
 
+### `WalkingStateTests`
+
+| Test | What it checks |
+|---|---|
+| `GivenPositionsPosturesAndLean_WhenAllGrounded_ThenEveryLegIsGroundedThereAndTheRampIsAtRest` | `AllGrounded`. |
+| `GivenState_WhenWithLeg_ThenReplacesOnlyThatLeg` | `WithLeg`. |
+| `GivenSwingingLeg_WhenRead_ThenItsPositionAndProgressFollowItsSwing` | A swinging leg follows its swing. |
+
 ## Invariants
 
 - Tolerances are tight (1e-9 or below) where the result is exact algebra, and
