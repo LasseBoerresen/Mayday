@@ -22,7 +22,7 @@ Reuse shared contracts without introducing Ellie dependencies into `RobotDomain`
 
 ## Invariants
 
-`Program.cs` initializes a real bus; `DefaultEllieStructure.MoveAt`/`GetState` and some planner operations currently throw `NotImplementedException`.
+`Program.cs` initializes a real bus; `DefaultEllieStructure.MoveAt`/`GetState` and some planner operations currently throw `NotImplementedException`. The terminal behavior sleeps when its input ends or a stop is requested (`BehaviorController.StopAsync`), and its sleep, `Brake` then `StraightenUp`, does nothing yet. `Ellie.Stop()` still only cancels its token.
 
 ## Architectural Constraints
 

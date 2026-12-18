@@ -5,7 +5,7 @@
 Tests of [Mayday.Behaviors](../../../Mayday/Behaviors/README.md) (namespace
 `MaydayTests.Integration.Behaviors`): each controller's postures and tip
 movements through a direct motion commander on an echo structure (a recording
-stand-in for baby-legs' kicks), the sway's goals through a real
+stand-in for baby-legs' kicks), the sway and baby-legs graceful stops, the sway's goals through a real
 `TrackingMaydayMotionPlanner` on an echo structure, and the sway on the real
 robot, judged by the person watching.
 
@@ -18,6 +18,8 @@ Test subject: `SwayBehaviorController`. File: `SwayBehaviorControllerTests.cs`.
 | Test | What it checks |
 |---|---|
 | `GivenCancelledToken_WhenStart_ThenWakesUpIntoStandingWideAndSetsNoGoal` | On an echo structure with a token cancelled before `Start`, the wake-up still runs (2 s of sleeps) and leaves every leg at `StandingWide`, and the planner has no goal. |
+| `GivenStopBeforeStart_WhenStart_ThenWakesUpAndReturnsWithoutStartingThePlanner` | After `StopAsync` before `Start`, `Start` still wakes up into `StandingWide`, then returns without calling `Start` on a mocked planner. |
+| `GivenSwaySettingGoals_WhenStopAsync_ThenCompletesAtOnceClearsTheGoalAndStartReturns` | With a real `TrackingMaydayMotionPlanner` on an echo structure, once sway has set a goal, `StopAsync` completes at once and leaves the planner without a goal; `Start` returns within 10 s (the current 2 s period), no goal is set after the stop and the robot's token stays uncancelled. |
 
 ### `BabyLegsBehaviorControllerTests`
 
@@ -27,6 +29,9 @@ Test subject: `BabyLegsBehaviorController`. File:
 | Test | What it checks |
 |---|---|
 | `GivenEchoStructure_WhenStartUntilTheFirstKick_ThenLegsAreNeutralAndEveryTipIsKickedAtMostTwoCentimetres` | On an echo structure, `Start` sets every leg `Neutral`, then kicks; a recording stand-in for `MoveTipPositions` cancels after the first kick, whose six tip offsets are each within ±0.02 m on every axis. |
+| `GivenKickingBabyLegs_WhenStopAsync_ThenCompletesOnceStartHasReturnedWithoutCancellingTheRobot` | Once a counting stand-in for `MoveTipPositions` has seen a kick, `StopAsync` completes, `Start` has returned, no kick follows and the robot's token stays uncancelled. |
+| `GivenStopBeforeStart_WhenStart_ThenSetsNeutralAndReturnsWithoutKicking` | `StopAsync` before `Start` completes at once; `Start` then sets every leg `Neutral` and returns without a kick. |
+| `GivenTheNeutralPostureInProgress_WhenStopAsyncWithAPassedDeadline_ThenCompletesBeforeStartReturns` | With a mocked commander, once `Start` has set the neutral posture, `StopAsync` with an already cancelled deadline completes without failing while `Start` is still in its 1 s sleep; `Start` then returns without a kick. |
 
 ### `TerminalPostureBehaviorControllerTests`
 
@@ -35,7 +40,7 @@ Test subject: `TerminalPostureBehaviorController`. File:
 
 | Test | What it checks |
 |---|---|
-| `GivenTerminalWithStandWide_WhenStart_ThenEveryLegEndsStandingWide` | With a `TestTerminal` holding `StandWide`, `Start` wakes up, executes the command, prints the tip positions and returns when the input ends (about 4 s of sleeps), with every leg of the echo structure at `StandingWide`. |
+| `GivenTerminalWithStandWide_WhenStartUntilInputEnds_ThenWakesStandsWideThenSleepsSitting` | With a `TestTerminal` holding `StandWide`, `Start` sets the leg postures `Sitting`, `SittingTall`, `Sitting` (wake-up), `StandingWide`, then `Sitting` (sleep, as input ended), recorded by a commander that also sets them on the echo structure, and returns (about 5 s of sleeps) with every leg at `Sitting`. |
 
 ### `SwayBehaviorManualTests`
 

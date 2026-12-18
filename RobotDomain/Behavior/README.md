@@ -2,15 +2,18 @@
 
 ## Responsibility
 
-Model robot behavior that holds for any robot: deciding what the robot should do, and starting it. Today it holds a start contract and a terminal-driven controller (see Known Issues).
+Model robot behavior that holds for any robot: deciding what the robot should do, starting it and stopping it gracefully. Today it holds a start and stop contract and a terminal-driven controller (see Known Issues).
 
 ## Interface
 
-- **Contract:** `BehaviorController`, an interface with one method, `Unit Start()`, which starts the behavior (`BehaviorController.cs`).
+- **Contract:** `BehaviorController`, an interface (`BehaviorController.cs`):
+  - `Unit Start()` starts the behavior; implementations may block until it ends.
+  - `Task StopAsync(CancellationToken deadline)` asks the behavior to stop gracefully: to finish what it is doing and leave the robot holding still while the robot's planner and joint loops still run. The task completes when the behavior has stopped or when `deadline` is cancelled, whichever comes first, and never fails because of the deadline. Called before `Start()`, or before the behavior has started its loop, it may complete at once; the behavior then ends soon after it starts. In the style of .NET's `IHostedService.StopAsync`.
 - **Terminal control:** `TerminalBehaviorController<TCommand>(Terminal terminal, CancellationToken cancelToken)`, an abstract `BehaviorController` where `TCommand : struct, Enum` (`TerminalBehaviorController.cs`).
-  - `Start()`: blocking; wakes up, prints each command as `<number>: <name>`, then reads, parses and executes commands, calling `PrintUpdate()` after each, until cancelled or input ends; returns `Unit.Default`.
+  - `Start()`: blocking; wakes up, prints each command as `<number>: <name>`, then reads, parses and executes commands, calling `PrintUpdate()` after each, until cancelled, stopped or input ends. On a stop request or the end of input it calls `Sleep()`; on cancellation it does not. Returns `Unit.Default`.
+  - `StopAsync(deadline)`: requests a stop, which the loop sees before it reads its next command, on each retry after invalid input and when a read returns, so a line read after the request is not executed. It completes when `Start()` has returned or at the deadline. A command in progress or a blocked `Terminal.ReadLine()` finishes first. Before `Start()`, completes at once.
   - Subclass hooks (protected abstract): `WakeUpBehavior()`, `SleepBehavior()`, `ExecuteCommand(TCommand)`, `PrintUpdate()`.
-  - Protected helpers: `WakeUp()` and `Sleep()` print a line, then call their hook. `Start()` calls `WakeUp()`; nothing in this class calls `Sleep()`, so a subclass sleeps only when one of its commands calls it.
+  - Protected helpers: `WakeUp()` and `Sleep()` print a line, then call their hook. `Start()` calls `WakeUp()` first and `Sleep()` when it ends on a stop request or the end of input; a subclass may also call either from a command.
 
 ## Key Concepts
 
@@ -32,24 +35,25 @@ Do not reference robot-specific behavior implementations here.
 
 Preserve cancellation and start lifecycle when implementing controllers.
 
-- **Cancellation:** `Start()` checks `cancelToken` only between commands; the blocking `Terminal.ReadLine()` and `ExecuteCommand` do not observe it.
+- **Graceful stop and cancellation:** `StopAsync` is the graceful stop: the behavior ends its own loop, then the caller cancels the token that drives the robot's loops. `Start()` checks `cancelToken` only between commands, and a stop request before each read; the blocking `Terminal.ReadLine()` and `ExecuteCommand` observe neither.
+- **Sleep:** `SleepBehavior()` runs, on the loop's thread, exactly when the loop ends on a stop request or the end of input.
 - **Input:** `ReadLine()` returning `null` (end of input) ends the loop. Input is parsed with `Enum.TryParse<TCommand>(…, ignoreCase: true)`. Invalid input prints `Invalid command: '…'` and prompts again.
-- **Errors:** exceptions from the hooks propagate out of `Start()`; no hook is called on exit, cancellation or failure.
+- **Errors:** exceptions from the hooks propagate out of `Start()`; no hook is called after cancellation or a failure. `StopAsync` still completes.
 
 ## Known Issues
 
 - `TerminalBehaviorController` is a console menu, user interface rather than a domain concept: [MAY-109: Need: Terminal user interface lives outside RobotDomain](https://linear.app/mayday-robot/issue/MAY-109).
-- Invalid input is retried by recursion, so a long run of it overflows the stack, and cancellation is not checked while retrying: [MAY-108: Need: TerminalBehaviorController keeps prompting after any number of invalid commands](https://linear.app/mayday-robot/issue/MAY-108).
+- Invalid input is retried by recursion, so a long run of it overflows the stack, and cancellation (but not a stop request) is not checked while retrying: [MAY-108: Need: TerminalBehaviorController keeps prompting after any number of invalid commands](https://linear.app/mayday-robot/issue/MAY-108).
 - `HighLevelWalking.puml` describes one robot's gamepad walking, with types that no longer exist: [MAY-99: Need: RobotDomain code names no specific robot](https://linear.app/mayday-robot/issue/MAY-99).
 
 ## Side Effects
 
 - Terminal I/O through the injected `Generic.Terminals.Terminal` only (prompt, command list, wake-up/sleep and invalid-command lines); no direct `Console` access.
-- `Start()` blocks the calling thread; this namespace starts no threads or tasks.
+- `Start()` blocks the calling thread; this namespace starts no threads. `StopAsync` returns a task that completes on the thread that ends `Start()`, or on the deadline's.
 
 ## Verification
 
-No dedicated tests; the controllers are exercised only indirectly, through the robot factory and integration tests in `Mayday\MaydayTests`. Run `dotnet test Mayday\MaydayTests\MaydayTests.csproj --filter "Tier!=Physical&Tier!=Manual&Quarantine!=true"`.
+[RobotDomainTests/Unit/Behavior](../../RobotDomainTests/Unit/Behavior/README.md) tests `TerminalBehaviorController`'s loop, sleep and `StopAsync` through a test subclass: `dotnet test RobotDomainTests\RobotDomainTests.csproj --filter "FullyQualifiedName~Unit.Behavior"`.
 
 ## Architectural Constraints
 

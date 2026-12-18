@@ -22,8 +22,10 @@ goals for the motion planner.
 ## Interface
 
 All types are in namespace `Mayday.Behaviors`. Each controller implements
-`RobotDomain.Behavior.BehaviorController`, whose single method `Start()` runs
-the behavior on the calling thread and returns `Unit` when it ends. The
+`RobotDomain.Behavior.BehaviorController`: `Start()` runs the behavior on the
+calling thread and returns `Unit` when it ends, and `StopAsync(deadline)` asks
+it to stop gracefully (see
+[RobotDomain.Behavior](../../../RobotDomain/Behavior/README.md)). The
 `Mayday.Robots` factory `MaydayRobotFactory` constructs them; `MaydayRobot.Start()`
 calls `Start()` and `MaydayRobot.Stop()` cancels the token they watch, which
 also stops the joint driver (see Invariants).
@@ -57,10 +59,18 @@ FatalErrorHandler fatalErrorHandler)`.
    `SetPosture(MaydayLegPosture.Sitting)`, then
    `SetPosture(MaydayLegPosture.StandingWide)`, each scheduled 1 s ahead and
    followed by a blocking 1 s `Thread.Sleep`.
-2. Calls `motionPlanner.Start(ct)`, so the planner starts tracking its goal.
-3. Runs a `PeriodicScheduler` (built with `timeProvider` and
+2. Returns if a stop was requested during wake-up.
+3. Calls `motionPlanner.Start(ct)`, so the planner starts tracking its goal.
+4. Runs a `PeriodicScheduler` (built with `timeProvider` and
    `fatalErrorHandler`) that sets `motionPlanner.Goal` once per 2 s period
-   until `ct` is cancelled, then returns.
+   until stopped or `ct` is cancelled, then returns.
+
+`StopAsync(deadline)`, under the lock each period takes to set its goal,
+records the stop and sets `motionPlanner.Goal` to `None`, so the planner plans
+nothing further and no goal is set after it. It then cancels the sway loop's
+own token, linked to `ct`, and completes at once, without waiting for
+`Start()`, which returns at the end of the current 2 s period. The planner
+keeps `ct` and runs until it is cancelled.
 
 Each new goal, a `Timed<Motion>` due 2 s after it is issued (when the next
 one is set, so each move takes the whole period), is the previous goal with its
@@ -87,9 +97,15 @@ CancellationTokenSource cancelTokenSource, TimeProvider timeProvider)`. It only 
 
 1. `SetPosture(MaydayLegPosture.Neutral)` scheduled 1 s ahead, then a
    blocking 1 s `Thread.Sleep`.
-2. Until the token is cancelled: calls `directMotionCommander.MoveTipPositions` with a
+2. Until stopped or the token is cancelled: calls `directMotionCommander.MoveTipPositions` with a
    random delta of up to ±0.02 m on each axis for each of the six tips, due
    immediately (0 s ahead), with no pause between kicks.
+
+`StopAsync(deadline)` cancels the kick loop's own token, linked to the
+source's, and completes when `Start()` has returned (after the current kick,
+or after the neutral posture's 1 s sleep) or at the deadline. Before `Start()`,
+it completes at once, and a later `Start()` sets the neutral posture and
+returns without kicking.
 
 It takes no motion planner.
 
@@ -110,10 +126,17 @@ cancelToken, TimeProvider timeProvider)`.
 1. Writes a blank line and `Waking up...` to the terminal and wakes up: `Sitting`,
    `SittingTall`, `Sitting`.
 2. Writes the command list (`<number>: <name>`) to the terminal.
-3. Until the token is cancelled or `Terminal.ReadLine` returns `null`: prompts
-   `Next command: `, executes the command, then writes the tip positions and
-   orientations (`structureView.GetPositionsOf`/`GetOrientationsOf(LinkName.Tip)`) to the
+3. Until the token is cancelled, a stop is requested or `Terminal.ReadLine`
+   returns `null`: prompts `Next command: `, executes the command, then writes
+   the tip positions and orientations
+   (`structureView.GetPositionsOf`/`GetOrientationsOf(LinkName.Tip)`) to the
    console.
+4. On a stop request or the end of input, writes `Going to sleep...` and sits
+   (`Sitting`, 1 s); on cancellation it returns without sitting.
+
+`StopAsync(deadline)`, inherited, completes once `Start()` has returned or at
+the deadline; a command in progress or a blocked `Terminal.ReadLine` finishes
+first.
 
 Each posture is set with `directMotionCommander.SetPosture`, scheduled 1 s
 ahead and followed by a blocking 1 s `Thread.Sleep`. It takes no motion
@@ -180,14 +203,20 @@ wake-up. Its wake-up, `TerminalPostureBehaviorController` and
   `Stop()` therefore ends the goal writes within one 20 ms period: the robot
   holds its last commanded position, and postures the behavior still sets
   never reach the servos.
+- `StopAsync` is the graceful stop: each controller ends its own loop and
+  leaves the robot's token, and with it the planner and joint loops, to the
+  caller, which cancels it after `StopAsync` completes. Only sway clears a
+  planner goal.
 - Every `Start()` blocks the calling thread until its behavior ends. The token
-  is checked only between steps: a kick, a sway period (2 s) or a terminal
-  command. The wake-up sequence runs before any check, so after a stop during
-  wake-up `Start()` still blocks until the sequence's sleeps end (Sway 2 s,
-  terminal 3 s, baby legs 1 s), without moving the robot.
+  and a stop request are checked only between steps: a kick, a sway period
+  (2 s) or a terminal command. The wake-up sequence runs before any check, so
+  after a stop during wake-up `Start()` still blocks until the sequence's
+  sleeps end (Sway 2 s, terminal 3 s, baby legs 1 s); the terminal controller
+  then also sits (1 s).
 - The terminal controller waits in `Terminal.ReadLine()` for each command,
-  and re-prompts after invalid input without checking the token: a cancel ends
-  `Start()` only after the next line, or when `ReadLine` returns `null`.
+  and re-prompts after invalid input without checking the token, but checking
+  for a stop request: a cancel ends `Start()` only after the next line, or
+  when `ReadLine` returns `null`.
 - Posture sequences are timed: each posture is scheduled 1 s ahead and the
   next one is not set until that second has passed.
 - `SwayBehaviorController` sets its wake-up postures before it starts the
@@ -239,13 +268,14 @@ Avoid constructing concrete actuator hardware inside controllers; `Mayday.Robots
 
 ## Verification
 
-- Run: `dotnet build Mayday\Mayday\Mayday.csproj`. No
-  hardware-free test starts these controllers; `SwayStep`, the sway's goal
-  step, has unit tests in
-  [Unit/Behaviors/Internal](../../MaydayTests/Unit/Behaviors/Internal/README.md),
-  and [Integration/Behaviors](../../MaydayTests/Integration/Behaviors/README.md)
-  has its echo twin and a manual test that runs `SwayBehaviorController` on the
-  robot.
+- Run: `dotnet build Mayday\Mayday\Mayday.csproj`.
+  [Integration/Behaviors](../../MaydayTests/Integration/Behaviors/README.md)
+  starts each controller on an echo structure, with the sway and baby-legs
+  `StopAsync` (the terminal controller's stop is tested in
+  [RobotDomainTests](../../../RobotDomainTests/Unit/Behavior/README.md)), and
+  has the sway's echo twin and a manual test that runs `SwayBehaviorController`
+  on the robot; `SwayStep`, the sway's goal step, has unit tests in
+  [Unit/Behaviors/Internal](../../MaydayTests/Unit/Behaviors/Internal/README.md).
 - `MaydayTests.Integration.MaydayRobotTests` starts the terminal and baby-legs
   robots on a background task, calls `Stop()` after 0.5 s and returns without
   waiting for `Start()`. The robot stops being driven at `Stop()`, but

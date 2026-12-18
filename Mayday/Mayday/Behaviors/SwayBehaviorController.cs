@@ -19,17 +19,53 @@ public class SwayBehaviorController(
 {
     readonly Duration TimeStep = Duration.FromSeconds(2.0);
     readonly Random _random = new();
+
+    // Ends the sway loop on a graceful stop, while the planner keeps the robot's shared token until the hard cancel.
+    readonly CancellationTokenSource _loopCancelTokenSource = CancellationTokenSource.CreateLinkedTokenSource(ct);
+
+    // Guards _stopRequested and the goal the loop sets, so no goal is set after a stop has cleared it.
+    readonly Lock _stopLock = new();
+    bool _stopRequested;
     
+    /// <summary>
+    /// Blocks while the behavior runs: wakes up into a wide stance, starts the planner, then sets a new lean goal
+    /// every 2 s until stopped or <c>ct</c> is cancelled. A stop requested during wake-up returns right after it,
+    /// without starting the planner.
+    /// </summary>
     public Unit Start()
     {
         WakeUp();
 
+        lock (_stopLock)
+        {
+            if (_stopRequested)
+                return Unit.Default;
+        }
+
         motionPlanner.Start(ct);
         
         PeriodicScheduler periodicScheduler = new(timeProvider, fatalErrorHandler);
-        periodicScheduler.Run(SwayOnce, TimeStep , ct); 
+        periodicScheduler.Run(SwayOnce, TimeStep , _loopCancelTokenSource.Token); 
         
         return Unit.Default;
+    }
+
+    /// <summary>
+    /// Clears the planner's goal, so no further lean is planned, and ends the sway loop. Completes at once, before
+    /// <see cref="Start"/> returns, which takes up to one 2 s period more. The planner keeps running until the robot
+    /// cancels <c>ct</c>.
+    /// </summary>
+    public Task StopAsync(CancellationToken deadline)
+    {
+        lock (_stopLock)
+        {
+            _stopRequested = true;
+            motionPlanner.Goal = Option<Timed<Motion>>.None;
+        }
+
+        _loopCancelTokenSource.Cancel();
+
+        return Task.CompletedTask;
     }
 
     void WakeUp()
@@ -51,7 +87,11 @@ public class SwayBehaviorController(
     /// </summary>
     void SwayOnce()
     {
-        motionPlanner.Goal = CreateNewGoal();
+        lock (_stopLock)
+        {
+            if (!_stopRequested)
+                motionPlanner.Goal = CreateNewGoal();
+        }
     }
 
     Timed<Motion> CreateNewGoal()
