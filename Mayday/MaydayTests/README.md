@@ -22,6 +22,7 @@ conventions are in [TestSupport/CLAUDE.md](../../TestSupport/CLAUDE.md).
 | [Integration](./Integration/README.md) | `MaydayLegTests` and `MaydayRobotTests` on the real robot; the sway robot's graceful stop on echo; each servo's rotation direction against the model. | `Tier=Physical`, `Tier=Manual`, one hardware-free |
 | [Integration/Domain](./Integration/Domain/README.md) | Lean, tip moves and link transforms of an echo `DefaultMaydayStructure`; the manual tips-forward test. | hardware-free, `Tier=Manual` |
 | [Integration/Domain/MotionPlanning](./Integration/Domain/MotionPlanning/README.md) | Measures and guards `ReachBudget.Measured` against the default posture map; the planner's goal clamp; the manual tilt and turn tests and their echo twins. | hardware-free, `Tier=Manual` |
+| [Integration/Domain/MotionPlanning/Internal/Gait](./Integration/Domain/MotionPlanning/Internal/Gait/README.md) | Guards the soft-region travel of each leg on the default posture map. | hardware-free |
 | [Integration/Domain/MotionPlanning/Base](./Integration/Domain/MotionPlanning/Base/README.md) | `ReachSweep`: which legs a motion leaves uncovered by the default map. | no tests |
 | [Integration/Domain/Base](./Integration/Domain/Base/README.md) | `TestObjectMother`: neutral and default posture maps, echo structures and legs. | no tests |
 | [Integration/Robots/Base](./Integration/Robots/Base/README.md) | `TestObjectMother.MaydayRobotFactory`, the real hardware factory. | no tests |

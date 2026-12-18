@@ -16,6 +16,9 @@ person watching what they saw.
 
 ## Interface
 
+The walking core's building blocks have their own integration tests in
+[Internal/Gait](./Internal/Gait/README.md).
+
 ### `ReachSweepTests`
 
 Checks that every lean within the measured budget leaves every leg's tip
