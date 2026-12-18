@@ -21,6 +21,18 @@ values in, values out: no clock, legs or real posture map. `LegRegions` and
 | `GivenAtRest_WhenSample_ThenIsThatPositionAtRest` | `AtRest`. |
 | `GivenNonPositiveDuration_WhenFrom_ThenThrows` | Zero and negative durations. |
 
+### `TwistRampTests`
+
+| Test | What it checks |
+|---|---|
+| `GivenRestingRamp_WhenTargetSet_ThenPlanTakesTheLongestOfTheFloorAndEachAxis` (theory) | The duration: the 0.3 s floor, the linear change over 20 cm/s², the yaw change over 0.2 rev/s². |
+| `GivenFixedTarget_WhenTickedPastTheDuration_ThenIsExactlyTheTargetWithZeroAcceleration` | No rounding leaves it short of the target. |
+| `GivenWalkingAt5CmPerSecond_WhenTargetIsZero_ThenIsAtRestWithinTheRampPlusOneTick` | Stopping. |
+| `GivenRestingRamp_WhenRampingToATarget_ThenNeverPassesIt` | No overshoot. |
+| `GivenRampMidway_WhenTargetChanges_ThenTwistAccelerationAndJerkAreContinuous` | A changed target re-plans without a jump in twist, acceleration or jerk. |
+| `GivenRampAtItsTarget_WhenNextWithTheSameTarget_ThenKeepsThePlan` | An unchanged target keeps the ramp. |
+| `GivenRestingRamp_WhenRead_ThenIsAtRestAtZeroTwist` | `AtRest`. |
+
 ## Invariants
 
 - Tolerances are tight (1e-9 or below) where the result is exact algebra, and
