@@ -18,7 +18,7 @@ Plan hexapod movements and evaluate/learn inverse leg kinematics.
 
 ## Public APIs
 
-`MaydayMotionPlanner`, `TrackingMaydayMotionPlanner`, `MaydayDirectMotionCommander`, `DefaultMaydayDirectMotionCommander`, `StepByStepLearningMaydayDirectMotionCommander`, `ReachBudget`, `ReachClamp`, inverse-kinematics input/output/evaluators.
+`MaydayMotionPlanner`, `TrackingMaydayMotionPlanner`, `MaydayDirectMotionCommander`, `DefaultMaydayDirectMotionCommander`, `StepByStepLearningMaydayDirectMotionCommander`, `ReachBudget`, `ReachClamp`, `WalkingParameters`, inverse-kinematics input/output/evaluators.
 
 ## Interface
 
@@ -84,6 +84,45 @@ The result of `ReachBudget.Clamp`. Record. File: `ReachBudget.cs`.
 | `Motion` | The motion, scaled into the budget when needed. |
 | `Budget` | The b of the requested motion's lean, before any scaling. |
 | `WasClamped` | Whether the lean was over budget and scaled down. |
+
+### Walking
+
+#### `WalkingParameters`
+
+How Mayday will walk: step sizes, swing timing, margins and rates, in one
+validated record. Nothing in production reads it yet; the stepping planner of
+[MAY-121](../../../../docs/designs/may-121-reactive-stepping.md#parameters)
+will. Its properties have no setters, so a `with` expression cannot skip the
+validation: build a variation with the constructor.
+File: `WalkingParameters.cs`.
+
+| Member | Default | Meaning |
+|---|---|---|
+| `LiftHeight` | 3 cm | Swing peak height. |
+| `VHalf` | 3 cm/s | Drift speed at which a step is half the longest step the leg has room for. |
+| `MinimumStep` | 2 cm | Shortest step while drifting. |
+| `MaxStepLength` | 8 cm | Cap on the longest step. |
+| `SettleTolerance` | 1 cm | How far from its landing point a foot may stay. |
+| `SwingToDriftRatio` | 2.5 | Swing speed over drift speed. |
+| `SettleSpeed` | 10 cm/s | Floor of the swing speed. |
+| `MinSwingDuration`, `MaxSwingDuration` | 0.3 s, 0.8 s | Range of the nominal swing duration; the longest swing. |
+| `MaxLegsInAir` | 2 | Legs swinging at once. |
+| `StabilityMargin` | 3 cm | How far inside the support area the centre of mass stays when a leg lifts. |
+| `CenterOfMassOffset` | zero | The centre of mass, seen from the thorax origin. |
+| `SoftRegionMargin` | 1 cm | Clearance that defines a leg's soft region. |
+| `AverageLinearAcceleration`, `AverageAngularAcceleration` | 20 cm/s², 0.2 rev/s² | Average accelerations of a twist change. |
+| `MinRampDuration` | 0.3 s | Shortest twist change. |
+| `LeanShiftRate`, `LeanRotationRate` | 2 cm/s, 0.05 rev/s | Lean rate limits. |
+| `JointSpeedHeadroom` | 80% | Share of the joint speed limit a planned swing may use. |
+| `Default` | | The values above. |
+
+The constructor throws `ArgumentOutOfRangeException` for a length, speed,
+acceleration, rate or duration of zero or less; a `LiftHeight` below 3 cm
+(three times the posture map's accuracy); a `MaxLegsInAir` outside 1 to 3; a
+`JointSpeedHeadroom` of 0% or less, or above 100%; a `MinSwingDuration` above
+`MaxSwingDuration`; and a `SwingToDriftRatio` of at most
+6 / `MaxLegsInAir` − 1, below which six legs cannot keep `MaxLegsInAir` in the
+air.
 
 ### Planners
 

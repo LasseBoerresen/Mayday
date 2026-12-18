@@ -1,0 +1,190 @@
+using RobotDomain.Geometry;
+using UnitsNet;
+
+namespace Mayday.Domain.MotionPlanning;
+
+/// <summary>
+/// How Mayday walks: step sizes, swing timing, margins and rates, validated as a whole at construction.
+/// <see cref="Default"/> holds the values Mayday walks with.
+/// </summary>
+/// <remarks>
+/// The properties have no setters, so a <c>with</c> expression cannot change a value past the validation: build a
+/// variation with the constructor.
+/// </remarks>
+public sealed record WalkingParameters
+{
+    /// <summary>The parameters Mayday walks with.</summary>
+    public static readonly WalkingParameters Default = new(
+        liftHeight: Length.FromCentimeters(3),
+        vHalf: Speed.FromCentimetersPerSecond(3),
+        minimumStep: Length.FromCentimeters(2),
+        maxStepLength: Length.FromCentimeters(8),
+        settleTolerance: Length.FromCentimeters(1),
+        swingToDriftRatio: 2.5,
+        settleSpeed: Speed.FromCentimetersPerSecond(10),
+        minSwingDuration: TimeSpan.FromSeconds(0.3),
+        maxSwingDuration: TimeSpan.FromSeconds(0.8),
+        maxLegsInAir: 2,
+        stabilityMargin: Length.FromCentimeters(3),
+        centerOfMassOffset: Xyz.Zero,
+        softRegionMargin: Length.FromCentimeters(1),
+        averageLinearAcceleration: Acceleration.FromCentimetersPerSecondSquared(20),
+        averageAngularAcceleration: RotationalAcceleration.FromRevolutionsPerSecondSquared(0.2),
+        minRampDuration: TimeSpan.FromSeconds(0.3),
+        leanShiftRate: Speed.FromCentimetersPerSecond(2),
+        leanRotationRate: RotationalSpeed.FromRevolutionsPerSecond(0.05),
+        jointSpeedHeadroom: Ratio.FromPercent(80));
+
+    // Three times the posture map's accuracy of about 1 cm (knowledge/findings/posture-map-accuracy.md), so a swing
+    // clears the ground by more than the map can misplace the foot.
+    static readonly Length LowestLiftHeight = Length.FromCentimeters(3);
+
+    /// <summary>Checks every value and builds the parameters.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// A length, speed, acceleration, rate or duration of zero or less; <paramref name="liftHeight"/> below 3 cm;
+    /// <paramref name="maxLegsInAir"/> outside 1 to 3; <paramref name="jointSpeedHeadroom"/> of 0% or less, or above
+    /// 100%; <paramref name="minSwingDuration"/> above <paramref name="maxSwingDuration"/>; or
+    /// <paramref name="swingToDriftRatio"/> of at most 6 / <paramref name="maxLegsInAir"/> − 1.
+    /// </exception>
+    public WalkingParameters(
+        Length liftHeight,
+        Speed vHalf,
+        Length minimumStep,
+        Length maxStepLength,
+        Length settleTolerance,
+        double swingToDriftRatio,
+        Speed settleSpeed,
+        TimeSpan minSwingDuration,
+        TimeSpan maxSwingDuration,
+        int maxLegsInAir,
+        Length stabilityMargin,
+        Xyz centerOfMassOffset,
+        Length softRegionMargin,
+        Acceleration averageLinearAcceleration,
+        RotationalAcceleration averageAngularAcceleration,
+        TimeSpan minRampDuration,
+        Speed leanShiftRate,
+        RotationalSpeed leanRotationRate,
+        Ratio jointSpeedHeadroom)
+    {
+        RequirePositive(vHalf.MetersPerSecond, nameof(vHalf));
+        RequirePositive(minimumStep.Meters, nameof(minimumStep));
+        RequirePositive(maxStepLength.Meters, nameof(maxStepLength));
+        RequirePositive(settleTolerance.Meters, nameof(settleTolerance));
+        RequirePositive(settleSpeed.MetersPerSecond, nameof(settleSpeed));
+        RequirePositive(minSwingDuration.TotalSeconds, nameof(minSwingDuration));
+        RequirePositive(maxSwingDuration.TotalSeconds, nameof(maxSwingDuration));
+        RequirePositive(stabilityMargin.Meters, nameof(stabilityMargin));
+        RequirePositive(softRegionMargin.Meters, nameof(softRegionMargin));
+        RequirePositive(averageLinearAcceleration.MetersPerSecondSquared, nameof(averageLinearAcceleration));
+        RequirePositive(averageAngularAcceleration.RadiansPerSecondSquared, nameof(averageAngularAcceleration));
+        RequirePositive(minRampDuration.TotalSeconds, nameof(minRampDuration));
+        RequirePositive(leanShiftRate.MetersPerSecond, nameof(leanShiftRate));
+        RequirePositive(leanRotationRate.RadiansPerSecond, nameof(leanRotationRate));
+
+        if (liftHeight < LowestLiftHeight)
+            throw new ArgumentOutOfRangeException(
+                nameof(liftHeight), liftHeight, $"Must be at least {LowestLiftHeight.Centimeters} cm.");
+        if (maxLegsInAir is < 1 or > 3)
+            throw new ArgumentOutOfRangeException(nameof(maxLegsInAir), maxLegsInAir, "Must be 1 to 3.");
+        if (jointSpeedHeadroom.DecimalFractions is <= 0 or > 1)
+            throw new ArgumentOutOfRangeException(
+                nameof(jointSpeedHeadroom), jointSpeedHeadroom, "Must be above 0% and at most 100%.");
+        if (minSwingDuration > maxSwingDuration)
+            throw new ArgumentOutOfRangeException(
+                nameof(minSwingDuration), minSwingDuration, $"Must not exceed {nameof(maxSwingDuration)}.");
+
+        // With swings ratio times faster than the drift, a leg spends 1 / (ratio + 1) of its cycle in the air, so six
+        // legs keep at most maxLegsInAir in the air only when 6 / (ratio + 1) < maxLegsInAir. Necessary, not
+        // sufficient: swings clamped longer than nominal lower the capacity further.
+        var lowestRatio = 6.0 / maxLegsInAir - 1;
+        if (swingToDriftRatio <= lowestRatio)
+            throw new ArgumentOutOfRangeException(
+                nameof(swingToDriftRatio),
+                swingToDriftRatio,
+                $"Must be above {lowestRatio} for {maxLegsInAir} legs in the air.");
+
+        LiftHeight = liftHeight;
+        VHalf = vHalf;
+        MinimumStep = minimumStep;
+        MaxStepLength = maxStepLength;
+        SettleTolerance = settleTolerance;
+        SwingToDriftRatio = swingToDriftRatio;
+        SettleSpeed = settleSpeed;
+        MinSwingDuration = minSwingDuration;
+        MaxSwingDuration = maxSwingDuration;
+        MaxLegsInAir = maxLegsInAir;
+        StabilityMargin = stabilityMargin;
+        CenterOfMassOffset = centerOfMassOffset;
+        SoftRegionMargin = softRegionMargin;
+        AverageLinearAcceleration = averageLinearAcceleration;
+        AverageAngularAcceleration = averageAngularAcceleration;
+        MinRampDuration = minRampDuration;
+        LeanShiftRate = leanShiftRate;
+        LeanRotationRate = leanRotationRate;
+        JointSpeedHeadroom = jointSpeedHeadroom;
+    }
+
+    /// <summary>The height a swinging foot peaks at, above the ground.</summary>
+    public Length LiftHeight { get; }
+
+    /// <summary>The drift speed at which the step length is half the longest step the leg has room for.</summary>
+    public Speed VHalf { get; }
+
+    /// <summary>The shortest step a drifting leg takes.</summary>
+    public Length MinimumStep { get; }
+
+    /// <summary>The cap on the longest step a leg takes, whatever its room.</summary>
+    public Length MaxStepLength { get; }
+
+    /// <summary>How far from its landing point a foot may stay without stepping there.</summary>
+    public Length SettleTolerance { get; }
+
+    /// <summary>How many times faster than its drift a foot swings.</summary>
+    public double SwingToDriftRatio { get; }
+
+    /// <summary>The slowest a foot swings: the speed of steps at little or no drift.</summary>
+    public Speed SettleSpeed { get; }
+
+    /// <summary>The shortest nominal swing.</summary>
+    public TimeSpan MinSwingDuration { get; }
+
+    /// <summary>The longest swing.</summary>
+    public TimeSpan MaxSwingDuration { get; }
+
+    /// <summary>How many legs may swing at once.</summary>
+    public int MaxLegsInAir { get; }
+
+    /// <summary>How far inside the support area the centre of mass must stay when a leg lifts.</summary>
+    public Length StabilityMargin { get; }
+
+    /// <summary>The centre of mass, seen from the thorax origin.</summary>
+    public Xyz CenterOfMassOffset { get; }
+
+    /// <summary>How far inside its hard region a point must be to lie in the soft region.</summary>
+    public Length SoftRegionMargin { get; }
+
+    /// <summary>The average acceleration of a change of the walking speed.</summary>
+    public Acceleration AverageLinearAcceleration { get; }
+
+    /// <summary>The average acceleration of a change of the turning speed.</summary>
+    public RotationalAcceleration AverageAngularAcceleration { get; }
+
+    /// <summary>The shortest change of the twist.</summary>
+    public TimeSpan MinRampDuration { get; }
+
+    /// <summary>The fastest the lean shifts.</summary>
+    public Speed LeanShiftRate { get; }
+
+    /// <summary>The fastest the lean rotates.</summary>
+    public RotationalSpeed LeanRotationRate { get; }
+
+    /// <summary>The share of the joint speed limit a planned swing may use.</summary>
+    public Ratio JointSpeedHeadroom { get; }
+
+    static void RequirePositive(double value, string name)
+    {
+        if (value <= 0)
+            throw new ArgumentOutOfRangeException(name, value, "Must be above zero.");
+    }
+}
