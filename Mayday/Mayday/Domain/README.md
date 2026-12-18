@@ -26,7 +26,6 @@ do with it.
 |---|---|
 | [Components](./Components/README.md) | Link dimensions and thorax mounts: `Coxa`, `Femur`, `Tibia`, `Thorax`. |
 | [MotionPlanning](./MotionPlanning/README.md) | `Motion`, `Stance`, the motion planners, the direct motion commanders and the experimental learned inverse leg kinematics. |
-| [Internal](./Internal/README.md) | Implementation details: `MirroredInYLegPostureByPositionMap`. |
 
 ### Identifying legs
 
@@ -160,8 +159,8 @@ Left and right legs differ in two ways:
 
 - A left coxa turns `Forward`, a right coxa `Reverse`. Femur and tibia joints
   always turn `Forward`.
-- A right leg gets the map wrapped in
-  `Internal.MirroredInYLegPostureByPositionMap`.
+- A right leg gets the map wrapped in `MirroredInYLegPostureByPositionMap`,
+  through `MirroredInYLegPostureByPositionMap.ForLeg`.
 
 #### `EchoJointFactory`
 
@@ -257,6 +256,21 @@ the postures whose tip lands in it. Record. File:
 | `BuildNew()` | Computes a full map: sets every posture from `MaydayLeg.ApplyForJointAngleRanges` (step 1/64 revolution) on an echo `LeftBack` leg and records where the tip ends up. |
 | `CreateNeutral()` | A map with one entry, the origin to `MaydayLegPosture.Neutral`, for legs that need no real lookups. |
 
+#### `MirroredInYLegPostureByPositionMap`
+
+Lets a leg use a posture map that was built for its mirror image. It wraps a
+`LegPostureByPositionMap` and is one itself.
+File: `MirroredInYLegPostureByPositionMap.cs`.
+
+| Member | What it does |
+|---|---|
+| Constructor `(map)` | Wraps the map built for the other leg. |
+| `ForLeg(legId, leftLegMap)` | The map a leg looks its postures up in: `leftLegMap` itself for a left leg, `leftLegMap` wrapped in this type for a right leg. The one place that holds this rule; `MaydayLegFactory` and the tests that look postures up per leg call it. |
+| `GetFor(tipPosition, currentPosture)` | Returns the wrapped map's answer for `tipPosition` with its Y negated. Passes `currentPosture` on unchanged: the same joint values place the mirrored leg's tip at the mirror of where they place the original leg's tip, so closeness between postures is unchanged. |
+| `Covers(tipPosition)` | Returns the wrapped map's `Covers` for `tipPosition` with its Y negated. |
+
+Only `Y` is negated; `X` and `Z` of the tip position pass through.
+
 #### `LegPostureByPositionMapRepo`
 
 The interface for storing a map: `Load()` and
@@ -281,7 +295,7 @@ The domain declares the contracts it needs and outer layers implement them: actu
 
 Preserve leg IDs, orientation conventions, dimensions, joint limits, and units.
 
-Right legs are the mirror image of left legs: their coxas turn in reverse, and `MaydayLegFactory` gives them the left-leg posture map through `Internal.MirroredInYLegPostureByPositionMap`, which looks up the target mirrored in Y of the leg's frame ([ADR 0013](../../../docs/adr/0013-right-legs-reverse-coxa-and-mirrored-posture-lookup.md)).
+Right legs are the mirror image of left legs: their coxas turn in reverse, and `MaydayLegFactory` gives them the left-leg posture map through `MirroredInYLegPostureByPositionMap`, which looks up the target mirrored in Y of the leg's frame ([ADR 0013](../../../docs/adr/0013-right-legs-reverse-coxa-and-mirrored-posture-lookup.md)).
 
 Joint IDs follow from `MaydayLegId.Value()`: `LeftFront` 1 to 3, `LeftCenter` 4 to 6, `LeftBack` 7 to 9, `RightFront` 10 to 12, `RightCenter` 13 to 15, `RightBack` 16 to 18, each in coxa, femur, tibia order.
 
@@ -332,8 +346,8 @@ The principle:
 - **Internal** holds the types that code outside the project must not use,
   to keep the API surface small. Its types should also be `internal`. Other
   namespaces inside the project do not use them either; that is the
-  repository's namespace rule, and it is stricter than the accessibility. The
-  namespace is recent and not yet used to the full.
+  repository's namespace rule, and it is stricter than the accessibility.
+  Domain itself has no `Internal` namespace.
 - Everything else lives in a sub-namespace for its topic.
 
 Applied to the current types:
