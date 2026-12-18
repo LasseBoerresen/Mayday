@@ -112,7 +112,7 @@ Helper: [Base](./Base/README.md).
 
 ## Invariants
 
-- The extremes are found by a scan, not a binary search: the map has holes, so
+- The extremes are found by a scan, not a binary search: the 1/64 rev map had holes, so
   coverage can stop and start again along a ray (about (0, −1, −1)/√2 it stops
   at 0.047 rev and resumes from about 0.049 to 0.051 rev), and bisection can
   step over a hole.

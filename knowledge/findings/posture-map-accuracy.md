@@ -12,7 +12,8 @@ Every tip-position motion goes through this lookup: `MaydayLeg.MoveTipPositionTo
 
 Measured on the echo model with the real map, during MAY-71:
 
-- The map has 7365 cells of 1/64 m (1.56 cm), built with 1/64 revolution (5.6°) joint steps from one left leg, and holds 43,264 postures, about 6 per cell.
+- The map had 7365 cells of 1/64 m (1.56 cm), built with 1/64 revolution joint steps from one left leg, and held 43,264 postures, about 6 per cell. Far from the body one joint step moved the tip more than a cell, so the map had holes: 37 missing cells with all six face neighbours mapped.
+- Since 2026-12-18 the map is built with 1/192 revolution steps and keeps, per cell and per distinct way of reaching it, the posture whose tip is nearest the cell centre: 8605 cells, 16,113 postures, no holes. The cell count saturates there (8709 at 1/320). The accuracy below was measured on the old map and has not been re-measured; nearer-centre postures should reduce the first error.
 - `BuildNew` keys each posture by the cell its tip falls in. A stored posture puts the tip a median 7.6 mm from its cell center (90th percentile 10.2 mm, maximum 13.4 mm), but `GetFor` treats it as exactly at the center.
 - `GetClosestFor` picks the stored posture nearest the current posture, not the one nearest the cell center.
 - `GetFor` blends with a single neighbour cell, so the target's offset along the other two axes is dropped.

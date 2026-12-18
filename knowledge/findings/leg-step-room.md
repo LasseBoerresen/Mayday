@@ -1,4 +1,4 @@
-# Finding: each leg has room to step about 6.4 cm in every direction on the default posture map
+# Finding: each leg has room to step about 9 cm in every direction on the default posture map
 
 ## Description
 
@@ -11,7 +11,23 @@ coverage was taken as the ground-plane tip positions that:
 - the map reaches with the femur at −0.25 rev or above.
 
 Overlaps between legs were split along the bisector between their mounts. The
-largest disc inside each leg's share is the room to step in any direction:
+largest disc inside each leg's share is the room to step in any direction.
+
+On the map rebuilt at 1/192 rev joint steps (2026-12-18, no holes), measured
+through `LegRegions` coverage, which answers exactly as the map's `Covers`:
+
+| Legs | Share | Largest disc centre | Radius | Today's footprint |
+|---|---|---|---|---|
+| Front | 498 cm² | (±19.5, ±18.5) cm | 9.7 cm | (±15.6, ±15.6) cm |
+| Centre | 362 cm² | (0, ±26.5) cm | 9.0 cm | (0, ±22.0) cm |
+| Back | 498 cm² | (−19.5, ±18.5) cm | 9.7 cm | (−15.6, ±15.6) cm |
+
+That allows steps of about 18 cm in any direction before margins, and from
+each disc centre the soft region leaves at least 5 cm of travel along every
+heading. The holes of the old map cost about 3 cm of radius, and the old discs
+sat 3–4 cm nearer the body.
+
+On the map built at 1/64 rev joint steps (2026-12-13), which had holes:
 
 | Legs | Coverage | Share | Largest disc centre | Radius | Today's footprint |
 |---|---|---|---|---|---|
@@ -34,8 +50,8 @@ Other observations from the same measurement:
   removes it; with 6 cm, front–front and back–back coverages no longer
   overlap, and same-side neighbours share about 37 cm².
 - The femur filter barely changes the coverage at this height.
-- The coverage has many small holes, so a scan across it must step linearly,
-  not bisect (as in the [lean reach budget](lean-reach-budget.md)).
+- The 1/64 rev map's coverage had many small holes, so a scan across it had
+  to step linearly, not bisect (as in the [lean reach budget](lean-reach-budget.md)).
 - The disc shrinks with a stricter outward filter: 6.7–6.8 cm at 4 cm,
   5.5 cm at 8 cm.
 
@@ -59,6 +75,8 @@ body move first leaves the map, not by room on the ground.
 
 ## Evidence
 
+- Rebuilt-map numbers measured 2026-12-18 by the same test, then reading
+  `LegRegions.InCoverage`.
 - Measured 2026-12-13 on echo with the default map by
   `GivenDefaultMap_WhenStandingStill_ThenEveryLegsShareHoldsA6CmStep` in
   [StepRoomTests](../../Mayday/MaydayTests/Integration/Domain/MotionPlanning/README.md),
