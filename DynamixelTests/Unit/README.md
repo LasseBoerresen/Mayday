@@ -39,7 +39,8 @@ File: `DynamixelRotationalSpeedTests.cs`.
 ### `DriverTests`
 
 Checks what `Driver.Initialize` writes to the Drive Mode and Profile Velocity
-registers, and when it reboots the actuator.
+registers, when it reboots the actuator, and that `Driver` rejects a velocity
+limit the actuator would read as no limit.
 File: `DriverTests.cs`.
 
 | Test | What it checks |
@@ -48,6 +49,7 @@ File: `DriverTests.cs`.
 | `GivenActuatorAnswersPing_WhenInitialize_ThenDoesNotReboot` | An actuator that answers its first ping is not rebooted. |
 | `GivenActuatorAnswersPingButReportsHardwareError_WhenInitialize_ThenRebootsBeforeEnablingTorque` | An actuator that answers its ping but reports a hardware error (overload) is rebooted, pinged, and only then gets torque enabled. |
 | `GivenDriver_WhenInitialize_ThenWritesVelocityLimitAsProfileVelocity` | With a 0.3 rev/s limit, `Initialize` writes 79 velocity steps (78.6 rounded up) to `ControlRegister.ProfileVelocity`, once. |
+| `GivenZeroVelocityLimit_WhenConstruct_ThenThrows` | Constructing a `Driver` with a zero velocity limit throws `ArgumentOutOfRangeException`. |
 | `GivenActuatorAnswersOnlyAfterSecondPingAfterReboot_WhenInitialize_ThenRebootsAndPingsUntilAnswerBeforeEnablingTorque` | An actuator that fails its ping is rebooted, pinged until it answers (here the second ping after the reboot), and only then gets torque enabled. Blocks about 0.4 s on the driver's real reboot wait and backoff. |
 
 ### `NativeSerialPortCommunicationBusTests`

@@ -19,9 +19,15 @@ namespace Dynamixel;
 /// The fastest an actuator turns toward its goal: <see cref="Initialize"/> writes it to every actuator as its
 /// <c>ProfileVelocity</c>, rounded up to whole velocity steps. The robot owns the value.
 /// </param>
+/// <exception cref="ArgumentOutOfRangeException">
+/// <paramref name="velocityLimit"/> is not positive, which the actuator would read as no limit.
+/// </exception>
 public class Driver(CommunicationBus _communicationBus, RotationalSpeed velocityLimit) : ActuatorDriver
 {
-    readonly DynamixelRotationalSpeed _profileVelocity = DynamixelRotationalSpeed.FromRotationalSpeed(velocityLimit);
+    readonly DynamixelRotationalSpeed _profileVelocity = velocityLimit > RotationalSpeed.Zero
+        ? DynamixelRotationalSpeed.FromRotationalSpeed(velocityLimit)
+        : throw new ArgumentOutOfRangeException(
+            nameof(velocityLimit), velocityLimit, "The actuator reads a velocity limit of 0 as no limit.");
     
     // TODO use PID values or remove them!
     static uint _POSITION_P_GAIN_SOFT = 500; // 640;  // 200;
