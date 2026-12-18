@@ -140,6 +140,16 @@ public class DriverTests
         _communicationBusMock.Verify(cb => cb.Write(_id, ControlRegister.ProfileVelocity, 79u), Times.Once);
     }
 
+    [Fact]
+    public void GivenZeroVelocityLimit_WhenConstruct_ThenThrows()
+    {
+        // When
+        var construct = () => new Driver(_communicationBusMock.Object, RotationalSpeed.Zero);
+
+        // Then
+        construct.Should().Throw<ArgumentOutOfRangeException>();
+    }
+
     public record TestInput(
         TestId Id,
         uint DriveMode,

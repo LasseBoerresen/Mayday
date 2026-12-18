@@ -46,7 +46,8 @@ All types are in namespace `Dynamixel`.
 
 - `Driver(CommunicationBus, RotationalSpeed velocityLimit)` (`Driver.cs`):
   `ActuatorDriver` in actuator units. The robot owns the velocity limit and
-  passes it in.
+  passes it in. Throws `ArgumentOutOfRangeException` for a limit that is not
+  positive, which the actuator would read as no limit.
   - `Initialize(ActuatorId, RobotDomain.Structures.RotationDirection)`: reboots
     the actuator if `CommunicationBus.Ping` returns `false` or it reports a
     non-zero `HardwareErrorStatus` (logged, and logged again if the reboot does
@@ -181,7 +182,7 @@ Keep native SDK calls within this adapter; higher-level code should use stable c
 
 `Driver.Initialize` sends the EEPROM writes (`DriveMode`, `ReturnDelayTime`) after the torque-disable write, and enables torque last. It does not check that torque is off: with `NativeSerialPortCommunicationBus` a failed torque-disable write is only logged, and the actuator can then reject the EEPROM writes, which is also only logged, so the stored direction stays unchanged without any error.
 
-The velocity limit must stay finite: the actuator reads a `ProfileVelocity` of 0 as no limit. Mayday's limit, and why it is low, is `JointLimits.Defaults.SpeedMax` in `Mayday.Domain`.
+`Driver` rejects a velocity limit that is not positive, because the actuator reads a `ProfileVelocity` of 0 as no limit. It does not check the upper end of the register's range; a write the actuator rejects is only logged. Mayday's limit, and why it is low, is `JointLimits.Defaults.SpeedMax` in `Mayday.Domain`.
 
 ## Side Effects
 
