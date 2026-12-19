@@ -32,6 +32,8 @@ public class LeanManualTests
     static readonly TimeSpan StepMoveDuration = MoveDuration / 3;
     static readonly TimeSpan StepSettleTime = SettleTime / 3;
     static readonly TimeSpan TrackingStopTime = TimeSpan.FromSeconds(1);
+    // The planner works out where each leg can put its foot before its first tick, which takes about 12 s.
+    static readonly TimeSpan FirstTickTimeout = TimeSpan.FromMinutes(1);
     static readonly HumanVerifier Human = new(new ConsoleWindowHumanPrompt(timeout: TimeSpan.FromMinutes(10)));
 
     static readonly Angle Step = Angle.FromRevolutions(0.01);
@@ -159,6 +161,12 @@ public class LeanManualTests
                 TimeProvider.ScheduleIn(Stance.GetTipPositionsInThoraxFrameFor(Motion.StandingStill), MoveDuration)));
             planner.Start(trackingCts.Token);
             MoveAndSettle(() => planner.Goal = TimeProvider.ScheduleIn(Motion.StandingStill, MoveDuration));
+            // Until its first tick the planner moves nothing, so steps sent before it would pass unseen, and the robot
+            // would only go to the last of them.
+            Human.Tell("Waiting for the planner to work out where each leg can reach.");
+            Assert.True(
+                SpinWait.SpinUntil(() => planner.Status.AppliedLean.IsSome, FirstTickTimeout),
+                $"The planner did not tick within {FirstTickTimeout}.");
 
             Assert.True(
                 Human.Confirms("Is Mayday standing still on all six feet, body level, about 8 cm above the floor?"),
