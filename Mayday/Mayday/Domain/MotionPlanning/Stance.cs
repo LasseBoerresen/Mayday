@@ -1,11 +1,10 @@
-﻿using Mayday.Domain.Components;
-using RobotDomain.Geometry;
+﻿using RobotDomain.Geometry;
 using UnitsNet;
 
 namespace Mayday.Domain.MotionPlanning;
 
 /// <summary>
-/// Pure geometry for the static part of a motion, meaning the stance radius and
+/// Pure geometry for the static part of a motion, meaning the stance width and
 /// the lean, but not the twist, which represents movement away from one spot.
 /// </summary>
 /// <remarks>
@@ -15,24 +14,38 @@ namespace Mayday.Domain.MotionPlanning;
 /// </remarks>
 public static class Stance
 {
+    // Each leg's footprint at the default stance width, in the ground frame: the centre of the largest step disc in
+    // the leg's share of its coverage on the default posture map, at the standing lean
+    // (knowledge/findings/leg-step-room.md). Standing and walking share this layout.
+    static readonly Dictionary<MaydayLegId, Xyz> DefaultFootprints = new()
+    {
+        [MaydayLegId.LeftFront] = new Xyz(0.195, 0.185, 0),
+        [MaydayLegId.LeftCenter] = new Xyz(0, 0.265, 0),
+        [MaydayLegId.LeftBack] = new Xyz(-0.195, 0.185, 0),
+        [MaydayLegId.RightFront] = new Xyz(0.195, -0.185, 0),
+        [MaydayLegId.RightCenter] = new Xyz(0, -0.265, 0),
+        [MaydayLegId.RightBack] = new Xyz(-0.195, -0.185, 0),
+    };
+
     /// <summary>
-    /// Where the given leg is supposed to stand on the ground, at the given
-    /// stance radius from the thorax origin, in the leg's own outward direction.
+    /// The stance width at which every leg stands at the centre of its room to step: the mean distance of the
+    /// default footprints from the thorax origin.
+    /// </summary>
+    public static Length DefaultStanceRadius { get; } =
+        Length.FromMeters(DefaultFootprints.Values.Average(f => f.Length.Meters));
+
+    /// <summary>
+    /// Where the given leg is supposed to stand on the ground, for the given stance width: the leg's default
+    /// footprint scaled about the thorax origin by <paramref name="stanceRadius"/> over
+    /// <see cref="DefaultStanceRadius"/>, so the footprints' mean distance from the thorax origin is
+    /// <paramref name="stanceRadius"/>. On the ground plane, z = 0.
     /// </summary>
     /// <remarks>
-    /// The stance radius is measured from the thorax origin, not from the coxa
-    /// motor mount, so all six footprints lie on one circle centred on the body
-    /// and the radius means the same thing for center legs as for front and
-    /// back legs. Each mount is yawed to face directly away from the origin, so
-    /// rotating the x axis by the mount rotation gives the outward radial
-    /// direction.
+    /// The layout is fixed in the thorax frame, not derived from the coxa motor mounts, so re-measuring the mount
+    /// geometry does not move the footprints.
     /// </remarks>
-    public static Xyz GetFootprintInGroundFrameFor(MaydayLegId legId, Length stanceRadius)
-    {
-        var outwards = Thorax.TransformFor(legId).Q.Rotate(Xyz.Zero with { X = stanceRadius });
-
-        return outwards with { Z = Length.Zero };
-    }
+    public static Xyz GetFootprintInGroundFrameFor(MaydayLegId legId, Length stanceRadius) =>
+        DefaultFootprints[legId] * (stanceRadius / DefaultStanceRadius);
 
     /// <summary>
     /// The thorax frame position of the tip of the given leg, for the footprint

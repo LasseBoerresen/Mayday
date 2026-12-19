@@ -34,7 +34,7 @@ public class LeanManualTests
     static readonly HumanVerifier Human = new(new ConsoleWindowHumanPrompt(timeout: TimeSpan.FromMinutes(10)));
 
     static readonly Angle Step = Angle.FromRevolutions(0.01);
-    // Within the measured budget (R0 = 0.036 rev), so the planner never clamps a step; the echo twin checks it.
+    // Within the measured budget (R0 = 0.033 rev), so the planner never clamps a step; the echo twin checks it.
     static readonly Angle TargetRotation = Angle.FromRevolutions(0.03);
     static readonly ReachBudget Budget = ReachBudget.Measured;
     static readonly string TargetRotationText = $"{TargetRotation.Revolutions:0.###} rev";

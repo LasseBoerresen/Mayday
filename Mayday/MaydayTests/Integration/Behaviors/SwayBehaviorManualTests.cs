@@ -99,7 +99,7 @@ public class SwayBehaviorManualTests
 
             // Then
             Assert.True(
-                Human.Confirms("Did the body keep moving, shifting up to about 1.5 cm and tilting and turning up to about 0.04 rev, in changing directions?"),
+                Human.Confirms("Did the body keep moving, shifting up to about 3 cm and tilting and turning up to about 0.03 rev, in changing directions?"),
                 "The person watching did not see the body shift, tilt and turn.");
             Assert.True(
                 Human.Confirms("Did it stay around the centre, never drifting off to one side?"),

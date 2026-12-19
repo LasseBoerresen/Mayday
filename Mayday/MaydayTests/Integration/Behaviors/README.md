@@ -49,7 +49,7 @@ Test subject: `SwayBehaviorController`. File: `SwayBehaviorManualTests.cs`.
 | Test | What it checks |
 |---|---|
 | `GivenMeasuredBudget_WhenSettingTwoHundredSwayTargetsOnEcho_ThenEveryGoalIsKeptAndCovered` | The echo twin: 200 seeded (111) sway goals, `Motion.StandingStill` with its lean from `SwayStep.RandomTarget(random, ReachBudget.Measured)`, set on a `TrackingMaydayMotionPlanner` with `ReachBudget.Measured` over an echo structure with the default map. The planner keeps each goal unclamped (same instance), `SetStance` applies it, and every leg's tip target is covered by its map. |
-| `GivenSittingRobot_WhenSwayingForAMinute_ThenBodyShiftsTiltsAndTurnsAroundTheCentre` (`[ManualRobotFact]`) | Confirms Mayday is sitting with 30 cm of clear space, runs `SwayBehaviorController` (wake-up, then a goal every 2 s) for 60 s, and asks whether the body kept moving, shifting up to about 1.5 cm and tilting and turning up to about 0.04 rev, in changing directions, and stayed around the centre. |
+| `GivenSittingRobot_WhenSwayingForAMinute_ThenBodyShiftsTiltsAndTurnsAroundTheCentre` (`[ManualRobotFact]`) | Confirms Mayday is sitting with 30 cm of clear space, runs `SwayBehaviorController` (wake-up, then a goal every 2 s) for 60 s, and asks whether the body kept moving, shifting up to about 3 cm and tilting and turning up to about 0.03 rev, in changing directions, and stayed around the centre. |
 
 ## Invariants
 

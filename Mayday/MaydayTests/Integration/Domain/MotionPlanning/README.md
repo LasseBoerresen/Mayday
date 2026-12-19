@@ -10,8 +10,9 @@ to a reach budget, checks that the direct motion commanders pass posture and
 tip commands on and that the learning one moves tips with its network's
 postures, and tilts and turns the body on the robot and on echo
 (namespace `MaydayTests.Integration.Domain.MotionPlanning`). The sweeps compute
-each leg's tip target with `Stance` and ask the leg's posture map whether it
-covers it; no joint moves. Three manual tests move the real Mayday and ask the
+each leg's tip target with `Stance` and ask whether it lies in the leg's hard
+region of `LegRegions` (the reach sweep) or whether the leg's posture map
+covers it (the echo twins); no joint moves. Three manual tests move the real Mayday and ask the
 person watching what they saw.
 
 ## Interface
@@ -21,14 +22,16 @@ The walking core's building blocks have their own integration tests in
 
 ### `ReachSweepTests`
 
-Checks that every lean within the measured budget leaves every leg's tip
-covered by the default posture map. File: `ReachSweepTests.cs`.
+Checks that every lean within the measured budget leaves every leg's tip in
+its hard region of `LegRegions`, built from the default posture map, so the
+budget leaves the feet the map's full coverage around them. File:
+`ReachSweepTests.cs`.
 
 | Test | What it checks |
 |---|---|
-| `GivenDefaultMap_WhenStandingStill_ThenEveryLegIsCovered` | `Motion.StandingStill` itself is covered for all six legs. |
-| `GivenDefaultMap_WhenSearchingTheLargestRotationAndShiftAlone_ThenMeasuredBudgetKeepsAMarginBelowThem` | Scans outward along 26 rotation axes (steps of 0.0003 rev) and 26 shift directions (steps of 0.5 mm) to the first uncovered lean, prints every result, and asserts R0 and T0 are at most the smallest found less one map cell (1/64 m, or about 0.0106 rev at the farthest tip). |
-| `GivenMeasuredBudget_WhenLeaningAnywhereWithinIt_ThenEveryLegIsCovered` | Every rotation axis paired with every shift direction at five splits of the whole budget (3,380 leans on its edge), and 500 seeded random leans on and inside it, leave every leg covered. Names the legs, rotation and shift of the first failures, and prints the lowest leg mount height. |
+| `GivenDefaultMap_WhenStandingStill_ThenEveryLegIsInItsHardRegion` | `Motion.StandingStill` itself puts all six tips in their hard regions. |
+| `GivenDefaultMap_WhenSearchingTheLargestRotationAndShiftAlone_ThenMeasuredBudgetKeepsAMarginBelowThem` | Scans outward along 26 rotation axes (steps of 0.0003 rev) and 26 shift directions (steps of 0.5 mm) to the first lean that puts a tip outside its hard region, prints every result, and asserts R0 and T0 are at most the smallest found less one map cell (1/64 m, or about 0.0089 rev at the farthest tip). |
+| `GivenMeasuredBudget_WhenLeaningAnywhereWithinIt_ThenEveryLegIsInItsHardRegion` | Every rotation axis paired with every shift direction at five splits of the whole budget (3,380 leans on its edge), and 500 seeded random leans on and inside it, leave every tip in its hard region. Names the legs, rotation and shift of the first failures, and prints the lowest leg mount height. |
 
 The 26 directions run from the centre of a 3×3×3 grid to its other cells: the
 6 axes, the 12 edge diagonals (which include the leg-mount directions and axes
@@ -85,7 +88,7 @@ one posture. File: `StepByStepLearningMaydayDirectMotionCommanderTests.cs`.
 
 Tilts and turns Mayday's body about one axis at a time through
 `TrackingMaydayMotionPlanner` with `ReachBudget.Measured`, in steps of 0.01 rev
-up to 0.03 rev, within R0 (0.036 rev), and back: 0.01, 0.02, 0.03, back through
+up to 0.03 rev, within R0 (0.033 rev), and back: 0.01, 0.02, 0.03, back through
 the same angles to 0, then the same in the negative direction. File:
 `LeanManualTests.cs`.
 
@@ -112,11 +115,12 @@ Helper: [Base](./Base/README.md).
 
 ## Invariants
 
-- The extremes are found by a scan, not a binary search: the 1/64 rev map had holes, so
-  coverage can stop and start again along a ray (about (0, −1, −1)/√2 it stops
-  at 0.047 rev and resumes from about 0.049 to 0.051 rev), and bisection can
-  step over a hole.
-- Sampling is not proof: a lean between samples can still be uncovered.
+- The extremes are found by a scan, not a binary search: a hard region need not
+  be convex, so a ray can leave it and enter it again, and bisection can step
+  over the gap. (On the 1/64 rev map, which had holes, coverage about
+  (0, −1, −1)/√2 stopped at 0.047 rev and resumed from about 0.049 to
+  0.051 rev.)
+- Sampling is not proof: a lean between samples can still leave a hard region.
 - The echo twins apply each goal with `SetStance` directly: the planner's
   periodic scheduler cannot be stepped under fake time. They share the step
   sequence with the manual tests, so a change to one changes both.
@@ -126,19 +130,20 @@ Helper: [Base](./Base/README.md).
 - In a `finally`, even after a failed assertion or a missing answer, a manual
   test cancels tracking, waits 1 s for the loop to stop, sets `Sitting` and
   cancels the joints' token; `using` disposes the `DynamixelJointFactory`.
-- The first run gave the values `ReachBudget.Measured` holds (smallest
-  rotation 0.0468 rev, smallest shift 3.10 cm, both about (0, −1, −1)/√2;
-  lowest mount 5.46 cm above the ground). When the map, leg geometry or default
+- The run at the coverage-centred footprints (2026-12-19) gave the values
+  `ReachBudget.Measured` holds: smallest rotation 0.0426 rev about the yaw
+  axis, smallest shift 4.70 cm along (±1, ±1, −1)/√3, each less one map cell;
+  lowest mount 4.90 cm above the ground. When the map, leg geometry or default
   stance changes, rerun with detailed console output and lower R0 and T0 to
-  what it prints. If the coverage test still fails, shrink both by a common
+  what it prints. If the hard-region test still fails, shrink both by a common
   factor until it passes.
 
 - The step-room inward filters stand in for keeping postures clear of the body
   until that is modelled: a plain distance from the mount would keep a large
-  region under the body, where every leg's coverage overlaps. The first run
-  gave a largest disc of 6.4 cm (front, back) and 6.5 cm (centre), centred near
-  (±17, ±16) cm and (0, ±22.5) cm. Rerun it when the map, leg geometry or
-  standing lean changes.
+  region under the body, where every leg's coverage overlaps. On the hole-free
+  map it gives a largest disc of 9.7 cm (front, back) and 9.0 cm (centre),
+  centred at (±19.5, ±18.5) cm and (0, ±26.5) cm, where `Stance` puts the
+  footprints. Rerun it when the map, leg geometry or standing lean changes.
 
 ## Side Effects
 

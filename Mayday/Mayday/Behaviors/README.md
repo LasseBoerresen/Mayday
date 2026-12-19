@@ -78,7 +78,7 @@ one is set, so each move takes the whole period), is the previous goal with its
 lean replaced by `SwayStep.RandomTarget(random, ReachBudget.Measured)`, drawn
 from the controller's own `Random` ([Internal](./Internal/README.md)): a lean
 uniform over all leans within the budget, so most use more than 0.8 of it (up
-to 1.5 cm of shift or 0.036 rev of rotation alone). The previous goal is the
+to 3.1 cm of shift or 0.033 rev of rotation alone). The previous goal is the
 planner's current `Goal` target, or `Motion.StandingStill` when it has none.
 Each goal writes `Goal lean: <xyz>, rotation <angle> rev` to the console.
 
@@ -224,8 +224,8 @@ wake-up. Its wake-up, `TerminalPostureBehaviorController` and
 - `SwayBehaviorController` sets its wake-up postures before it starts the
   planner's tracking, and after that changes only `motionPlanner.Goal`. Planned
   (a `TODO` in `WakeUp`): set a movement goal instead of postures.
-- Sway goals stay within the measured reach budget (R0 = 0.036 rev,
-  T0 = 1.5 cm), around its centre, `Motion.StandingStill`'s lean: each goal is
+- Sway goals stay within the measured reach budget (R0 = 0.033 rev,
+  T0 = 3.1 cm), around its centre, `Motion.StandingStill`'s lean: each goal is
   a fresh target drawn within it, so goals never drift. The planner's clamp,
   which would write a console line, is a safety net the sway does not rely on;
   the echo twin below checks that it keeps every goal.
