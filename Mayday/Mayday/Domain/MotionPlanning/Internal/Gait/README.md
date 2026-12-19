@@ -149,6 +149,19 @@ How the applied lean moves toward the goal's lean. File: `LeanLimiter.cs`.
 |---|---|
 | `Step(applied, goal, arrivesIn, dt, parameters)` | One tick along the straight path, in position and rotation, that reaches the goal when it is due, at most `LeanShiftRate` and `LeanRotationRate` allow; the goal itself once it is due. |
 
+### `SupportArea`, `Stability`
+
+Whether the grounded feet hold the robot up. Files: `SupportArea.cs`,
+`Stability.cs`. `SupportArea` keeps its hull private as plain doubles,
+because it is built on every lift check.
+
+| Member | What it does |
+|---|---|
+| `SupportArea.Of(groundedFeet)` | The convex hull of the feet seen from above. |
+| `SupportArea.SignedDistance(point)` | How far the point lies inside the hull's edge: positive inside, negative outside. Fewer than three feet, or feet in a line, put every point outside; no feet give negative infinity. |
+| `Stability.CenterOfMass(lean, parameters)` | `CenterOfMassOffset` from the thorax origin, carried by the whole lean. |
+| `Stability.MarginOverSwing(groundedFeet, duration, twist, lean, parameters, sampleInterval)` | The smallest signed distance of the centre of mass inside the feet's hull while they ride the ground at the twist for the duration, checked every interval and at the end. |
+
 ### `LeanFit`
 
 The lean that best fits a set of tip positions in the thorax frame: the
