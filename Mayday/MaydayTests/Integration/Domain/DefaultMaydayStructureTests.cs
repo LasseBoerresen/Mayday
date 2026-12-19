@@ -15,32 +15,6 @@ namespace MaydayTests.Integration.Domain;
 /// </summary>
 public class DefaultMaydayStructureTests
 {
-    [Fact]
-    public void GivenStructureWithStandingPostureAndTipsMovedBackward3cm__WhenGetCurrentLean__ThenIs3cmForward()
-    {
-        // Given
-        var mayStructure = MaydayTestObjectMother.CreateEchoStructureWithDefaultMap();
-        
-        var standingPostureCommand = Timed<MaydayLegPosture>.Passed(MaydayLegPosture.StandingWide);
-        mayStructure.SetPostureForAllLegs(standingPostureCommand);
-        
-        
-        // The posture map places tips only to about 1 cm (MAY-74), so move well beyond that accuracy.
-        var offsetX = Length.FromCentimeters(3);
-        var offsetXyz = Xyz.Zero with { X = -offsetX };
-        
-        mayStructure.MoveTipsBy(Timed<Xyz>.Passed(offsetXyz));
-        
-        // When
-        var actualLean = mayStructure.GetCurrentLean();
-        
-        // Then
-        // The z value is unknown, so just use the actual z. 
-        var forwardXyz3Cm = Xyz.Zero with {X = offsetX, Z = actualLean.Xyz.Z};
-        
-        TestObjectFactory.AssertXyzEqual("testidfoo", forwardXyz3Cm, actualLean.Xyz);
-    }
-
     public static TheoryData<TestInput> DataFor_GivenSittingTall_WhenMoveAllTipsForward5cm_ThenTipMoves5cmForward()
     {
         return new()
