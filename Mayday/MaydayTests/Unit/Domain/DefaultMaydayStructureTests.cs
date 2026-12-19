@@ -87,27 +87,6 @@ public class DefaultMaydayStructureTests
     }
 
     [Fact]
-    public void GivenStructureWithStandingPosture__WhenGetCurrentLean__ThenIsZero()
-    {
-        // Given
-        var mayStructure = MaydayStructureFactory.CreateEcho();
-        
-        var standingPostureCommand = Timed<MaydayLegPosture>.Passed(MaydayLegPosture.StandingWide);
-        mayStructure.SetPostureForAllLegs(standingPostureCommand);
-        
-        // When
-        var actualLean = mayStructure.GetCurrentLean();
-        
-        // Then
-        // The z value is unknown, so just use the actual z.
-        var expectedLeanXyz = Xyz.Zero with {Z = actualLean.Xyz.Z};
-        
-        TestObjectFactory.AssertXyzEqual("testidfoo", expectedLeanXyz, actualLean.Xyz);
-    }
-    
-    // TODO: Test GetCurrentLean.Z by SetTipPositionsTo() in a circle, but with known Z. 
-
-    [Fact]
     public void GivenStandingStillMotion_WhenSetStance_ThenEachLegIsGivenItsNominalFootprintInItsOwnFrame()
     {
         // Given

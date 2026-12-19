@@ -194,14 +194,8 @@ lagging joints happen to be.
 #### `MaydayStructure`
 
 The interface to the robot's body: ask where its parts are, and tell its legs
-where to go. It extends `MaydayStructureView` with the lean and the commands.
+where to go. It extends `MaydayStructureView` with the commands.
 File: `MaydayStructure.cs`.
-
-Queries, besides those of `MaydayStructureView`:
-
-| Member | What it returns |
-|---|---|
-| `GetCurrentLean()` | The pose of the thorax relative to the ground. |
 
 Commands:
 
@@ -212,7 +206,6 @@ Commands:
 | `MoveTipsTo(tipPositions)` | Moves each tip to a position. |
 | `MoveTipsBy(offset)` | Moves every tip by the same offset. |
 | `SetStance(motion)` | Places every tip at its footprint for the motion's lean and stance radius. |
-| `MoveThoraxTo(motion)` | Leans the thorax by moving the tips the other way. |
 
 #### `DefaultMaydayStructure`
 
@@ -227,8 +220,6 @@ File: `DefaultMaydayStructure.cs`.
 | `MoveTipsTo` | Takes positions in the thorax frame, converts each to its leg's frame and calls `MaydayLeg.MoveTipPositionTo`. |
 | `MoveTipsBy` | `MoveTipsTo` the current tip positions plus the offset. An extra overload takes one offset per leg. |
 | `SetStance` | Absolute: `MoveTipsTo` the positions from `Stance.GetTipPositionsInThoraxFrameFor`. Repeating the same motion asks for the same tip positions, so it cannot accumulate drift. Whether the legs then end in the same postures is not verified: the posture lookup depends on each leg's commanded posture. Ignores the twist. |
-| `MoveThoraxTo` | Incremental: moves the tips opposite to the difference between the requested lean's translation and that of `GetCurrentLean()`, and further down in Z by each tip's clearance from the estimated ground plane. Does not apply the lean's rotation. |
-| `GetCurrentLean()` | Translation: minus the mean tip X and Y, and the ground clearance in Z. Rotation: always `Q.Unit`. |
 
 #### `MaydayStructureFactory`
 
@@ -328,8 +319,6 @@ A leg's links are ordered coxa motor, coxa, femur motor, femur, tibia motor, tib
   link.
 - `LegPostureByPositionMapDictImpl.GetFor` writes a line to the console when a
   cell has no posture.
-- `DefaultMaydayStructure.GetCurrentLean` (and so `MoveThoraxTo`) asserts with
-  `Debug.Assert` that ground clearance is above 0 and below 0.5 m.
 - `LegPostureByPositionMapDictImpl.BuildNew` touches no hardware: it drives an
   echo leg in memory.
 

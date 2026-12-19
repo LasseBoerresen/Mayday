@@ -17,7 +17,6 @@ namespace Mayday.Domain;
 
 public class DefaultMaydayStructure : MaydayStructure
 {
-    readonly Xyz _thoraxOrigin = Xyz.Zero;
     readonly Link _thorax;
     readonly MaydayStructureSet<MaydayLeg> _legs;
 
@@ -104,45 +103,12 @@ public class DefaultMaydayStructure : MaydayStructure
     }
 
     /// <summary>
-    /// To lean the thorax, move all tips opposite direction. Rotational lean
-    /// results in some translation of the tip around the thorax origo 
-    /// </summary>
-    public void MoveThoraxTo(Timed<Motion> motionTimed)
-    {
-        var verticalTipMovementTimed = motionTimed.Map(motion =>
-            GetTipOffsetsForThoraxLean(motion.Lean));
-
-        MoveTipsBy(verticalTipMovementTimed);
-
-        MaydayStructureSet<Xyz> GetTipOffsetsForThoraxLean(Transform lean)
-        {
-            var currentLean = GetCurrentLean();
-            var extraLeanRequired = lean - currentLean;
-            var tipMovementRequired = -extraLeanRequired.Xyz;
-
-            var legClearancesFromGround = GetLegClearancesFromGround();
-        
-            return legClearancesFromGround.Map(legClearance => 
-                tipMovementRequired with { Z = tipMovementRequired.Z - legClearance});
-        
-            MaydayStructureSet<Length> GetLegClearancesFromGround()
-            {
-                var groundPlane = CalculateGroundPlane();
-
-                return GetPositionsOf(LinkName.Tip)
-                    .Map(tipPosition => new Ray3D(tipPosition, GravityDirection))
-                    .Map(tipGravityRay => tipGravityRay.DistanceToPlane(groundPlane));
-            }
-        }
-    }
-
-    /// <summary>
     /// Places every tip at its nominal footprint on flat ground, so the thorax
     /// ends up at the pose given by <see cref="Motion.Lean"/>.
     /// </summary>
     /// <remarks>
-    /// Unlike <see cref="MoveThoraxTo"/>, this is an absolute, feed forward
-    /// placement rather than an incremental correction, so repeating the same
+    /// This is an absolute, feed forward placement rather than an incremental
+    /// correction, so repeating the same
     /// motion is idempotent and cannot accumulate drift. Ground is assumed flat
     /// and defined as z = 0 in the ground frame, which removes the need for
     /// estimating a ground plane and per leg clearances. The goal twist is not
@@ -193,69 +159,4 @@ public class DefaultMaydayStructure : MaydayStructure
     {
         return GetTransformOf(LinkName.Tip, leg);
     }
-
-    public Transform GetCurrentLean()
-    {
-        // TODO: The xy-offset needs to come from the offset from the average
-        //  foot position, including rotation around z axis from the angle of
-        //  the coxa joint.
-
-        var groundClearance = GetGroundClearance();
-        var tipPositionsMean = GetPositionsOf(LinkName.Tip).Mean();
-        
-        var thoraxTranslation = new Xyz(
-            -tipPositionsMean.X,
-            -tipPositionsMean.Y, 
-            groundClearance);
-
-        // TODO: I can get the z rotation as the average coxa angle. Well, if
-        //  the tips are at equal stances. 
-
-        return new Transform(thoraxTranslation, ThoraxRotation);
-
-        Length GetGroundClearance()
-        {
-            var groundPlane = CalculateGroundPlane();
-
-            Length clearance = CenterOfGravityRay.DistanceToPlane(groundPlane);
-            
-            Debug.Assert(clearance > Length.FromMeters(0.0), $"Ground clearance is negative: {clearance}");
-            Debug.Assert(clearance < Length.FromMeters(0.5), $"Ground clearance is unreasonable high: {clearance}");
-            
-            return clearance;
-        }
-    }
-    
-    Plane CalculateGroundPlane()
-    {
-        // Note: Coxa motor is the lowest wide point on the body that has a known position.
-        var potentialGroundPoints = 
-            GetPositionsOf(LinkName.Tip).Concat(
-            GetPositionsOf(LinkName.FemurMotor));   
-                
-        var tenCentimeterSquaredArea = Area.FromSquareMeters(1e-2);
-        var potentialGroundTriangles = potentialGroundPoints
-            .Combinations(n: 3)
-            .Map(triplet => Triangle3D.FromList([.. triplet]))
-            .Where(triangle => !(triangle.Area() < tenCentimeterSquaredArea));
-            
-                
-        // Find triangle intersected by centerOfGravityRay with largest distance.
-        Ray3D centerOfGravityRay = new(_thoraxOrigin, GravityDirection);
-
-        var lowestTriangleUnderCenterOfGravity = potentialGroundTriangles
-            .Map(triangle => (triangle, intersection: triangle.LookForIntersectionWith(centerOfGravityRay)))
-            .Where(triangleIntersection => triangleIntersection.intersection != null)
-            .MinBy(triangleIntersection => (triangleIntersection.triangle.Center() - _thoraxOrigin).Z)
-            .triangle;
-
-        return lowestTriangleUnderCenterOfGravity.ToPlane();
-
-    }
-
-    Ray3D CenterOfGravityRay => new(_thoraxOrigin, GravityDirection);
-    
-    Xyz GravityDirection => new(0, 0, -1); // In absense of an accelerometer, this is the best we can do.
-
-    Q ThoraxRotation => Q.Unit; // Should probably be drived from GravityDirection when accelerometer works. 
 }
