@@ -31,6 +31,16 @@ sideways and up (comment in the class); one 50 ms tick per call.
 | `GivenAFootAwayFromHome_WhenTheGoalLeans_ThenTheLeanIsHeld` | The lean waits for the feet. |
 | `GivenStanding_WhenNext_ThenEachLegKeepsThePostureTheReachGivesItsTarget` | Each leg's last commanded posture is the lookup of its target. |
 
+### `SupportAreaTests`, `StabilityTests`
+
+| Test | What it checks |
+|---|---|
+| `GivenFeet_WhenSignedDistance_ThenIsPositiveInsideAndNegativeOutside` (theory) | Inside, on the edge and outside a hull; fewer than three feet and feet in a line. |
+| `GivenNoFeet_WhenSignedDistance_ThenIsNegativeInfinity` | No feet. |
+| `GivenLeanAndCentreOfMassOffset_WhenCenterOfMass_ThenIsTheOffsetCarriedByTheLean` | The offset moves with the lean's shift and rotation. |
+| `GivenBodyWalkingForward_WhenMarginOverSwing_ThenIsTheSmallestAlongIt` (theory) | The margin over a swing is its smallest sample. |
+| `GivenLeanShiftedTowardAnEdge_WhenMarginOverSwing_ThenTheMarginShrinksByTheShift` | The lean moves the centre of mass. |
+
 ### `MinimumJerkTests`
 
 | Test | What it checks |
