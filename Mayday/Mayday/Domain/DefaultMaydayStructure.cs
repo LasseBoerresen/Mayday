@@ -2,7 +2,6 @@
 using System.Diagnostics;
 using System.Numerics;
 using Generic;
-using Mayday.Domain.MotionPlanning;
 using Mayday.Domain.Components;
 using RobotDomain.Geometry;
 using RobotDomain.Geometry.SystemNumerics;
@@ -100,23 +99,6 @@ public class DefaultMaydayStructure : MaydayStructure
     public void SetPostureForAllLegs(Timed<MaydayLegPosture> postureTimed)
     {
         _legs.ForEach(l => l.SetPosture(postureTimed));
-    }
-
-    /// <summary>
-    /// Places every tip at its nominal footprint on flat ground, so the thorax
-    /// ends up at the pose given by <see cref="Motion.Lean"/>.
-    /// </summary>
-    /// <remarks>
-    /// This is an absolute, feed forward placement rather than an incremental
-    /// correction, so repeating the same
-    /// motion is idempotent and cannot accumulate drift. Ground is assumed flat
-    /// and defined as z = 0 in the ground frame, which removes the need for
-    /// estimating a ground plane and per leg clearances. The goal twist is not
-    /// handled here, since moving away from one spot requires stepping.
-    /// </remarks>
-    public void SetStance(Timed<Motion> motionTimed)
-    {
-        MoveTipsTo(motionTimed.Map(Stance.GetTipPositionsInThoraxFrameFor));
     }
 
     public void MoveTipsBy(Timed<MaydayStructureSet<Xyz>> offsetXyzsTimed)

@@ -205,7 +205,6 @@ Commands:
 | `SetPostureForAllLegs(posture)` | Sets the same posture on every leg. |
 | `MoveTipsTo(tipPositions)` | Moves each tip to a position. |
 | `MoveTipsBy(offset)` | Moves every tip by the same offset. |
-| `SetStance(motion)` | Places every tip at its footprint for the motion's lean and stance radius. |
 
 #### `DefaultMaydayStructure`
 
@@ -219,7 +218,6 @@ File: `DefaultMaydayStructure.cs`.
 | `GetCommandedTipPositions()` | Puts an echo twin, built once on first use with `MaydayStructureFactory.CreateEcho()`, in the commanded postures and returns its tip positions, timed as `GetCommandedPostures()`. The twin has Mayday's geometry, whatever legs this structure was built with. |
 | `MoveTipsTo` | Takes positions in the thorax frame, converts each to its leg's frame and calls `MaydayLeg.MoveTipPositionTo`. |
 | `MoveTipsBy` | `MoveTipsTo` the current tip positions plus the offset. An extra overload takes one offset per leg. |
-| `SetStance` | Absolute: `MoveTipsTo` the positions from `Stance.GetTipPositionsInThoraxFrameFor`. Repeating the same motion asks for the same tip positions, so it cannot accumulate drift. Whether the legs then end in the same postures is not verified: the posture lookup depends on each leg's commanded posture. Ignores the twist. |
 
 #### `MaydayStructureFactory`
 
@@ -361,10 +359,9 @@ What stands in the way:
 
 - `MaydayLegId.Value()` reads `MaydayLeg.JointCount`, so the ID depends on the
   leg. A base namespace would need that constant.
-- Components and `MotionPlanning` depend on each other. `MaydayStructure`
-  takes a `Motion`, and `DefaultMaydayStructure` calls `Stance`; the planners
-  and direct motion commanders in `MotionPlanning` take a `MaydayStructure`. Moving types does not remove
-  this cycle: `Stance` also needs `Components.Thorax`.
+- `MotionPlanning` depends on the components: the planners and direct motion
+  commanders take a `MaydayStructure`, and `Stance` needs `Components.Thorax`.
+  Nothing outside `MotionPlanning` depends on it.
 
 ## Common Pitfalls
 

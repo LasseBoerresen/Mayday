@@ -6,7 +6,7 @@ Tip placement through the leg posture map (`LegPostureByPositionMapDictImpl.GetF
 
 ## Why It Matters
 
-Every tip-position motion goes through this lookup: `MaydayLeg.MoveTipPositionTo`, `DefaultMaydayStructure.MoveTipsBy`/`MoveTipsTo`, `SetStance` and the `TrackingMaydayMotionPlanner` the robot uses to sway. A test that moves tips by about 1 cm and checks the result at 1 cm cannot tell a working lookup from one that does nothing: the lean test passed at 1 cm with a lean of 2 mm against 10 mm expected.
+Every tip-position motion goes through this lookup: `MaydayLeg.MoveTipPositionTo`, `DefaultMaydayStructure.MoveTipsBy`/`MoveTipsTo`, and with them the `TrackingMaydayMotionPlanner` that sways and steps the robot. A test that moves tips by about 1 cm and checks the result at 1 cm cannot tell a working lookup from one that does nothing: the lean test passed at 1 cm with a lean of 2 mm against 10 mm expected.
 
 ## Evidence
 

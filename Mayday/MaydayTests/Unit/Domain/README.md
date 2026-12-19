@@ -18,8 +18,8 @@ Subdirectories:
 
 ### `DefaultMaydayStructureTests`
 
-Checks how `DefaultMaydayStructure` is assembled, passes postures and
-stances to its six legs, and answers the commanded queries.
+Checks how `DefaultMaydayStructure` is assembled, passes postures to its six
+legs, and answers the commanded queries.
 File: `DefaultMaydayStructureTests.cs`.
 
 | Test | What it checks |
@@ -27,8 +27,6 @@ File: `DefaultMaydayStructureTests.cs`.
 | `GivenSixUniqueLegs_WhenCreateMaydayRobot_ThenSucceeds` | A `DefaultMaydayStructure` can be built from a thorax link and six `MaydayLeg`s. |
 | `GivenMaydayRobotWithMockLegs_WhenSetPosture_ThenCallsSetPostureOnAllLegs` | `SetPostureForAllLegs` calls `MaydayLeg.SetPosture` once on each of six mocked legs with the same timed posture. |
 | `GivenMaydayStructure_WhenGetTransformsOfCoxaMotors_ThenReturnsCorrectTransformsInThoraxFrame` | On `MaydayStructureFactory.CreateEcho()`, `GetTransformsOf(LinkName.CoxaMotor)` equals `Thorax.TransformFor` for each leg. |
-| `GivenStandingStillMotion_WhenSetStance_ThenEachLegIsGivenItsNominalFootprintInItsOwnFrame` | `SetStance(Motion.StandingStill)` asks the posture map, per leg, for `Stance.GetTipPositionInThoraxFrameFor` viewed from that leg (within 0.1 mm). |
-| `GivenStanceSetTwice_WhenSetStance_ThenBothRoundsRequestTheSameTipPositions` | Setting the same stance twice requests the same tip positions both times. |
 | `GivenLegsLaggingBehindTheirGoals_WhenGetCommandedPostures_ThenAreTheGoalsTimedByTheLatestGoal` | On legs of `FakeJoint`s that measure `Sitting` but were given other goals, `GetCommandedPostures()` returns the goals, timed by the latest arrival and issue times, which belong to neither the first nor the last leg. |
 | `GivenLegsLaggingBehindTheirGoals_WhenGetCommandedTipPositions_ThenAreTheTipsOfTheGoalPostures` | On the same legs, `GetCommandedTipPositions()` equals, within 1 µm, the tips of an echo structure in the goal postures, more than 1 cm from the tips of the measured postures, with the latest arrival and issue times. |
 

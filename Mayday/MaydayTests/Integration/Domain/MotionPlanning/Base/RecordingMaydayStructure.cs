@@ -27,8 +27,6 @@ internal sealed class RecordingMaydayStructure(MaydayStructure structure) : Mayd
     public void SetPostureForAllLegs(Timed<MaydayLegPosture> postureTimed) =>
         structure.SetPostureForAllLegs(postureTimed);
 
-    public void SetStance(Timed<Mayday.Domain.MotionPlanning.Motion> motionTimed) => structure.SetStance(motionTimed);
-
     public void MoveTipsBy(Timed<Xyz> offsetXyzTimed) => structure.MoveTipsBy(offsetXyzTimed);
 
     public MaydayStructureSet<MaydayLegPosture> GetPostures() => structure.GetPostures();

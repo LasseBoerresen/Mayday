@@ -1,5 +1,4 @@
-﻿using Mayday.Domain.MotionPlanning;
-
+﻿
 namespace Mayday.Domain;
 
 public static class MaydayStructureSetExtensions

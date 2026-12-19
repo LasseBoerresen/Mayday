@@ -65,8 +65,8 @@ the default posture map's coverage, at the standing lean
 | `GetTipPositionsInThoraxFrameFor(motion)` | The same for all six legs. |
 
 Production code calls `GetFootprintInGroundFrameFor` (the walking core's
-footprints) and `GetTipPositionsInThoraxFrameFor` (`DefaultMaydayStructure.SetStance`
-and sway's wake-up, which slides the feet onto their footprints).
+footprints) and `GetTipPositionsInThoraxFrameFor` (sway's wake-up, which
+slides the feet onto their footprints).
 
 Rotation follows the right-hand rule about the thorax axes (x forward, y left,
 z up): a positive roll lifts the left side, a positive pitch lowers the front,
@@ -363,15 +363,9 @@ lean is done (see Reach budget).
 
 ### Naming of stance and lean
 
-To be clarified. `TrackingMaydayMotionPlanner`'s XML doc says it tracks the
-thorax lean, while it calls `SetStance`, which applies lean and stance radius.
-Both describe the same thing from different sides: it tracks a full goal
-motion.
-
-The `Stance` type may be doing too much. A stance, read plainly, is where the
-tips are placed in the ground plane. Today `Stance` also bends the legs to
-reach a lean. It also exposes three public methods of which production code
-calls one, which suggests the abstraction is not yet right.
+To be clarified. The `Stance` type may be doing too much. A stance, read
+plainly, is where the tips are placed in the ground plane. Today `Stance` also
+places the tips for a lean, which the walking core does for itself.
 
 ### Neural-network inverse kinematics
 
