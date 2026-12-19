@@ -77,7 +77,7 @@ public class SwayBehaviorManualTests
             structure, TimeProvider, fatalErrorHandler: new FailFastFatalErrorHandler());
         var controller = new SwayBehaviorController(
             planner,
-            new DefaultMaydayDirectMotionCommander(structure),
+            new DefaultMaydayDirectMotionCommander(structure, planner),
             swayCts.Token,
             TimeProvider,
             new FailFastFatalErrorHandler());

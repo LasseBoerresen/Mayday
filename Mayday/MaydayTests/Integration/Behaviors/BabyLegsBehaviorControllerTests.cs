@@ -106,8 +106,13 @@ public class BabyLegsBehaviorControllerTests
     // Only guards against a hung test; the neutral posture takes 1 s.
     static readonly TimeSpan MaxWait = TimeSpan.FromSeconds(10);
 
+    // Never started, so always idle.
+    static MaydayMotionPlanner IdlePlanner(MaydayStructure structure) =>
+        MaydayTestObjectMother.CreatePlannerWithDefaultMap(structure, TimeProvider.System);
+
     // Counts kicks without moving the tips, and signals the first.
-    sealed class KickCountingCommander(MaydayStructure structure) : DefaultMaydayDirectMotionCommander(structure)
+    sealed class KickCountingCommander(MaydayStructure structure)
+        : DefaultMaydayDirectMotionCommander(structure, IdlePlanner(structure))
     {
         int _kicks;
 
@@ -124,7 +129,7 @@ public class BabyLegsBehaviorControllerTests
 
     // Records each kick and stops the behavior after the first.
     sealed class KickRecordingCommander(MaydayStructure structure, CancellationTokenSource cts)
-        : DefaultMaydayDirectMotionCommander(structure)
+        : DefaultMaydayDirectMotionCommander(structure, IdlePlanner(structure))
     {
         public List<MaydayStructureSet<Xyz>> Kicks { get; } = [];
 

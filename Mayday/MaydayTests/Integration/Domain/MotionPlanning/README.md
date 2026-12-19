@@ -95,7 +95,8 @@ settling), P11 (idle after the goal is cleared), P12 (the goal timeout), P13
 ### `DefaultMaydayDirectMotionCommanderTests`
 
 Checks that the default commander passes direct posture and tip commands to
-an echo structure with the default map. File:
+an echo structure with the default map while its planner is idle, and refuses
+them while it is not. File:
 `DefaultMaydayDirectMotionCommanderTests.cs`.
 
 | Test | What it checks |
@@ -104,6 +105,7 @@ an echo structure with the default map. File:
 | `GivenEchoStructure_WhenSetAPosturePerLeg_ThenEachLegTakesItsOwn` | `SetPosture` with a structure posture sets each leg's own posture. |
 | `GivenTipPositionsOfAnotherPosture_WhenSetTipPositionsForLegs_ThenEveryTipMovesThere` | From `Standing`, `SetTipPositionsForLegs` with the tip positions of `StandingWide` moves every tip there, within 1 cm (the default map's resolution). |
 | `GivenEchoStructure_WhenMoveTipPositions_ThenThrowsNotSupported` | `MoveTipPositions` throws `NotSupportedException`. |
+| `GivenPlannerWithAGoal_WhenCommand_ThenRefusesAndLeavesTheLegs` (theory: one posture, a posture per leg, tip positions, tip offsets) | With a goal set on the planner, each command throws `InvalidOperationException` and every leg keeps `Standing`. |
 
 ### `StepByStepLearningMaydayDirectMotionCommanderTests`
 
@@ -114,6 +116,7 @@ one posture. File: `StepByStepLearningMaydayDirectMotionCommanderTests.cs`.
 | Test | What it checks |
 |---|---|
 | `GivenNetworkPredictingOnePosture_WhenMoveTipPositions_ThenEveryLegTakesThePrediction` | `MoveTipPositions` asks the network once per leg and sets the predicted posture on every leg, within float rounding; it blocks 1 s. |
+| `GivenPlannerWithAGoal_WhenMoveTipPositions_ThenRefusesWithoutAskingTheNetwork` | With a goal set on the planner, `MoveTipPositions` throws `InvalidOperationException` before asking the network. |
 
 ### `LeanManualTests`
 

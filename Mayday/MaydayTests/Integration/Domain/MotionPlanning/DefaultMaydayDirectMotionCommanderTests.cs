@@ -19,7 +19,7 @@ public class DefaultMaydayDirectMotionCommanderTests
     {
         // Given
         var structure = MaydayTestObjectMother.CreateEchoStructureWithDefaultMap();
-        var commander = new DefaultMaydayDirectMotionCommander(structure);
+        var commander = new DefaultMaydayDirectMotionCommander(structure, IdlePlanner(structure));
 
         // When
         commander.SetPosture(Timed<MaydayLegPosture>.Passed(MaydayLegPosture.StandingWide));
@@ -33,7 +33,7 @@ public class DefaultMaydayDirectMotionCommanderTests
     {
         // Given
         var structure = MaydayTestObjectMother.CreateEchoStructureWithDefaultMap();
-        var commander = new DefaultMaydayDirectMotionCommander(structure);
+        var commander = new DefaultMaydayDirectMotionCommander(structure, IdlePlanner(structure));
         var postures = new MaydayStructurePosture(
             RF: MaydayLegPosture.Standing,
             RC: MaydayLegPosture.StandingWide,
@@ -54,7 +54,7 @@ public class DefaultMaydayDirectMotionCommanderTests
     {
         // Given
         var structure = MaydayTestObjectMother.CreateEchoStructureWithDefaultMap();
-        var commander = new DefaultMaydayDirectMotionCommander(structure);
+        var commander = new DefaultMaydayDirectMotionCommander(structure, IdlePlanner(structure));
         structure.SetPostureForAllLegs(Timed<MaydayLegPosture>.Passed(MaydayLegPosture.StandingWide));
         var tipPositions = structure.GetPositionsOf(LinkName.Tip);
         structure.SetPostureForAllLegs(Timed<MaydayLegPosture>.Passed(MaydayLegPosture.Standing));
@@ -72,8 +72,8 @@ public class DefaultMaydayDirectMotionCommanderTests
     public void GivenEchoStructure_WhenMoveTipPositions_ThenThrowsNotSupported()
     {
         // Given
-        var commander = new DefaultMaydayDirectMotionCommander(
-            MaydayTestObjectMother.CreateEchoStructureWithDefaultMap());
+        var structure = MaydayTestObjectMother.CreateEchoStructureWithDefaultMap();
+        var commander = new DefaultMaydayDirectMotionCommander(structure, IdlePlanner(structure));
         var tipDeltas = MaydayStructureSet<Xyz>.FromSingle(new Xyz(0.01, 0, 0));
 
         // When
@@ -82,4 +82,43 @@ public class DefaultMaydayDirectMotionCommanderTests
         // Then
         Assert.Throws<NotSupportedException>(MoveTips);
     }
+
+    public record CommandInput(TestId Id, Action<MaydayDirectMotionCommander> Command)
+    {
+        public override string ToString() => Id;
+    }
+
+    public static TheoryData<CommandInput> DataFor_GivenPlannerWithAGoal_WhenCommand_ThenRefusesAndLeavesTheLegs() =>
+    [
+        new("one posture for all legs", c => c.SetPosture(Timed<MaydayLegPosture>.Passed(MaydayLegPosture.Sitting))),
+        new("a posture per leg", c => c.SetPosture(Timed<MaydayStructurePosture>.Passed(
+            MaydayStructurePosture.FromSet(MaydayStructureSet<MaydayLegPosture>.FromSingle(MaydayLegPosture.Sitting))))),
+        new("tip positions", c => c.SetTipPositionsForLegs(Timed<MaydayStructureSet<Xyz>>.Passed(
+            Stance.GetTipPositionsInThoraxFrameFor(Motion.StandingStill)))),
+        new("tip offsets", c => c.MoveTipPositions(Timed<MaydayStructureSet<Xyz>>.Passed(
+            MaydayStructureSet<Xyz>.FromSingle(new Xyz(0.01, 0, 0))))),
+    ];
+
+    [Theory]
+    [MemberData(nameof(DataFor_GivenPlannerWithAGoal_WhenCommand_ThenRefusesAndLeavesTheLegs))]
+    public void GivenPlannerWithAGoal_WhenCommand_ThenRefusesAndLeavesTheLegs(CommandInput input)
+    {
+        // Given
+        var structure = MaydayTestObjectMother.CreateEchoStructureWithDefaultMap();
+        structure.SetPostureForAllLegs(Timed<MaydayLegPosture>.Passed(MaydayLegPosture.Standing));
+        var planner = IdlePlanner(structure);
+        planner.Goal = Timed<Motion>.Passed(Motion.StandingStill);
+        var commander = new DefaultMaydayDirectMotionCommander(structure, planner);
+
+        // When
+        void Command() => input.Command(commander);
+
+        // Then
+        Assert.Throws<InvalidOperationException>(Command);
+        Assert.All(structure.GetPostures(), posture => Assert.Equal(MaydayLegPosture.Standing, posture));
+    }
+
+    // Never started, so idle until a goal is set.
+    static TrackingMaydayMotionPlanner IdlePlanner(MaydayStructure structure) =>
+        MaydayTestObjectMother.CreatePlannerWithDefaultMap(structure, TimeProvider.System);
 }

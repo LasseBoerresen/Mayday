@@ -144,7 +144,7 @@ public class LeanManualTests
             .CreateDefault();
         var planner = MaydayTestObjectMother.CreatePlannerWithDefaultMap(
             structure, TimeProvider, Budget, new FailFastFatalErrorHandler());
-        var directMotionCommander = new DefaultMaydayDirectMotionCommander(structure);
+        var directMotionCommander = new DefaultMaydayDirectMotionCommander(structure, planner);
 
         // A failed assertion or an unanswered prompt still stops tracking and sits the robot down before the joints
         // are released.

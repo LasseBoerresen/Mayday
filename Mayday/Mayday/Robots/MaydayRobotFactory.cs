@@ -22,7 +22,11 @@ public class MaydayRobotFactory(LegPostureByPositionMap LegPostureByPositionMap,
             .Map(jointFactory => new MaydayLegFactory(jointFactory, LegPostureByPositionMap))
             .Map(legFactory => new MaydayStructureFactory(legFactory).CreateDefault())
             .Map(structure => new TerminalPostureBehaviorController(
-                new DefaultMaydayDirectMotionCommander(structure), structure, terminal, cts.Token, timeProvider))
+                new DefaultMaydayDirectMotionCommander(structure, CreatePlanner(structure, timeProvider)),
+                structure,
+                terminal,
+                cts.Token,
+                timeProvider))
             .Map(behaviorController => new MaydayRobot(behaviorController, cts));
     }
 
@@ -35,7 +39,8 @@ public class MaydayRobotFactory(LegPostureByPositionMap LegPostureByPositionMap,
             .Map(jointFactory => new MaydayLegFactory(jointFactory, LegPostureByPositionMap))
             .Map(legFactory => new MaydayStructureFactory(legFactory).CreateDefault())
             .Map(structure => new StepByStepLearningMaydayDirectMotionCommander(
-                structure, 
+                structure,
+                CreatePlanner(structure, timeProvider),
                 new InverseLegKinematicsNeuralNetwortTensorflowNetImpl()))
             .Map(directMotionCommander => new BabyLegsBehaviorController(directMotionCommander, cts, timeProvider))
             .Map(behaviorController => new MaydayRobot(behaviorController, cts));
@@ -49,17 +54,18 @@ public class MaydayRobotFactory(LegPostureByPositionMap LegPostureByPositionMap,
         return jointFactoryEff
             .Map(jointFactory => new MaydayLegFactory(jointFactory, LegPostureByPositionMap))
             .Map(legFactory => new MaydayStructureFactory(legFactory).CreateDefault())
-            .Map(structure => new SwayBehaviorController(
-                CreatePlanner(structure, timeProvider),
-                new DefaultMaydayDirectMotionCommander(structure),
+            .Map(structure => (Structure: structure, Planner: CreatePlanner(structure, timeProvider)))
+            .Map(robot => new SwayBehaviorController(
+                robot.Planner,
+                new DefaultMaydayDirectMotionCommander(robot.Structure, robot.Planner),
                 cts.Token,
                 timeProvider,
                 fatalErrorHandler))
             .Map(behaviorController => new MaydayRobot(behaviorController, cts));
     }
 
-    // Every robot's planner walks with the same parameters and limits. A planner that is never started builds no leg
-    // regions.
+    // Every robot has a planner, which its direct motion commander checks is idle, and every planner walks with the
+    // same parameters and limits. A planner that is never started builds no leg regions.
     TrackingMaydayMotionPlanner CreatePlanner(MaydayStructure structure, TimeProvider timeProvider) =>
         new(
             structure,

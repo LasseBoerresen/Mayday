@@ -86,7 +86,7 @@ public class MaydayRobotTests
         var planner = MaydayTestObjectMother.CreatePlannerWithDefaultMap(structure, TimeProvider);
         var sway = new SwayBehaviorController(
             planner,
-            new DefaultMaydayDirectMotionCommander(structure),
+            new DefaultMaydayDirectMotionCommander(structure, planner),
             cts.Token,
             TimeProvider,
             new RecordingFatalErrorHandler());
