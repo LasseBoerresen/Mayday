@@ -137,6 +137,7 @@ so it leaves and touches the ground at rest. File: `SwingPath.cs`.
 | `Between(lift, landing, duration, parameters)` | A swing of `LiftHeight`. |
 | `NominalDuration(distance, driftSpeed, parameters)` | `distance` over the swing speed, the larger of `SwingToDriftRatio` times the drift speed and `SettleSpeed`, clamped to `MinSwingDuration`..`MaxSwingDuration`. |
 | `PositionAt(sinceLift)`, `ProgressAt(sinceLift)` | Where the foot is, and the share of the duration passed, 0 to 1. |
+| `PositionsFrom(sinceLift, interval)` | Where the foot is from `sinceLift` on, every `interval` while in the air, then its landing point: the samples a swing is checked at. |
 | `Lengthened(duration)` | The same points over a longer duration. |
 | `ReAimed(landing, sinceLift, tick)` | The swing re-planned in flight from its current state to a new landing, keeping the duration; none when no time is left, the new landing is not ahead along the chord, or the foot would turn back along it. |
 

@@ -38,6 +38,23 @@ public class SwingPathTests
     }
 
     [Fact]
+    public void GivenSwingInFlight_WhenPositionsFrom_ThenAreItsPositionsEveryIntervalThenItsLanding()
+    {
+        // Given: 0.1 s into the 0.5 s swing.
+        var sinceLift = TimeSpan.FromSeconds(0.1);
+
+        // When
+        var positions = Swing.PositionsFrom(sinceLift, Tick).ToList();
+
+        // Then: at 0.1, 0.15, ..., 0.45 s, then the landing point.
+        var expected = Enumerable.Range(0, 8)
+            .Select(i => Swing.PositionAt(sinceLift + Tick * i))
+            .Append(Landing)
+            .ToList();
+        Assert.Equal(expected, positions);
+    }
+
+    [Fact]
     public void GivenSwing_WhenPositionHalfway_ThenIsAtTheChordsMiddleAtTheLiftHeight()
     {
         // Given
