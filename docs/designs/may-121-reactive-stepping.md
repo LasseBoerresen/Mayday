@@ -33,7 +33,7 @@ stands still.
     footprint layout is scaled by the stance width. **Home** is a foot's
     footprint.
 *   **Stance width**: the mean distance from the footprints to the thorax
-    origin, the goal's `Motion.StanceRadius`; 23.06 cm by default.
+    origin, the goal's `Motion.StanceRadius`; 26.75 cm by default.
 *   **Grounded** and **swinging**: a grounded foot is on the ground and holds
     the robot up; a swinging foot is in the air on its way to a new spot.
 *   **step** (lower case): one lift, swing and landing of one leg. A **settle
@@ -793,11 +793,13 @@ to the leg's frame, before lookup.
 ### Footprints and stance width
 
 Footprints move from today's 22 cm circle to the centre of the largest step
-disc in each leg's share, for standing and walking alike: (17.0, ±16.0) cm
-for the front legs, (0, ±22.5) cm for the centre legs and (−17.0, ±16.0) cm
-for the back legs, from the step-room finding. Their mean distance from the
-thorax origin is 23.06 cm ((4 · 23.35 + 2 · 22.5) / 6). The goal's stance
-width scales the layout about the thorax origin by `StanceRadius` / 23.06 cm.
+disc in each leg's share, for standing and walking alike: (19.5, ±18.5) cm
+for the front legs, (0, ±26.5) cm for the centre legs and (−19.5, ±18.5) cm
+for the back legs, from the step-room finding on the hole-free map (Step 4;
+the 1/64 rev map gave (±17.0, ±16.0) and (0, ±22.5) cm). Their mean distance
+from the thorax origin is 26.75 cm ((4 · 26.88 + 2 · 26.5) / 6). The goal's
+stance width scales the layout about the thorax origin by `StanceRadius` /
+26.75 cm.
 
 **Changing the width by stepping** (owner, 2026-12-16), standing or walking,
 needs no rule of its own:
@@ -814,7 +816,7 @@ needs no rule of its own:
 *   **The width does not expire.** Like the lean, it is kept when the goal
     times out.
 *   **Meaning of `StanceRadius`.** `Motion.StanceRadius` stays the goal's
-    stance width (see Terms): 23.06 cm at scale 1.
+    stance width (see Terms): 26.75 cm at scale 1.
 *   **Safe range.** Scaling moves footprints off their disc centres, so step
     room shrinks away from scale 1.
     *   **Measurement.** `StepRoomTests` measures each leg's largest step
@@ -1368,11 +1370,11 @@ Sway keeps standing still; only where its feet stand changes.
 
 | File | Change | Why |
 |---|---|---|
-| `Mayday/Mayday/Domain/MotionPlanning/Stance.cs` | Footprints become the constant table of "Footprints and stance width", scaled by `StanceRadius` / 23.06 cm, the table's computed mean. | One layout for standing and walking. |
-| `Mayday/Mayday/Domain/MotionPlanning/Motion.cs` | `StanceRadius` documented as the stance width; `StandingStill` uses the table's mean, 23.06 cm. | Its meaning changes with the layout. |
+| `Mayday/Mayday/Domain/MotionPlanning/Stance.cs` | Footprints become the constant table of "Footprints and stance width", scaled by `StanceRadius` / 26.75 cm, the table's computed mean. | One layout for standing and walking. |
+| `Mayday/Mayday/Domain/MotionPlanning/Motion.cs` | `StanceRadius` documented as the stance width; `StandingStill` uses the table's mean, 26.75 cm. | Its meaning changes with the layout. |
 | `Mayday/MaydayTests/Integration/Domain/MotionPlanning/Base/ReachSweep.cs` | The criterion becomes `LegRegions.InHard` instead of `Covers`. | The budget must keep feet in their hard regions. |
 | `Mayday/Mayday/Domain/MotionPlanning/ReachBudget.cs` | `Measured` re-measured at the new footprints (values from `ReachSweepTests`). Sway's lean range may shrink. | The old budget was measured on the circle and against the whole map. |
-| `Mayday/MaydayTests/Unit/Domain/MotionPlanning/StanceTests.cs` | Replaced, because they assert the circle: `GivenStanceRadius_WhenGetFootprint_ThenIsThatRadiusFromThoraxOrigin`, `GivenStanceRadius_WhenGetFootprint_ThenLiesAtItsOwnLegsAzimuthOnTheStanceCircle`, `GivenStanceRadius_WhenGetFootprints_ThenAllLegsAreEquallyFarFromThoraxOrigin`, `GivenLargerStanceRadius_WhenGetTipPositions_ThenTipsAreThatRadiusFromThoraxOrigin`, `GivenMountMovedFurtherFromOrigin_WhenGetFootprint_ThenStanceRadiusIsUnchanged`. New: `GivenDefaultWidth_WhenGetFootprints_ThenAreTheTableValues`, `GivenScaledWidth_WhenGetFootprints_ThenAreTheTableScaledAboutTheOrigin`, `GivenAnyWidth_WhenGetFootprints_ThenMeanDistanceIsStanceRadius` (within 1 µm), `GivenMountMovedFurtherFromOrigin_WhenGetFootprint_ThenFootprintIsUnchanged`. `GivenLean_WhenGetTipPosition_ThenMatchesTrigonometry` keeps its name, re-expected at the table footprint. | Changed expectations, listed with reasons in the pull request's Test changes. |
+| `Mayday/MaydayTests/Unit/Domain/MotionPlanning/StanceTests.cs` | Replaced, because they assert the circle: `GivenStanceRadius_WhenGetFootprint_ThenIsThatRadiusFromThoraxOrigin`, `GivenStanceRadius_WhenGetFootprint_ThenLiesAtItsOwnLegsAzimuthOnTheStanceCircle`, `GivenStanceRadius_WhenGetFootprints_ThenAllLegsAreEquallyFarFromThoraxOrigin`, `GivenLargerStanceRadius_WhenGetTipPositions_ThenTipsAreThatRadiusFromThoraxOrigin`, `GivenMountMovedFurtherFromOrigin_WhenGetFootprint_ThenStanceRadiusIsUnchanged`. New: `GivenDefaultWidth_WhenGetFootprints_ThenAreTheTableValues`, `GivenScaledWidth_WhenGetFootprints_ThenAreTheTableScaledAboutTheOrigin`, `GivenAnyWidth_WhenGetFootprints_ThenMeanDistanceIsStanceRadius` (within 1 µm), `GivenMountMovedFurtherFromOrigin_WhenGetFootprint_ThenFootprintIsUnchanged`, `GivenScaledWidth_WhenGetTipPositions_ThenTipsStandOnTheScaledTable` (the tips follow `Motion.StanceRadius`). `GivenLean_WhenGetTipPosition_ThenMatchesTrigonometry` keeps its name, re-expected at the table footprint. | Changed expectations, listed with reasons in the pull request's Test changes. |
 | `Mayday/MaydayTests/Integration/Domain/MotionPlanning/ReachSweepTests.cs` | Expectations follow the new budget. | Changed expectation. |
 | `Mayday/MaydayTests/Integration/Behaviors/SwayBehaviorManualTests.cs`, `Mayday/MaydayTests/Integration/Domain/MotionPlanning/LeanManualTests.cs` | The lean values in the operator prompts follow the new budget. | The prompts quote the budget. |
 | `Mayday/Mayday/Domain/MotionPlanning/README.md`, `Mayday/MaydayTests/Integration/Domain/MotionPlanning/README.md` | The footprint layout, the meaning of `StanceRadius` and the budget's criterion. | Behavior change. |
