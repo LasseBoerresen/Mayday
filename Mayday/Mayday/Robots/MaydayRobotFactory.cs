@@ -50,11 +50,27 @@ public class MaydayRobotFactory(LegPostureByPositionMap LegPostureByPositionMap,
             .Map(jointFactory => new MaydayLegFactory(jointFactory, LegPostureByPositionMap))
             .Map(legFactory => new MaydayStructureFactory(legFactory).CreateDefault())
             .Map(structure => new SwayBehaviorController(
-                new TrackingMaydayMotionPlanner(structure, timeProvider, fatalErrorHandler, ReachBudget.Measured),
+                CreatePlanner(structure, timeProvider),
                 new DefaultMaydayDirectMotionCommander(structure),
                 cts.Token,
                 timeProvider,
                 fatalErrorHandler))
             .Map(behaviorController => new MaydayRobot(behaviorController, cts));
     }
+
+    // Every robot's planner walks with the same parameters and limits. A planner that is never started builds no leg
+    // regions.
+    TrackingMaydayMotionPlanner CreatePlanner(MaydayStructure structure, TimeProvider timeProvider) =>
+        new(
+            structure,
+            timeProvider,
+            fatalErrorHandler,
+            ReachBudget.Measured,
+            WalkingParameters.Default,
+            LegPostureByPositionMap,
+            JointLimits.Defaults.SpeedMax,
+            GoalTimeout);
+
+    // A caller that walks renews its goal faster than this; one that stops renewing it stops walking.
+    static readonly TimeSpan GoalTimeout = TimeSpan.FromSeconds(0.5);
 }

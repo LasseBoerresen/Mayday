@@ -83,8 +83,7 @@ public class MaydayRobotTests
         // Given
         CancellationTokenSource cts = new();
         var structure = MaydayTestObjectMother.CreateEchoStructureWithDefaultMap();
-        var planner = new TrackingMaydayMotionPlanner(
-            structure, TimeProvider, new RecordingFatalErrorHandler(), ReachBudget.Measured);
+        var planner = MaydayTestObjectMother.CreatePlannerWithDefaultMap(structure, TimeProvider);
         var sway = new SwayBehaviorController(
             planner,
             new DefaultMaydayDirectMotionCommander(structure),
@@ -108,7 +107,7 @@ public class MaydayRobotTests
         await startTask.WaitAsync(MaxWait);
     }
 
-    // Only guards against a hung test; wake-up takes 2 s and a sway period 2 s.
+    // Only guards against a hung test; wake-up takes 3 s and a sway period 2 s.
     static readonly TimeSpan MaxWait = TimeSpan.FromSeconds(10);
 
     static async Task WaitUntil(Func<bool> condition)

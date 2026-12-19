@@ -1,14 +1,35 @@
-# Mayday walking core building block unit tests
+# Mayday walking core unit tests
 
 ## Overview
 
-Unit tests of the walking core's building blocks in
+Unit tests of the walking core and its building blocks in
 [Mayday.Domain.MotionPlanning.Internal.Gait](../../../../../../Mayday/Domain/MotionPlanning/Internal/Gait/README.md)
 (namespace `MaydayTests.Unit.Domain.MotionPlanning.Internal.Gait`). Pure
-values in, values out: no clock, legs or real posture map. `LegRegions` and
-`PostureMapLegReach` run against fakes of `LegReach` and the posture map.
+values in, values out: no clock, legs or real posture map. `WalkingCore`,
+`LegRegions` and `PostureMapLegReach` run against fakes of `LegReach` and the
+posture map.
 
 ## Interface
+
+### `WalkingCoreTests`
+
+On a fake reach covering a box in each leg's frame around its footprint, whose
+postures turn the coxa and tibia one revolution per metre the tip moves
+sideways and up (comment in the class); one 50 ms tick per call.
+
+| Test | What it checks |
+|---|---|
+| `GivenStandingAtTheFootprintsWithoutAGoal_WhenNext_ThenIsIdleAndSendsTheTipsWhereTheyStand` | Idle, the targets are the standing tips, every leg grounded and unblocked, six lookups. |
+| `GivenGoal_WhenRampedUp_ThenNoFootprintDriftsFasterThanTheCap` (theory) | A slow twist is kept; a fast forward or turning one is scaled so the fastest footprint drifts at the cap, and reported clamped. |
+| `GivenTwoFeetAwayFromHome_WhenNext_ThenTheMoreUrgentLiftsAndTheOtherWaits` (theory) | The farther foot lifts first, on a tie the first in ring order; it swings to its footprint and the other reports `LegsInAir`. |
+| `GivenEveryFootAwayFromHome_WhenTickingAtZeroTwist_ThenTheyStepHomeOneAtATimeAndStand` | Settling: never more than one leg in the air, and after 10 s every foot grounded on its footprint; not idle while the goal stands. |
+| `GivenALegInTheAirAndAnotherAwayFromHome_WhenTheGoalIsCleared_ThenTheSwingLandsNoLegLiftsAndThePlannerTurnsIdle` | Without a goal the swing lands where it was going, no other leg lifts, and idle comes only after the landing. |
+| `GivenAFootOutsideItsHardRegion_WhenNext_ThenItCannotLiftAndIsFlagged` | `SwingReach`, and `OutsideHardRegion` for that leg only. |
+| `GivenJointSpeedLimit_WhenAFootLifts_ThenItsSwingIsLengthenedAsNeeded` (theory) | The nominal swing for fast joints, a longer one up to the longest for slower joints, and no lift (`SwingJointSpeed`) when even the longest is too fast. |
+| `GivenASwingAimedAwayFromItsLandingPoint_WhenNext_ThenItIsReAimedThere` | Re-aim to the new landing point at the same duration. |
+| `GivenEveryFootHomeAndTheBodyAtRest_WhenTheGoalLeans_ThenTheLeanMovesTowardItWithinTheRate` (theory) | The lean steps along its path to arrive in time, at most the shift rate, all the way when it arrives this tick; the tips follow the applied lean. |
+| `GivenAFootAwayFromHome_WhenTheGoalLeans_ThenTheLeanIsHeld` | The lean waits for the feet. |
+| `GivenStanding_WhenNext_ThenEachLegKeepsThePostureTheReachGivesItsTarget` | Each leg's last commanded posture is the lookup of its target. |
 
 ### `MinimumJerkTests`
 

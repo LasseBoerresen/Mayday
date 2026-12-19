@@ -28,12 +28,15 @@ public class SwayBehaviorController(
     bool _stopRequested;
     
     /// <summary>
-    /// Blocks while the behavior runs: wakes up into a wide stance, starts the planner, then sets a new lean goal
-    /// every 2 s until stopped or <c>ct</c> is cancelled. A stop requested during wake-up returns right after it,
-    /// without starting the planner.
+    /// Blocks while the behavior runs: starts the planner, wakes up to stand on its footprints, then sets a new lean
+    /// goal every 2 s until stopped or <c>ct</c> is cancelled. A stop requested during wake-up returns right after it,
+    /// without setting a goal.
     /// </summary>
     public Unit Start()
     {
+        // The planner first, so it works out the legs' regions during wake-up; without a goal it sends nothing.
+        motionPlanner.Start(ct);
+
         WakeUp();
 
         lock (_stopLock)
@@ -42,8 +45,6 @@ public class SwayBehaviorController(
                 return Unit.Default;
         }
 
-        motionPlanner.Start(ct);
-        
         PeriodicScheduler periodicScheduler = new(timeProvider, fatalErrorHandler);
         periodicScheduler.Run(SwayOnce, TimeStep , _loopCancelTokenSource.Token); 
         
@@ -78,6 +79,13 @@ public class SwayBehaviorController(
         Thread.Sleep(timeStep);
         
         directMotionCommander.SetPosture(timeProvider.ScheduleIn(MaydayLegPosture.StandingWide, timeStep));
+        Thread.Sleep(timeStep);
+
+        // The planner takes over wherever the feet stand, but StandingWide puts them outside their legs' hard
+        // regions, where they cannot lift to step home. So they slide out to their footprints first, from a standing
+        // leg, as the first sway goal used to do.
+        directMotionCommander.SetTipPositionsForLegs(
+            timeProvider.ScheduleIn(Stance.GetTipPositionsInThoraxFrameFor(Motion.StandingStill), timeStep));
         Thread.Sleep(timeStep);
     }
 

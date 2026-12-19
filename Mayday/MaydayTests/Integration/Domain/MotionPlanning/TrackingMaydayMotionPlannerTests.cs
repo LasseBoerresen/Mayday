@@ -1,7 +1,10 @@
 using System.Numerics;
 using JetBrains.Annotations;
 using LanguageExt;
+using Mayday.Domain;
 using Mayday.Domain.MotionPlanning;
+using MaydayTests.Integration.Domain.MotionPlanning.Base;
+using Microsoft.Extensions.Time.Testing;
 using RobotDomain.Geometry;
 using RobotDomain.Time;
 using TestSupport;
@@ -20,11 +23,8 @@ public class TrackingMaydayMotionPlannerTests
         Angle.FromRevolutions(0.05), Length.FromCentimeters(4), Motion.StandingStill.Lean.Xyz);
 
     static TrackingMaydayMotionPlanner CreatePlanner() =>
-        new(
-            MaydayTestObjectMother.CreateEchoStructureWithDefaultMap(),
-            TimeProvider.System,
-            new RecordingFatalErrorHandler(),
-            Budget);
+        MaydayTestObjectMother.CreatePlannerWithDefaultMap(
+            MaydayTestObjectMother.CreateEchoStructureWithDefaultMap(), TimeProvider.System, Budget);
 
     static Timed<Motion> TimedLean(Q rotation, Xyz shift) =>
         new(
@@ -89,6 +89,176 @@ public class TrackingMaydayMotionPlannerTests
         // Then
         Assert.True(planner.Goal.IsNone);
         Assert.True(planner.Plan.IsNone);
+    }
+
+    [Fact]
+    public void GivenNewPlanner_WhenReadStatus_ThenIsIdle()
+    {
+        // Given
+        var planner = CreatePlanner();
+
+        // When
+        var status = planner.Status;
+
+        // Then
+        Assert.True(status.IsIdle);
+        Assert.True(status.Legs.IsNone);
+    }
+
+    [Fact]
+    public void GivenIdlePlanner_WhenSetGoal_ThenStatusIsNotIdleAtOnce()
+    {
+        // Given
+        var planner = CreatePlanner();
+
+        // When
+        planner.Goal = TimedLean(Q.Unit, Xyz.Zero);
+
+        // Then
+        Assert.False(planner.Status.IsIdle);
+    }
+
+    [Fact]
+    public void GivenLegsStillOnTheirWay_WhenTick_ThenSendsNothingAndReportsSeedingUntilTheyArrive()
+    {
+        // Given
+        FakeTimeProvider clock = new();
+        var structure = new RecordingMaydayStructure(MaydayTestObjectMother.CreateEchoStructureWithDefaultMap());
+        MaydayTestObjectMother.StandAtFootprints(structure, Motion.StandingStill);
+        var arrival = TimeSpan.FromSeconds(1);
+        structure.SetPostureForAllLegs(clock.ScheduleIn(MaydayLegPosture.StandingWide, arrival));
+        var sentBefore = structure.SentTips.Count;
+        var planner = MaydayTestObjectMother.CreatePlannerWithDefaultMap(structure, clock);
+        planner.Goal = clock.ScheduleIn(Motion.StandingStill, arrival);
+
+        // When
+        clock.Advance(arrival - TimeSpan.FromMilliseconds(50));
+        planner.TickOnce();
+        var whileArriving = (planner.Status, Sent: structure.SentTips.Count - sentBefore);
+        clock.Advance(TimeSpan.FromMilliseconds(50));
+        planner.TickOnce();
+
+        // Then
+        Assert.True(whileArriving.Status.IsSeeding);
+        Assert.False(whileArriving.Status.IsIdle);
+        Assert.Equal(0, whileArriving.Sent);
+        Assert.False(planner.Status.IsSeeding);
+        Assert.Equal(1, structure.SentTips.Count - sentBefore);
+    }
+
+    [Fact]
+    public void GivenFeetAtTheirFootprints_WhenTickStandingStill_ThenStatusReportsTheGoalAndEveryLegGrounded()
+    {
+        // Given
+        FakeTimeProvider clock = new();
+        var structure = MaydayTestObjectMother.CreateEchoStructureWithDefaultMap();
+        MaydayTestObjectMother.StandAtFootprints(structure, Motion.StandingStill);
+        var planner = MaydayTestObjectMother.CreatePlannerWithDefaultMap(structure, clock);
+        planner.Goal = Timed<Motion>.Passed(Motion.StandingStill);
+
+        // When
+        clock.Advance(TrackingMaydayMotionPlanner.Tick);
+        planner.TickOnce();
+
+        // Then
+        var status = planner.Status;
+        Assert.Equal(Motion.StandingStill.Twist, status.CommandedTwist);
+        Assert.Equal(Motion.StandingStill.StanceRadius, status.CommandedStanceWidth);
+        Assert.False(status.TwistClamped);
+        Assert.True(status.AppliedLean.IsSome);
+        Assert.True(status.TickDuration > TimeSpan.Zero);
+        var legs = status.Legs.IfNone(() => throw new InvalidOperationException("No leg status."));
+        foreach (var legId in MaydayLegId.AllLegIds)
+        {
+            Assert.Equal(MaydayPlannerStatus.Phase.Grounded, legs[legId].Phase);
+            Assert.Equal(0, legs[legId].SwingProgress);
+            Assert.True(legs[legId].RemainingTravel > Length.Zero, $"{legId} has no travel left.");
+        }
+    }
+
+    [Fact]
+    public void GivenFeetStandingOutsideTheirHardRegions_WhenTick_ThenSendsThemAnywayAndFlagsThem()
+    {
+        // Given
+        // StandingWide puts every tip inside its footprint, in coverage but outside its leg's hard region, where no
+        // swing may start.
+        FakeTimeProvider clock = new();
+        var structure = new RecordingMaydayStructure(MaydayTestObjectMother.CreateEchoStructureWithDefaultMap());
+        structure.SetPostureForAllLegs(Timed<MaydayLegPosture>.Passed(MaydayLegPosture.StandingWide));
+        var wideTips = structure.GetCommandedTipPositions().Target;
+        var planner = MaydayTestObjectMother.CreatePlannerWithDefaultMap(structure, clock);
+        planner.Goal = Timed<Motion>.Passed(Motion.StandingStill);
+
+        // When
+        clock.Advance(TrackingMaydayMotionPlanner.Tick);
+        planner.TickOnce();
+
+        // Then
+        var sent = Assert.Single(structure.SentTips).Target;
+        var legs = planner.Status.Legs.IfNone(() => throw new InvalidOperationException("No leg status."));
+        foreach (var legId in MaydayLegId.AllLegIds)
+        {
+            TestObjectFactory.AssertXyzEqual(legId.ToString(), wideTips[legId], sent[legId], Length.FromMillimeters(0.1));
+            Assert.True(legs[legId].OutsideHardRegion, $"{legId} is not flagged.");
+            Assert.Equal(MaydayPlannerStatus.Block.SwingReach, legs[legId].BlockedBy);
+        }
+    }
+
+    [Fact]
+    public void GivenLegsCommandedToStandTilted_WhenFirstTick_ThenTheAppliedLeanFitsTheirTips()
+    {
+        // Given
+        FakeTimeProvider clock = new();
+        var tilted = new Transform(
+            new Xyz(0, 0, 0.09),
+            Q.FromRpy(new Rpy(Angle.FromRevolutions(0.01), Angle.FromRevolutions(-0.015), Angle.Zero)));
+        var structure = MaydayTestObjectMother.CreateEchoStructureWithDefaultMap();
+        MaydayTestObjectMother.StandAtFootprints(structure, Motion.StandingStill with { Lean = tilted });
+        var planner = MaydayTestObjectMother.CreatePlannerWithDefaultMap(structure, clock);
+        // Arriving so late that one tick barely moves the lean toward the goal.
+        planner.Goal = clock.ScheduleIn(Motion.StandingStill, TimeSpan.FromSeconds(1000));
+
+        // When
+        clock.Advance(TimeSpan.FromMilliseconds(50));
+        planner.TickOnce();
+
+        // Then
+        // The tips stand where the posture map puts them, to about 1 cm, which tilts their plane by up to a few
+        // thousandths of a revolution.
+        var applied = planner.Status.AppliedLean.IfNone(() => throw new InvalidOperationException("No lean."));
+        TestObjectFactory.AssertXyzEqual("lean position", tilted.Xyz, applied.Xyz, Length.FromMillimeters(3));
+        var rotationError = (applied - tilted).Q.Angle;
+        Assert.True(
+            rotationError < Angle.FromRevolutions(0.005),
+            $"The fitted lean is {rotationError.Revolutions:F4} rev off the commanded tilt.");
+    }
+
+    [Fact]
+    public void GivenGoalSetAgainBeforeTheTimeout_WhenTicking_ThenTheTimeoutCountsFromTheLastSet()
+    {
+        // Given
+        FakeTimeProvider clock = new();
+        var structure = MaydayTestObjectMother.CreateEchoStructureWithDefaultMap();
+        MaydayTestObjectMother.StandAtFootprints(structure, Motion.StandingStill);
+        var planner = MaydayTestObjectMother.CreatePlannerWithDefaultMap(structure, clock);
+        var ticks = new WalkingGoalRenewer(planner, clock);
+        var walking = Motion.StandingStill with
+        {
+            Twist = new Twist(
+                new XyzSpeed(Speed.FromCentimetersPerSecond(1), Speed.Zero, Speed.Zero), RpySpeed.Zero),
+        };
+        planner.Goal = clock.ScheduleIn(walking, TimeSpan.Zero);
+        ticks.TickFor(TimeSpan.FromSeconds(0.45));
+        planner.Goal = clock.ScheduleIn(walking, TimeSpan.Zero);
+
+        // When
+        ticks.TickFor(TimeSpan.FromSeconds(0.5));
+        var justBefore = planner.Status;
+        ticks.TickFor(TimeSpan.FromSeconds(0.1));
+
+        // Then
+        Assert.False(justBefore.TimedOut);
+        Assert.True(planner.Status.TimedOut);
     }
 
     static void AssertLeanEqual(TestId id, Transform expected, Transform actual)

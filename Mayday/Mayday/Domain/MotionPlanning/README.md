@@ -18,7 +18,7 @@ Plan hexapod movements and evaluate/learn inverse leg kinematics.
 
 ## Public APIs
 
-`MaydayMotionPlanner`, `TrackingMaydayMotionPlanner`, `MaydayDirectMotionCommander`, `DefaultMaydayDirectMotionCommander`, `StepByStepLearningMaydayDirectMotionCommander`, `ReachBudget`, `ReachClamp`, `WalkingParameters`, inverse-kinematics input/output/evaluators.
+`MaydayMotionPlanner`, `TrackingMaydayMotionPlanner`, `MaydayPlannerStatus`, `MaydayDirectMotionCommander`, `DefaultMaydayDirectMotionCommander`, `StepByStepLearningMaydayDirectMotionCommander`, `ReachBudget`, `ReachClamp`, `WalkingParameters`, inverse-kinematics input/output/evaluators.
 
 ## Interface
 
@@ -64,8 +64,9 @@ the default posture map's coverage, at the standing lean
 | `GetTipPositionInThoraxFrameFor(legId, motion)` | That footprint seen from the leaned thorax: the footprint minus `motion.Lean`. |
 | `GetTipPositionsInThoraxFrameFor(motion)` | The same for all six legs. |
 
-Only `GetTipPositionsInThoraxFrameFor` is called by production code
-(`DefaultMaydayStructure.SetStance`). The other two are public for the tests.
+Production code calls `GetFootprintInGroundFrameFor` (the walking core's
+footprints) and `GetTipPositionsInThoraxFrameFor` (`DefaultMaydayStructure.SetStance`
+and sway's wake-up, which slides the feet onto their footprints).
 
 Rotation follows the right-hand rule about the thorax axes (x forward, y left,
 z up): a positive roll lifts the left side, a positive pitch lowers the front,
@@ -104,10 +105,12 @@ The result of `ReachBudget.Clamp`. Record. File: `ReachBudget.cs`.
 
 #### `WalkingParameters`
 
-How Mayday will walk: step sizes, swing timing, margins and rates, in one
-validated record. Nothing in production reads it yet; the stepping planner of
-[MAY-121](../../../../docs/designs/may-121-reactive-stepping.md#parameters)
-will. Its properties have no setters, so a `with` expression cannot skip the
+How Mayday walks: step sizes, swing timing, margins and rates, in one
+validated record, which `TrackingMaydayMotionPlanner` walks by
+([MAY-121](../../../../docs/designs/may-121-reactive-stepping.md#parameters)).
+`MaxLegsInAir`, `StabilityMargin` and `CenterOfMassOffset` are not read yet:
+the walking core lifts one leg at a time and has no stability check (Step 6).
+Its properties have no setters, so a `with` expression cannot skip the
 validation: build a variation with the constructor.
 File: `WalkingParameters.cs`.
 
@@ -144,23 +147,54 @@ air.
 #### `MaydayMotionPlanner`
 
 The interface walking behaviors use to move Mayday toward a goal `Motion`. It
-is `RobotDomain.Motion.MotionPlanner<Motion>` and adds nothing: `Start`, `Goal`
-and `Plan`. Direct posture and tip commands are on
+is `RobotDomain.Motion.MotionPlanner<Motion>` (`Start`, `Goal` and `Plan`) and
+adds a read-only `Status`, a `MaydayPlannerStatus`. Direct posture and tip commands are on
 `MaydayDirectMotionCommander`, and link and posture queries on
 `MaydayStructureView` ([Domain](../README.md)). File: `MaydayMotionPlanner.cs`.
 
 #### `TrackingMaydayMotionPlanner`
 
-The working planner: it keeps placing the tips for the goal's lean and stance
-radius, with the lean kept within a `ReachBudget`.
-Constructed from a `MaydayStructure`, a `TimeProvider`, a `FatalErrorHandler`
-and a `ReachBudget`. File: `TrackingMaydayMotionPlanner.cs`.
+The working planner: it walks Mayday at the goal's twist, by stepping, and
+holds the goal's lean, within a `ReachBudget`, and stance width. The planner
+owns the feet: every 50 ms it moves the grounded feet with the ground, lifts a
+leg whose foot has drifted a whole step or runs short of room, swings it along
+a smooth path, and sends every tip's target to the structure with `MoveTipsTo`,
+arriving one tick later. At zero twist the feet step home and stand, so a goal
+that only leans sways the body in place. The walking itself is the pure
+`WalkingCore` in [Internal/Gait](./Internal/Gait/README.md); the planner is
+the shell around it ([ADR 0022](../../../../docs/adr/0022-mayday-walks-by-reactive-stepping.md)).
+Constructed from a `MaydayStructure`, a `TimeProvider`, a `FatalErrorHandler`,
+a `ReachBudget`, `WalkingParameters`, the left-leg `LegPostureByPositionMap`
+the structure's legs look up in, the joint speed limit and the goal timeout.
+File: `TrackingMaydayMotionPlanner.cs`.
 
 | Member | What it does |
 |---|---|
-| `Goal` | The motion to reach, as clamped to the reach budget. Setting it clamps the goal with `ReachBudget.Clamp`, keeping its times, writes one console line with b and the requested and clamped rotation (rev) and shift (cm) when it was clamped, and replaces `Plan` with a `LinearStepsMotionPlan<Motion>` holding the clamped goal, or with `None`. A goal within budget reads back as the same instance; one over budget reads back scaled down. |
-| `Plan` | The current plan. Read-only from outside. |
-| `Start(cancellationToken)` | Creates a `PeriodicScheduler`. Every 0.2 s until cancelled, when a plan exists, it calls `Structure.SetStance` with the plan's target for the current time. |
+| `Tick` | 50 ms: how often it ticks, and how far ahead each tick's targets arrive. |
+| `Goal` | The motion to walk toward, as clamped to the reach budget. Setting it clamps the goal's lean with `ReachBudget.Clamp`, keeping its times, twist and stance radius, writes one console line with b and the requested and clamped rotation (rev) and shift (cm) when it was clamped, records the clock's time for the goal timeout, replaces `Plan` with a `LinearStepsMotionPlan<Motion>` holding the clamped goal, or with `None`, and clears `Status.IsIdle` at once when the goal is not `None`. A goal within budget reads back as the same instance; one over budget reads back scaled down. |
+| `Plan` | A plan holding `Goal`, kept for the `MotionPlanner<T>` contract; `None` exactly when `Goal` is. |
+| `Status` | What the latest tick did, a `MaydayPlannerStatus`; `MaydayPlannerStatus.Idle` before the first tick. |
+| `Start(cancellationToken)` | Starts working out the legs' regions in the background, which takes seconds, and calls `TickOnce` every 50 ms on a `PeriodicScheduler` until cancelled. The first tick with a goal waits for the regions. |
+| `TickOnce()` | One tick, under a lock the `Goal` setter also takes. Idle without a goal: does nothing. Idle with a goal: while the legs' commanded goals (`GetCommandedTipPositions`) have not arrived, reports `IsSeeding` and sends nothing; then takes over with every foot grounded where its commanded tip is, under the lean `LeanFit` finds for the tips, and the pose at zero. Each tick then replaces a twist other than zero with zero once the goal was last set longer ago than the goal timeout, calls `WalkingCore.Next` with the time since the previous tick (at most two ticks; one tick after taking over), sends the targets with `MoveTipsTo` timed one tick ahead, writes a console warning naming any leg whose target lies outside its hard region, adds the achieved twist to the pose and replaces `Status`. It turns idle when the core reports idle. Tests call it directly on a planner that was not started, advancing a fake clock between calls. |
+
+#### `MaydayPlannerStatus`
+
+What the planner did on its latest tick: a read-only record, replaced whole
+each tick. Nothing reads it to decide how to walk, except that callers may
+wait for `IsIdle`. File: `MaydayPlannerStatus.cs`.
+
+| Member | Meaning |
+|---|---|
+| `IsIdle` | No goal, every foot down and the body at rest: the planner sends nothing. |
+| `IsSeeding` | A goal is set, and the planner waits for the legs' commanded goals to arrive before it takes over. |
+| `CommandedTwist`, `CommandedLean`, `CommandedStanceWidth` | The goal's values, the lean after the reach clamp; `None` without a goal. |
+| `AchievedTwist`, `TwistClamped` | How fast the body moved this tick; whether the goal's twist was scaled down so that no footprint drifts faster than 1 cm/s. |
+| `TimedOut` | The goal was not set again within the goal timeout, so its twist was replaced by zero. |
+| `AppliedLean` | The lean sent this tick; `None` before the first tick. |
+| `Legs` | Per leg, a `LegStatus`: `Phase` (`Grounded` or `Swinging`), `GroundPosition`, `RemainingTravel` in its soft region, `SwingProgress` (0 to 1), `BlockedBy` (`None`, `LegsInAir`, `SwingReach` or `SwingJointSpeed`: why a leg that wanted to lift did not) and `OutsideHardRegion`. `None` before the first tick. |
+| `Pose` | The body's pose summed from the achieved twist since the planner last took over from idle; for reporting only. |
+| `TickDuration`, `PostureLookups` | How long the tick's computation took, and how many posture lookups it made. |
+| `Idle` | The status before the first tick. |
 
 ### Direct motion commanders
 
@@ -291,7 +325,7 @@ Behavior chooses goals; planning transforms them without owning native port acce
 
 ## Invariants
 
-Goals must respect leg reachability, joint limits, and units. Ensuring this is a core responsibility of motion planning, not of the behavior layer: behavior decides the desired motion, planning decides how to execute it. Today `TrackingMaydayMotionPlanner` enforces the reach budget for the lean of goals set through `Goal`; direct commands (`MaydayDirectMotionCommander`'s `SetPosture`, `SetTipPositionsForLegs`) are not checked, and neither are joint limits (see Limitations and planned work).
+Goals must respect leg reachability, joint limits, and units. Ensuring this is a core responsibility of motion planning, not of the behavior layer: behavior decides the desired motion, planning decides how to execute it. Today `TrackingMaydayMotionPlanner` enforces the reach budget for the lean of goals set through `Goal`, keeps every swing inside its leg's hard region and plans swings within the joint speed limit; direct commands (`MaydayDirectMotionCommander`'s `SetPosture`, `SetTipPositionsForLegs`) are not checked, and neither are joint limits (see Limitations and planned work).
 
 `Stance` assumes flat ground at z = 0 in the ground frame and fixes the
 footprint layout in the thorax frame, not relative to the coxa mounts, so
@@ -299,9 +333,13 @@ re-measuring the mounts does not move the feet.
 Flat ground is a long-standing assumption, not a permanent one; there is no
 plan to handle other ground soon.
 
-`TrackingMaydayMotionPlanner` tracks only the lean and stance radius of the
-goal. It does not act on `Motion.Twist`, and it hands the structure the plan's
-current target without splitting the movement into intermediate steps.
+`TrackingMaydayMotionPlanner` owns the feet while it is not idle: at most one
+leg is in the air, so five feet always hold the robot, and no footprint drifts
+faster than 1 cm/s. Its lean moves only while every foot stands within
+`SettleTolerance` of its footprint and the body is at rest. A goal's twist lasts
+for the goal timeout (0.5 s in `MaydayRobotFactory`) unless the goal is set
+again; its lean and stance width are kept. The stance width is used as given,
+not clamped to a range (Step 7).
 
 `InverseLegKinematicsInput.ToNdArray` and `InputColumnNames` list the fields in
 the same order, and `InverseLegKinematicsOutput.FromArray` reads in
@@ -317,8 +355,8 @@ lean is done (see Reach budget).
 
 | Limitation today | Planned |
 |---|---|
-| `Motion.Twist` is ignored: the robot cannot move away from its spot. | Stepping, so a twist is executed. |
-| A goal becomes a plan of one step, and the structure receives the final target at once. | Plans that start at the current state and split the movement into steps. |
+| One leg in the air at a time, no stability check, and the twist capped so no footprint drifts faster than 1 cm/s. | The full lift checks, a body-speed limit instead of the cap, and a lean limited while walking (MAY-121 Step 6). |
+| The stance width is not clamped to the range the legs have room for. | MAY-121 Step 7. |
 | `DefaultMaydayDirectMotionCommander.MoveTipPositions` throws. | Implement it. |
 | Only the lean of a goal is checked, against a reach budget measured once; joint limits and the reach of other movements are not checked. | Planning checks the reach of every goal, and joint limits. |
 | Planning reports little back: a clamped goal reads back scaled down, and the clamp is only logged. | Planning tells behavior what it found, for example that a motion was impossible, so behavior can decide better. |
@@ -354,8 +392,10 @@ Under consideration: a sub-namespace of its own, for example
 ## Side Effects
 
 - `TrackingMaydayMotionPlanner.Start` starts a periodic task that calls
-  `MaydayStructure.SetStance` every 0.2 s while a plan exists. With hardware
-  joints this moves the robot.
+  `TickOnce` every 50 ms, and a background task that works out the legs'
+  regions. Each tick that is not idle calls `MaydayStructure.MoveTipsTo`; with
+  hardware joints this moves the robot. A tick with a target outside its hard
+  region writes a warning to the console.
 - `Start` constructs a `PeriodicScheduler`
   ([RobotDomain time](../../../../RobotDomain/Time/README.md)). The first one
   constructed in a process sets the process priority to High and turns on the
@@ -389,11 +429,12 @@ Do not train or drive a real leg as an ordinary unit test.
 - Run: `dotnet test Mayday\MaydayTests\MaydayTests.csproj --filter "FullyQualifiedName~MaydayTests.Unit.Domain.MotionPlanning"`
   (covers `Stance` and `ReachBudget`).
 - Run: `dotnet test Mayday\MaydayTests\MaydayTests.csproj --filter "FullyQualifiedName~MaydayTests.Integration.Domain.MotionPlanning"`
-  (measures and guards `ReachBudget.Measured` against the default posture map).
+  (measures and guards `ReachBudget.Measured` against the default posture map,
+  and walks the planner on echo joints for a simulated minute per twist).
 
 ## Related ADRs
 
-[Stable abstractions](../../../../docs/adr/0001-stable-robot-abstractions.md).
+[Stable abstractions](../../../../docs/adr/0001-stable-robot-abstractions.md), [Mayday walks by reactive stepping](../../../../docs/adr/0022-mayday-walks-by-reactive-stepping.md).
 
 ## Related Findings
 

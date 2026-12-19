@@ -2,8 +2,8 @@
 
 ## Overview
 
-Helpers for the reach tests in [Motion planning](../README.md). It holds no
-tests.
+Helpers for the reach and walking tests in [Motion planning](../README.md). It
+holds no tests.
 
 ## Interface
 
@@ -22,9 +22,28 @@ tip target for a motion. Static class in namespace
 
 All members are `internal static`.
 
+### `RecordingMaydayStructure`
+
+A `MaydayStructure` decorator that passes every call on to another and records
+each set of tip targets sent through `MoveTipsTo`, oldest first, in
+`SentTips`. File: `RecordingMaydayStructure.cs`.
+
+### `WalkingGoalRenewer`
+
+Drives a planner that was not started, as its loop would: each tick advances a
+`FakeTimeProvider` by `TrackingMaydayMotionPlanner.Tick` and calls `TickOnce`.
+File: `WalkingGoalRenewer.cs`.
+
+| Member | What it does |
+|---|---|
+| Constructor `(planner, clock)` | The planner and the fake clock it was built with. |
+| `WalkFor(motion, duration, afterTick)` | Ticks for `duration`, setting `motion` as the goal, arriving one tick later, before every tick, well within the goal timeout; calls `afterTick` after each tick. |
+| `TickFor(duration, afterTick)` | Ticks for `duration` without touching the goal. |
+
 ## Invariants
 
-- No joint moves, so the answer does not depend on where the legs were before.
+- `ReachSweep` moves no joint, so its answer does not depend on where the legs
+  were before.
 
 ## Side Effects
 

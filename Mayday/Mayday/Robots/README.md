@@ -53,7 +53,8 @@ Running the effect then builds, in order:
    planner, the commander, or the structure as a read-only
    `MaydayStructureView`. Only the sway robot builds a planner, which gets
    `ReachBudget.Measured`, so it clamps lean goals to what the default posture
-   map covers.
+   map covers, `WalkingParameters.Default`, the map, the joint speed limit
+   `JointLimits.Defaults.SpeedMax` and a 0.5 s goal timeout.
 4. A `MaydayRobot` over the controller and the token source.
 
 The token source belongs to the call, not to a run. Running the same effect a

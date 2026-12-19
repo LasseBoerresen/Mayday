@@ -2,7 +2,7 @@
 
 ## Overview
 
-Builders for the leg posture maps and echo structures that integration tests
+Builders for the leg posture maps, echo structures and planners that integration tests
 use with [Mayday.Domain](../../../../Mayday/Domain/README.md) and
 [Mayday.DataAccess](../../../../Mayday/DataAccess/README.md). It holds no tests.
 
@@ -20,6 +20,8 @@ marker interface `MaydayTests.Unit.Base.TestObjectMother`. File: `TestObjectMoth
 | `DefaultLegPostureByPositionMap` | The map the robot uses, loaded once from `DefaultLegPostureByPositionMap.json` in `AppContext.BaseDirectory` with `LegPostureByPositionMapFileRepo.ForDefaultMapIn(...).Load()`. |
 | `CreateEchoStructureWithDefaultMap()` | A new `DefaultMaydayStructure` from `MaydayStructureFactory.CreateDefault()` with `EchoJointFactory` joints and the default map. |
 | `CreateEchoLegWithDefaultMap(legId)` | A new `MaydayLeg` for `legId` from `MaydayLegFactory` with `EchoJointFactory` joints and the default map. |
+| `CreatePlannerWithDefaultMap(structure, timeProvider, reachBudget?, fatalErrorHandler?)` | A new `TrackingMaydayMotionPlanner` as the robot builds it, looking postures up in the default map: default walking parameters, `JointLimits.Defaults.SpeedMax`, a 0.5 s goal timeout, `ReachBudget.Measured` unless given, and a new `RecordingFatalErrorHandler` unless given. |
+| `StandAtFootprints(structure, motion)` | Stands the structure at once (goals already arrived): `StandingWide` on all legs, then every tip on its footprint under the motion's lean. |
 
 All members are `internal static`. Users: the tests in
 [Mayday.Domain](../README.md), [MotionPlanning/Base](../MotionPlanning/Base/README.md), [Dynamixel](../../../../../DynamixelTests/Integration/README.md),

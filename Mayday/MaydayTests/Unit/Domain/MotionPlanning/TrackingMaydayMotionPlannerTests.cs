@@ -18,36 +18,49 @@ public class TrackingMaydayMotionPlannerTests
         Angle.FromRevolutions(0.05), Length.FromCentimeters(4), Motion.StandingStill.Lean.Xyz);
 
     [Fact]
-    public async Task GivenGoal_WhenStart_ThenSetsTheStructureStanceToTheGoal()
+    public async Task GivenGoal_WhenStart_ThenSendsTheStandingTipsToTheStructure()
     {
         // Given
-        // A mock structure records the stance instead of moving joints. The tracking loop runs its first tick at
-        // once, on its own thread, so the test waits for the call rather than for a period.
+        // A mock structure whose legs were commanded to stand on their footprints records the tips instead of
+        // moving joints. The loop runs its first tick at once, on its own thread, so the test waits for the call
+        // rather than for a period.
+        var standingTips = Stance.GetTipPositionsInThoraxFrameFor(Motion.StandingStill);
         Mock<MaydayStructure> structure = new();
-        TaskCompletionSource<Timed<Motion>> stanceSet = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        structure.Setup(s => s.GetCommandedTipPositions())
+            .Returns(Timed<MaydayStructureSet<Xyz>>.Passed(standingTips));
+        structure.Setup(s => s.GetCommandedPostures())
+            .Returns(Timed<MaydayStructureSet<MaydayLegPosture>>.Passed(
+                MaydayStructureSet<MaydayLegPosture>.FromSingle(MaydayLegPosture.Standing)));
+        TaskCompletionSource<Timed<MaydayStructureSet<Xyz>>> tipsSent =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
         structure
-            .Setup(s => s.SetStance(It.IsAny<Timed<Motion>>()))
-            .Callback<Timed<Motion>>(stance => stanceSet.TrySetResult(stance));
+            .Setup(s => s.MoveTipsTo(It.IsAny<Timed<MaydayStructureSet<Xyz>>>()))
+            .Callback<Timed<MaydayStructureSet<Xyz>>>(tips => tipsSent.TrySetResult(tips));
         RecordingFatalErrorHandler fatalErrorHandler = new();
-        TrackingMaydayMotionPlanner planner = new(structure.Object, TimeProvider.System, fatalErrorHandler, Budget);
-        Timed<Motion> goal = new(
-            ArrivalTime: DateTimeOffset.UnixEpoch.AddSeconds(2),
-            IssueTime: DateTimeOffset.UnixEpoch,
-            Target: Motion.StandingStill with
-            {
-                Lean = new Transform(Motion.StandingStill.Lean.Xyz + new Xyz(0.01, 0, 0), Q.Unit),
-            });
-        planner.Goal = goal;
+        TrackingMaydayMotionPlanner planner = new(
+            structure.Object,
+            TimeProvider.System,
+            fatalErrorHandler,
+            Budget,
+            WalkingParameters.Default,
+            // The planner's regions are built from the map; the neutral one builds fast and covers almost nothing,
+            // which does not stop a standing planner from sending its tips.
+            LegPostureByPositionMapDictImpl.CreateNeutral(),
+            JointLimits.Defaults.SpeedMax,
+            TimeSpan.FromSeconds(0.5));
+        planner.Goal = Timed<Motion>.Passed(Motion.StandingStill);
         using CancellationTokenSource cts = new();
 
         // When
         planner.Start(cts.Token);
-        var stance = await stanceSet.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        var tips = await tipsSent.Task.WaitAsync(TimeSpan.FromSeconds(30));
         await cts.CancelAsync();
 
         // Then
-        // The goal's arrival time is long past, so the plan samples the goal itself.
-        Assert.Equal(goal.Target, stance.Target);
+        // Standing still, the feet stay where their legs were commanded, under the lean fitted to them.
+        foreach (var legId in MaydayLegId.AllLegIds)
+            TestObjectFactory.AssertXyzEqual(
+                legId.ToString(), standingTips[legId], tips.Target[legId], Length.FromMillimeters(0.1));
         Assert.Empty(fatalErrorHandler.Exceptions);
     }
 }

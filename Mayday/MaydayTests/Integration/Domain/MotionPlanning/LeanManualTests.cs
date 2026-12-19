@@ -2,6 +2,7 @@ using System.Numerics;
 using Dynamixel;
 using JetBrains.Annotations;
 using LanguageExt;
+using Microsoft.Extensions.Time.Testing;
 using Mayday.Domain;
 using Mayday.Domain.MotionPlanning;
 using MaydayTests.Integration.Domain.MotionPlanning.Base;
@@ -80,21 +81,22 @@ public class LeanManualTests
     public void GivenMeasuredBudget_WhenSteppingTheLeanAboutAnAxisOnEcho_ThenEveryGoalIsKeptAndCovered(AxisInput input)
     {
         // Given
+        FakeTimeProvider clock = new();
         var structure = MaydayTestObjectMother.CreateEchoStructureWithDefaultMap();
-        var planner = new TrackingMaydayMotionPlanner(
-            structure, TimeProvider, new RecordingFatalErrorHandler(), Budget);
+        MaydayTestObjectMother.StandAtFootprints(structure, Motion.StandingStill);
+        var planner = MaydayTestObjectMother.CreatePlannerWithDefaultMap(structure, clock, Budget);
+        var ticks = new WalkingGoalRenewer(planner, clock);
         var angles = StepsInDirection(TargetRotation, sign: 1).Concat(StepsInDirection(TargetRotation, sign: -1));
 
         foreach (var angle in angles)
         {
-            var goal = Timed<Motion>.Passed(StandingStillRotated(input.Axis, angle));
+            var goal = clock.ScheduleIn(StandingStillRotated(input.Axis, angle), StepMoveDuration);
 
             // When
-            // The periodic scheduler cannot be stepped under fake time, so the goal is applied directly, as one
-            // tracking pass would.
+            // The planner is ticked through the step and its settle time, as its loop would.
             planner.Goal = goal;
             var goalRead = planner.Goal.IfNone(() => throw new InvalidOperationException("No goal."));
-            structure.SetStance(goalRead);
+            ticks.TickFor(StepMoveDuration + StepSettleTime);
 
             // Then
             Assert.Same(goal, goalRead);
@@ -140,19 +142,21 @@ public class LeanManualTests
         var structure = new MaydayStructureFactory(
                 new MaydayLegFactory(jointFactory, MaydayTestObjectMother.DefaultLegPostureByPositionMap))
             .CreateDefault();
-        var planner = new TrackingMaydayMotionPlanner(structure, TimeProvider, new FailFastFatalErrorHandler(), Budget);
+        var planner = MaydayTestObjectMother.CreatePlannerWithDefaultMap(
+            structure, TimeProvider, Budget, new FailFastFatalErrorHandler());
         var directMotionCommander = new DefaultMaydayDirectMotionCommander(structure);
 
         // A failed assertion or an unanswered prompt still stops tracking and sits the robot down before the joints
         // are released.
         try
         {
-            // The fixed standing joint angles sway also wakes up into, then the standing-still stance, tracked.
+            // As sway wakes up: the fixed standing joint angles, then every tip on its footprint, where the planner
+            // takes over.
             Human.Tell("Standing up.");
             MoveAndSettle(() => directMotionCommander.SetPosture(
                 TimeProvider.ScheduleIn(MaydayLegPosture.StandingWide, MoveDuration)));
-            // Tracking starts before the goal is set, so the move to the stance is spread over its whole duration
-            // instead of jumping to a goal whose arrival has already passed.
+            MoveAndSettle(() => directMotionCommander.SetTipPositionsForLegs(
+                TimeProvider.ScheduleIn(Stance.GetTipPositionsInThoraxFrameFor(Motion.StandingStill), MoveDuration)));
             planner.Start(trackingCts.Token);
             MoveAndSettle(() => planner.Goal = TimeProvider.ScheduleIn(Motion.StandingStill, MoveDuration));
 

@@ -56,12 +56,16 @@ FatalErrorHandler fatalErrorHandler)`.
 
 `Start()`, in order:
 
-1. Wakes up through `directMotionCommander`:
+1. Calls `motionPlanner.Start(ct)`, so the planner works out its legs' regions
+   during wake-up; without a goal it sends nothing.
+2. Wakes up through `directMotionCommander`:
    `SetPosture(MaydayLegPosture.Sitting)`, then
-   `SetPosture(MaydayLegPosture.StandingWide)`, each scheduled 1 s ahead and
-   followed by a blocking 1 s `Thread.Sleep`.
-2. Returns if a stop was requested during wake-up.
-3. Calls `motionPlanner.Start(ct)`, so the planner starts tracking its goal.
+   `SetPosture(MaydayLegPosture.StandingWide)`, then
+   `SetTipPositionsForLegs` with every tip on its footprint under
+   `Motion.StandingStill`, each scheduled 1 s ahead and followed by a blocking
+   1 s `Thread.Sleep`. `StandingWide` puts the feet outside their legs' hard
+   regions, where the planner cannot lift them, so they slide home first.
+3. Returns if a stop was requested during wake-up.
 4. Runs a `PeriodicScheduler` (built with `timeProvider` and
    `fatalErrorHandler`) that sets `motionPlanner.Goal` once per 2 s period
    until stopped or `ct` is cancelled, then returns.
@@ -213,7 +217,7 @@ wake-up. Its wake-up, `TerminalPostureBehaviorController` and
   and a stop request are checked only between steps: a kick, a sway period
   (2 s) or a terminal command. The wake-up sequence runs before any check, so
   after a stop during wake-up `Start()` still blocks until the sequence's
-  sleeps end (Sway 2 s, terminal 3 s, baby legs 1 s); the terminal controller
+  sleeps end (Sway 3 s, terminal 3 s, baby legs 1 s); the terminal controller
   then also sits (1 s).
 - The terminal controller waits in `Terminal.ReadLine()` for each command,
   and re-prompts after invalid input without checking the token, but checking
@@ -221,8 +225,8 @@ wake-up. Its wake-up, `TerminalPostureBehaviorController` and
   when `ReadLine` returns `null`.
 - Posture sequences are timed: each posture is scheduled 1 s ahead and the
   next one is not set until that second has passed.
-- `SwayBehaviorController` sets its wake-up postures before it starts the
-  planner's tracking, and after that changes only `motionPlanner.Goal`. Planned
+- `SwayBehaviorController` sets its wake-up postures and tips while the
+  planner has no goal, and after that changes only `motionPlanner.Goal`. Planned
   (a `TODO` in `WakeUp`): set a movement goal instead of postures.
 - Sway goals stay within the measured reach budget (R0 = 0.033 rev,
   T0 = 3.1 cm), around its centre, `Motion.StandingStill`'s lean: each goal is

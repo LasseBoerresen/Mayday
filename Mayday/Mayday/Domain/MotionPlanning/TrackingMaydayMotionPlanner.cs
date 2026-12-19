@@ -1,81 +1,240 @@
-﻿using LanguageExt;
+﻿using System.Diagnostics;
+using LanguageExt;
+using Mayday.Domain.MotionPlanning.Internal.Gait;
 using RobotDomain.Geometry;
 using RobotDomain.Motion;
-using RobotDomain.Structures;
 using RobotDomain.Time;
+using UnitsNet;
+using static LanguageExt.Prelude;
+using Length = UnitsNet.Length;
 using Duration = UnitsNet.Duration;
 
 namespace Mayday.Domain.MotionPlanning;
 
 /// <summary>
-/// Periodically applies the current target of a motion plan to a Mayday structure. Goals set through
-/// <see cref="Goal"/> are kept within its <see cref="ReachBudget"/>, so every leg can reach its footprint at the
-/// stance radius and twist the budget was measured for (<see cref="ReachBudget.Measured"/>: those of
-/// <see cref="Motion.StandingStill"/>). The clamp keeps a goal's stance radius and twist, so for other values it
-/// guarantees no reach.
+/// Walks Mayday at the goal's twist and holds its lean and stance width, by stepping: the planner owns the feet.
+/// Every <see cref="Tick"/> it moves the grounded feet with the ground, lifts a leg whose foot has drifted a whole step
+/// or runs short of room, swings it along a smooth path, and sends every tip's target to the structure, arriving one
+/// tick later. At zero twist the feet step home and stand, so a goal that only leans the body sways in place.
 /// </summary>
 /// <remarks>
-/// The current implementation tracks thorax lean. Motion plans are sampled at
-/// a fixed interval; movements that require nonlinear actuator subgoals are
-/// not yet split into intermediate steps.
+/// <list type="bullet">
+/// <item>Goals set through <see cref="Goal"/> have their lean clamped to the planner's <see cref="ReachBudget"/>.</item>
+/// <item>A goal's twist that is not renewed within the goal timeout is replaced by zero, so the body stops and the
+/// feet settle home; its lean and stance width are kept.</item>
+/// <item>When a goal is set on an idle planner, the planner first waits for the legs' commanded goals to arrive, then
+/// takes over from where they put the feet: wherever they stand, they stay grounded there.</item>
+/// <item>Without a goal, swings in the air land, the body comes to rest and the planner turns idle, sending nothing
+/// more until the next goal.</item>
+/// <item>A foot target outside its leg's hard region, which only a bug causes, is sent anyway, flagged in
+/// <see cref="Status"/> and logged to the console.</item>
+/// </list>
+/// <see cref="Status"/> reports each tick.
 /// </remarks>
 public class TrackingMaydayMotionPlanner
     : MaydayMotionPlanner
 {
-    /// <summary>
-    /// The motion the planner tracks, as clamped to the reach budget: a goal whose lean is over budget has its
-    /// rotation and shift scaled down along the same axis and direction, keeping its times, twist and stance radius,
-    /// so the value read back may differ from the value set. A goal within budget reads back as the same instance.
-    /// Setting a goal replaces <see cref="Plan"/> with one that tracks it, and writes a line to the console when the
-    /// goal was clamped; setting <c>None</c> clears both.
-    /// </summary>
-    public Option<Timed<Motion>> Goal
-    {
-        get;
-        set
-        {
-            field = value.Map(ClampToReachBudget);
-            
-            // TODO make better steps than just the single goal value. Start at
-            //   current state, and split in duration steps. 
-            Plan = field.Map(MotionPlan<Motion> (tg) => new LinearStepsMotionPlan<Motion>([tg]));
-        }
-    } = Option<Timed<Motion>>.None;
+    /// <summary>How often the planner ticks, and how far ahead each tick's targets arrive.</summary>
+    public static readonly TimeSpan Tick = WalkingCore.SampleInterval;
 
-    public Option<MotionPlan<Motion>> Plan { get; private set; } = Option<MotionPlan<Motion>>.None;
-    
-    protected readonly MaydayStructure Structure;
+    // Ticks after a stall are capped at this length, so one late tick does not move the body or a swing in one jump.
+    static readonly TimeSpan LongestTick = 2 * Tick;
+
+    readonly MaydayStructure _structure;
     readonly TimeProvider _timeProvider;
     readonly FatalErrorHandler _fatalErrorHandler;
     readonly ReachBudget _reachBudget;
+    readonly WalkingParameters _parameters;
+    readonly PostureMapLegReach _reach;
+    // Built in the background from Start, or on the first tick with a goal, since it takes seconds; a robot that
+    // never walks never builds it. A tick with a goal waits for it.
+    Task<LegRegions>? _regions;
+    readonly RotationalSpeed _jointSpeedLimit;
+    readonly TimeSpan _goalTimeout;
+
+    // Guards the goal and the walking state, so a tick never overlaps another or a goal being set.
+    readonly Lock _lock = new();
+    Option<Timed<Motion>> _goal = None;
+    DateTimeOffset _goalSetAt;
+
+    // Null while idle: the next goal seeds a new state from the legs' commanded goals.
+    WalkingState? _walking;
+    DateTimeOffset _lastTick;
+    Transform _pose = Transform.Zero;
+    volatile MaydayPlannerStatus _status = MaydayPlannerStatus.Idle;
     Task? _trackingTask;
-    readonly Duration Period = Duration.FromSeconds(0.2);
 
     /// <param name="structure">The structure the planner moves.</param>
-    /// <param name="timeProvider">The clock that paces tracking and samples the plan.</param>
-    /// <param name="fatalErrorHandler">Receives errors that stop tracking.</param>
+    /// <param name="timeProvider">The clock that paces the ticks and times the goals.</param>
+    /// <param name="fatalErrorHandler">Receives errors that stop the ticks.</param>
     /// <param name="reachBudget">How far a goal's lean may go; goals beyond it are clamped.</param>
+    /// <param name="parameters">How Mayday walks.</param>
+    /// <param name="leftLegMap">The posture map built for a left leg, which the structure's legs look up in too.</param>
+    /// <param name="jointSpeedLimit">The fastest a joint may turn; swings are planned within it.</param>
+    /// <param name="goalTimeout">How long a goal's twist lasts unless the goal is set again.</param>
     public TrackingMaydayMotionPlanner(
-        MaydayStructure structure, 
+        MaydayStructure structure,
         TimeProvider timeProvider,
         FatalErrorHandler fatalErrorHandler,
-        ReachBudget reachBudget)
+        ReachBudget reachBudget,
+        WalkingParameters parameters,
+        LegPostureByPositionMap leftLegMap,
+        RotationalSpeed jointSpeedLimit,
+        TimeSpan goalTimeout)
     {
-        Structure = structure;
+        _structure = structure;
         _timeProvider = timeProvider;
         _fatalErrorHandler = fatalErrorHandler;
         _reachBudget = reachBudget;
+        _parameters = parameters;
+        _reach = new PostureMapLegReach(leftLegMap);
+        _jointSpeedLimit = jointSpeedLimit;
+        _goalTimeout = goalTimeout;
     }
-    
+
+    /// <summary>
+    /// The motion the planner walks toward, as clamped to the reach budget: a goal whose lean is over budget has its
+    /// rotation and shift scaled down along the same axis and direction, keeping its times, twist and stance radius,
+    /// so the value read back may differ from the value set. A goal within budget reads back as the same instance.
+    /// Setting a goal records when it was set, for the goal timeout, replaces <see cref="Plan"/> with one that holds
+    /// it, clears <see cref="MaydayPlannerStatus.IsIdle"/> at once, and writes a line to the console when the goal was
+    /// clamped; setting <c>None</c> clears the goal and the plan, and the planner turns idle once the feet are down
+    /// and the body at rest.
+    /// </summary>
+    public Option<Timed<Motion>> Goal
+    {
+        get
+        {
+            lock (_lock)
+                return _goal;
+        }
+        set
+        {
+            lock (_lock)
+            {
+                _goal = value.Map(ClampToReachBudget);
+                _goalSetAt = _timeProvider.GetUtcNow();
+                Plan = _goal.Map(MotionPlan<Motion> (tg) => new LinearStepsMotionPlan<Motion>([tg]));
+                if (_goal.IsSome)
+                    _status = _status with { IsIdle = false };
+            }
+        }
+    }
+
+    /// <summary>A plan holding <see cref="Goal"/>; none exactly when there is no goal.</summary>
+    public Option<MotionPlan<Motion>> Plan { get; private set; } = None;
+
+    /// <inheritdoc />
+    public MaydayPlannerStatus Status => _status;
+
+    /// <summary>
+    /// Starts working out, in the background, where each leg can put its foot, which takes seconds, and ticks every
+    /// <see cref="Tick"/> on a background loop until <paramref name="ct"/> is cancelled. The first tick with a goal
+    /// waits until the legs' regions are worked out.
+    /// </summary>
     public void Start(CancellationToken ct)
     {
-        Action trackingAction = () => Plan.IfSome(TrackGoalOnce);
+        lock (_lock)
+            _regions ??= BuildRegions();
 
         PeriodicScheduler periodicScheduler = new(_timeProvider, _fatalErrorHandler);
         _trackingTask = periodicScheduler.RunAsync(
-                action: trackingAction, 
-                duration: Period, 
-                ct);
+            action: TickOnce,
+            duration: Duration.FromSeconds(Tick.TotalSeconds),
+            ct);
+    }
+
+    /// <summary>
+    /// One tick: takes over from the legs' commanded goals if starting from idle, walks one step of time toward the
+    /// goal, sends the tip targets arriving one <see cref="Tick"/> from now, and replaces <see cref="Status"/>. Does
+    /// nothing while idle without a goal. The background loop calls it; tests call it directly on a planner that was
+    /// not started, advancing a fake clock between calls.
+    /// </summary>
+    public void TickOnce()
+    {
+        lock (_lock)
+        {
+            var now = _timeProvider.GetUtcNow();
+            var stopwatch = Stopwatch.StartNew();
+
+            TimeSpan dt;
+            if (_walking is null)
+            {
+                if (_goal.IsNone)
+                    return;
+
+                var commandedTips = _structure.GetCommandedTipPositions();
+                if (commandedTips.ArrivalTime > now)
+                {
+                    _status = _status with { IsIdle = false, IsSeeding = true };
+                    return;
+                }
+
+                _walking = Seed(commandedTips.Target, _structure.GetCommandedPostures().Target);
+                _pose = Transform.Zero;
+                dt = Tick;
+            }
+            else
+            {
+                dt = now - _lastTick < LongestTick ? now - _lastTick : LongestTick;
+            }
+
+            _lastTick = now;
+
+            var timedOut = _goal.Exists(g => now - _goalSetAt > _goalTimeout && !IsZero(g.Target.Twist));
+            var walkingGoal = _goal.Map(g => new WalkingGoal(
+                timedOut ? Twist.Zero : g.Target.Twist,
+                g.Target.Lean,
+                g.ArrivalTime - now,
+                g.Target.StanceRadius));
+            var result = WalkingCore.Next(
+                _walking, walkingGoal, dt, _parameters, Regions(), _reach, _jointSpeedLimit);
+
+            _structure.MoveTipsTo(new Timed<MaydayStructureSet<Xyz>>(now + Tick, now, result.ThoraxFrameTargets));
+            LogTargetsOutsideTheirHardRegion(result.Status);
+            _pose = Advanced(_pose, result.Status.AchievedTwist, dt);
+            _walking = result.Status.IsIdle ? null : result.State;
+            _status = new MaydayPlannerStatus(
+                IsIdle: result.Status.IsIdle,
+                IsSeeding: false,
+                CommandedTwist: _goal.Map(g => g.Target.Twist),
+                AchievedTwist: result.Status.AchievedTwist,
+                TwistClamped: result.Status.TwistClamped,
+                TimedOut: timedOut,
+                CommandedLean: _goal.Map(g => g.Target.Lean),
+                AppliedLean: result.Status.AppliedLean,
+                CommandedStanceWidth: _goal.Map(g => g.Target.StanceRadius),
+                Legs: result.Status.Legs,
+                Pose: _pose,
+                TickDuration: stopwatch.Elapsed,
+                PostureLookups: result.Status.PostureLookups);
+        }
+    }
+
+    // Every foot grounded where its commanded tip is, seen on the ground under the lean that best fits the tips; the
+    // body at rest.
+    static WalkingState Seed(MaydayStructureSet<Xyz> thoraxFrameTips, MaydayStructureSet<MaydayLegPosture> postures)
+    {
+        var lean = LeanFit.Of(thoraxFrameTips);
+        var groundPositions = thoraxFrameTips.Map(tip => (lean + Transform.FromXyz(tip)).Xyz);
+        return WalkingState.AllGrounded(groundPositions, postures, lean);
+    }
+
+    static bool IsZero(Twist twist) =>
+        twist.Xyz.X.MetersPerSecond == 0 && twist.Xyz.Y.MetersPerSecond == 0 && twist.Rpy.Y.RadiansPerSecond == 0;
+
+    // The pose after moving at the twist for dt, in the pose's own frame: x, y and yaw only.
+    static Transform Advanced(Transform pose, Twist twist, TimeSpan dt) =>
+        pose + new Transform(
+            new Xyz(twist.Xyz.X * dt, twist.Xyz.Y * dt, Length.Zero),
+            Q.FromRpy(new Rpy(Angle.Zero, Angle.Zero, twist.Rpy.Y * dt)));
+
+    static void LogTargetsOutsideTheirHardRegion(CoreStatus status)
+    {
+        var outside = status.Legs.ToLegDict().Where(l => l.Value.OutsideHardRegion).Select(l => l.Key).ToList();
+        if (outside.Count > 0)
+            Console.WriteLine(
+                $"Warning: foot targets outside their hard region, sent anyway: {string.Join(", ", outside)}.");
     }
 
     Timed<Motion> ClampToReachBudget(Timed<Motion> goal)
@@ -95,17 +254,8 @@ public class TrackingMaydayMotionPlanner
         return goal.Map(_ => clamp.Motion);
     }
 
-    void TrackGoalOnce(MotionPlan<Motion> goalMotionTimed)
-    {
-        // TODO actually split up the movement, so the structure does not just 
-        //  receive the final goal, because the different actuators should not
-        //  move there at the same pace, it depends on the non-linearity of the
-        //  leg pose versus the goal thorax pose.  
-    
-        // Note: To start with, only the thorax lean is tracked, because the
-        // other movement components require stepping.
-        // Console.WriteLine("MoveThoraxTo: " + goalMotionTimed.Target.Lean.Xyz);
+    Task<LegRegions> BuildRegions() => Task.Run(() => LegRegions.For(_reach));
 
-        Structure.SetStance(goalMotionTimed.At(_timeProvider.GetUtcNow()));
-    }
+    // Called under the lock.
+    LegRegions Regions() => (_regions ??= BuildRegions()).GetAwaiter().GetResult();
 }

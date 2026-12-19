@@ -88,13 +88,14 @@ changes one with `with` and builds through the validating constructor.
 
 ### `TrackingMaydayMotionPlannerTests`
 
-Checks that the started planner tracks its goal, on a mock `MaydayStructure`
-and test limits (R0 = 0.05 rev, T0 = 4 cm). File:
+Checks that the started planner sends tips for its goal, on a mock
+`MaydayStructure`, the neutral posture map and test limits (R0 = 0.05 rev,
+T0 = 4 cm). File:
 `TrackingMaydayMotionPlannerTests.cs`.
 
 | Test | What it checks |
 |---|---|
-| `GivenGoal_WhenStart_ThenSetsTheStructureStanceToTheGoal` | After `Start`, the tracking loop's first tick calls `SetStance` with the goal's motion (its arrival time is past), within 5 s, and no error reaches the fatal error handler. Runs the real `PeriodicScheduler` on `TimeProvider.System`. |
+| `GivenGoal_WhenStart_ThenSendsTheStandingTipsToTheStructure` | With the legs commanded to stand on their footprints (arrived) and a standing-still goal, the loop's first tick calls `MoveTipsTo` within 30 s with every tip within 0.1 mm of where it stands, and no error reaches the fatal error handler. Runs the real `PeriodicScheduler` on `TimeProvider.System`. |
 
 ## Invariants
 
