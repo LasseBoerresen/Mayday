@@ -65,6 +65,7 @@ File: `MaydayLegTests.cs`.
 |---|---|
 | `GivenLegWithFakeJointsOfAngle_WhenGetPosture_ThenReturnPostureWithThose` | Theory, 3 rows: `GetPosture()` returns the angles of the leg's `FakeJoint`s. |
 | `GivenJointGoalsAwayFromMeasuredAngles_WhenGetGoalPosture_ThenReturnsGoalsTimedByTheLatestGoal` | With `FakeJoint`s measuring `Sitting` and given goals with different times, `GetGoalPosture()` returns the goals, timed by the latest arrival and the latest issue time. |
+| `GivenGoalPostureAwayFromMeasured_WhenMoveTipPositionTo_ThenLooksUpClosestToTheGoalPosture` | With `FakeJoint`s measuring `Sitting` and given another goal, `MoveTipPositionTo` asks a `Mock<LegPostureByPositionMap>`'s `GetFor` for the target with the goal posture as the current one. |
 | `GivenLeg_WhenSetPosture_ThenSetsJointsWithAngleGoals` | Theory, 3 rows: `SetPosture` calls `Joint.SetAngleGoal` once per joint with the posture's goal angles. |
 | `GivenLegIdLeftFront_WhenCreateLegWithId_ThenCallsJointFactoryWithIds1And2And3` | `MaydayLegFactory.CreateLeg(LeftFront)` asks the `JointFactory` for joint ids 1, 2 and 3. |
 | `GivenLegIdRightBack_WhenCreateLegWithId_ThenCallsJointFactoryWithIds16And17And18` | `CreateLeg(RightBack)` asks for joint ids 16, 17 and 18. |

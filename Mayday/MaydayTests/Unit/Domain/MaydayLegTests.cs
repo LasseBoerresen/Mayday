@@ -79,6 +79,29 @@ public class MaydayLegTests
         Assert.Equal(expected, actual);
     }
 
+    [Fact]
+    public void GivenGoalPostureAwayFromMeasured_WhenMoveTipPositionTo_ThenLooksUpClosestToTheGoalPosture()
+    {
+        // Given
+        Mock<LegPostureByPositionMap> map = new();
+        map.Setup(m => m.GetFor(It.IsAny<Xyz>(), It.IsAny<MaydayLegPosture>())).Returns(MaydayLegPosture.Standing);
+
+        var fakeJoints = MaydayLegPosture.Sitting.AsListOfGoalAngles()
+            .Select(Connection (a) => new FakeJoint(a)).ToList();
+        MaydayLeg leg = new(fakeJoints, [], map.Object);
+
+        var goal = MaydayLegPosture.FromRevolutions(coxaAngle: 0.05, femurAngle: -0.2, tibiaAngle: -0.2);
+        leg.SetPosture(Timed<MaydayLegPosture>.Passed(goal));
+
+        Xyz target = new(0.2, 0.0, -0.1);
+
+        // When
+        leg.MoveTipPositionTo(Timed<Xyz>.Passed(target));
+
+        // Then
+        map.Verify(m => m.GetFor(target, goal), Times.Once);
+    }
+
     public static TheoryData<string, MaydayLegPosture> DataForGivenLeg_WhenSetPosture_ThenSetsJointsWithAngleGoals()
     {        return new()
         {

@@ -117,11 +117,18 @@ public class MaydayLeg
         SetPosture(posture);
     }
 
+    /// <summary>
+    /// Sets the posture that puts the tip at the position, seen from the coxa motor link. Where several postures do,
+    /// takes the one closest to the posture last commanded (<see cref="GetGoalPosture"/>), not the measured one.
+    /// </summary>
     public void MoveTipPositionTo(Timed<Xyz> tipPositionTimed)
     {
-        var currentPosture = GetPosture();
+        // From the goal, as joint interpolation does: a lagging servo's measured angle can sit on the other side of a
+        // configuration boundary, which would flip the leg between samples
+        // (knowledge/failed-attempts/measured-angle-interpolation.md).
+        var goalPosture = GetGoalPosture().Target;
         var postureTimed = tipPositionTimed.Map(
-            tp => _legPostureByPositionMap.GetFor(tp, currentPosture));
+            tp => _legPostureByPositionMap.GetFor(tp, goalPosture));
         
         SetPosture(postureTimed);
     }
