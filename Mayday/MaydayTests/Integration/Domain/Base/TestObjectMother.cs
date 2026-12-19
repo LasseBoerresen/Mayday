@@ -1,5 +1,8 @@
 ﻿using Mayday.DataAccess;
 using Mayday.Domain;
+using Mayday.Domain.MotionPlanning;
+using RobotDomain.Time;
+using TestSupport;
 
 namespace MaydayTests.Integration.Domain.Base;
 
@@ -32,6 +35,37 @@ public class TestObjectMother : Unit.Base.TestObjectMother
     /// </summary>
     internal static MaydayLeg CreateEchoLegWithDefaultMap(MaydayLegId legId) =>
         new MaydayLegFactory(new EchoJointFactory(), DefaultLegPostureByPositionMap).CreateLeg(legId);
+
+    /// <summary>
+    /// A planner as the robot builds it, looking postures up in <see cref="DefaultLegPostureByPositionMap"/>: the
+    /// default walking parameters, joint speed limit and 0.5 s goal timeout, with <paramref name="reachBudget"/> or the
+    /// measured one, and <paramref name="fatalErrorHandler"/> or a new <see cref="RecordingFatalErrorHandler"/>.
+    /// </summary>
+    internal static TrackingMaydayMotionPlanner CreatePlannerWithDefaultMap(
+        MaydayStructure structure,
+        TimeProvider timeProvider,
+        ReachBudget? reachBudget = null,
+        FatalErrorHandler? fatalErrorHandler = null) =>
+        new(
+            structure,
+            timeProvider,
+            fatalErrorHandler ?? new RecordingFatalErrorHandler(),
+            reachBudget ?? ReachBudget.Measured,
+            WalkingParameters.Default,
+            DefaultLegPostureByPositionMap,
+            JointLimits.Defaults.SpeedMax,
+            TimeSpan.FromSeconds(0.5));
+
+    /// <summary>
+    /// Stands the structure up at once with every tip on its footprint, the motion's lean applied: first into
+    /// <see cref="MaydayLegPosture.StandingWide"/>, so the tip lookups start from a standing leg, then the tips.
+    /// </summary>
+    internal static void StandAtFootprints(MaydayStructure structure, Motion motion)
+    {
+        structure.SetPostureForAllLegs(Timed<MaydayLegPosture>.Passed(MaydayLegPosture.StandingWide));
+        structure.MoveTipsTo(Timed<MaydayStructureSet<RobotDomain.Geometry.Xyz>>.Passed(
+            Stance.GetTipPositionsInThoraxFrameFor(motion)));
+    }
 
     // Loaded once from the copy Mayday.csproj places in the output directory.
     static readonly Lazy<LegPostureByPositionMap> DefaultMap = new(() =>

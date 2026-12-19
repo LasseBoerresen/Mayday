@@ -1,10 +1,15 @@
 ﻿using JetBrains.Annotations;
+using LanguageExt;
 using Mayday.Behaviors;
 using Mayday.Domain;
 using Mayday.Domain.MotionPlanning;
 using Moq;
+using RobotDomain.Structures;
+using RobotDomain.Time;
 using TestSupport;
+using UnitsNet;
 using Xunit;
+using Length = UnitsNet.Length;
 using MaydayTestObjectMother = MaydayTests.Integration.Domain.Base.TestObjectMother;
 
 namespace MaydayTests.Integration.Behaviors;
@@ -13,14 +18,13 @@ namespace MaydayTests.Integration.Behaviors;
 public class SwayBehaviorControllerTests
 {
     [Fact]
-    public void GivenCancelledToken_WhenStart_ThenWakesUpIntoStandingWideAndSetsNoGoal()
+    public void GivenCancelledToken_WhenStart_ThenWakesUpOntoItsFootprintsAndSetsNoGoal()
     {
         // Given
         using CancellationTokenSource cts = new();
         cts.Cancel();
         var structure = MaydayTestObjectMother.CreateEchoStructureWithDefaultMap();
-        var planner = new TrackingMaydayMotionPlanner(
-            structure, TimeProvider.System, new RecordingFatalErrorHandler(), ReachBudget.Measured);
+        var planner = MaydayTestObjectMother.CreatePlannerWithDefaultMap(structure, TimeProvider.System);
         var controller = new SwayBehaviorController(
             planner,
             new DefaultMaydayDirectMotionCommander(structure),
@@ -32,12 +36,35 @@ public class SwayBehaviorControllerTests
         controller.Start();
 
         // Then
-        Assert.All(structure.GetPostures(), posture => Assert.Equal(MaydayLegPosture.StandingWide, posture));
+        AssertTipsOnFootprints(structure);
         Assert.True(planner.Goal.IsNone);
     }
 
     [Fact]
-    public async Task GivenStopBeforeStart_WhenStart_ThenWakesUpAndReturnsWithoutStartingThePlanner()
+    public void GivenCancelledToken_WhenStart_ThenStartsThePlannerBeforeWakingUp()
+    {
+        // Given
+        // The planner works out the legs' regions, which takes seconds, while the robot wakes up.
+        using CancellationTokenSource cts = new();
+        cts.Cancel();
+        List<string> calls = [];
+        var planner = new Mock<MaydayMotionPlanner>();
+        planner.Setup(p => p.Start(It.IsAny<CancellationToken>())).Callback(() => calls.Add("planner starts"));
+        var commander = new Mock<MaydayDirectMotionCommander>();
+        commander.Setup(c => c.SetPosture(It.IsAny<Timed<MaydayLegPosture>>()))
+            .Callback(() => calls.Add("legs move"));
+        var controller = new SwayBehaviorController(
+            planner.Object, commander.Object, cts.Token, TimeProvider.System, new RecordingFatalErrorHandler());
+
+        // When
+        controller.Start();
+
+        // Then
+        Assert.Equal(["planner starts", "legs move", "legs move"], calls);
+    }
+
+    [Fact]
+    public async Task GivenStopBeforeStart_WhenStart_ThenWakesUpAndReturnsWithoutSettingAGoal()
     {
         // Given
         var structure = MaydayTestObjectMother.CreateEchoStructureWithDefaultMap();
@@ -54,8 +81,8 @@ public class SwayBehaviorControllerTests
         controller.Start();
 
         // Then
-        Assert.All(structure.GetPostures(), posture => Assert.Equal(MaydayLegPosture.StandingWide, posture));
-        planner.Verify(p => p.Start(It.IsAny<CancellationToken>()), Times.Never);
+        AssertTipsOnFootprints(structure);
+        planner.VerifySet(p => p.Goal = It.Is<Option<Timed<Motion>>>(g => g.IsSome), Times.Never);
     }
 
     [Fact]
@@ -64,8 +91,7 @@ public class SwayBehaviorControllerTests
         // Given
         using CancellationTokenSource cts = new();
         var structure = MaydayTestObjectMother.CreateEchoStructureWithDefaultMap();
-        var planner = new TrackingMaydayMotionPlanner(
-            structure, TimeProvider.System, new RecordingFatalErrorHandler(), ReachBudget.Measured);
+        var planner = MaydayTestObjectMother.CreatePlannerWithDefaultMap(structure, TimeProvider.System);
         var controller = new SwayBehaviorController(
             planner,
             new DefaultMaydayDirectMotionCommander(structure),
@@ -90,7 +116,18 @@ public class SwayBehaviorControllerTests
         await cts.CancelAsync();
     }
 
-    // Only guards against a hung test; wake-up takes 2 s and a sway period 2 s.
+    // Within the posture map's accuracy of about 1 cm, plus rounding across cells.
+    static readonly Length FootprintTolerance = Length.FromCentimeters(1.2);
+
+    static void AssertTipsOnFootprints(MaydayStructureView structure)
+    {
+        var tips = structure.GetPositionsOf(LinkName.Tip);
+        var footprints = Stance.GetTipPositionsInThoraxFrameFor(Motion.StandingStill);
+        foreach (var legId in MaydayLegId.AllLegIds)
+            TestObjectFactory.AssertXyzEqual(legId.ToString(), footprints[legId], tips[legId], FootprintTolerance);
+    }
+
+    // Only guards against a hung test; wake-up takes 3 s and a sway period 2 s.
     static readonly TimeSpan MaxWait = TimeSpan.FromSeconds(10);
 
     static async Task WaitUntil(Func<bool> condition)

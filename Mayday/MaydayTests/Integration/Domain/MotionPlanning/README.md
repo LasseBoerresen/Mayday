@@ -6,7 +6,8 @@ Measures and guards `ReachBudget.Measured` of
 [Mayday.Domain.MotionPlanning](../../../../Mayday/Domain/MotionPlanning/README.md)
 against the robot's default posture map, measures and guards each leg's room
 to step at the standing lean, checks that the planner clamps goals
-to a reach budget, checks that the direct motion commanders pass posture and
+to a reach budget, seeds, times out and reports its status, walks the planner
+on echo joints and checks the properties every walk keeps, checks that the direct motion commanders pass posture and
 tip commands on and that the learning one moves tips with its network's
 postures, and tilts and turns the body on the robot and on echo
 (namespace `MaydayTests.Integration.Domain.MotionPlanning`). The sweeps compute
@@ -50,16 +51,46 @@ File: `StepRoomTests.cs`.
 
 ### `TrackingMaydayMotionPlannerTests`
 
-Checks that the planner keeps goals within its reach budget, on an echo
-structure with the default map and test limits (R0 = 0.05 rev, T0 = 4 cm). The
-planner is not started, so no joint moves. File:
-`TrackingMaydayMotionPlannerTests.cs`.
+Checks the planner shell: the reach clamp, the status, seeding and the goal
+timeout, on an echo structure with the default map and test limits
+(R0 = 0.05 rev, T0 = 4 cm). The planner is not started: tests call `TickOnce`
+under a `FakeTimeProvider`. File: `TrackingMaydayMotionPlannerTests.cs`.
 
 | Test | What it checks |
 |---|---|
 | `GivenGoalWithinBudget_WhenSetGoal_ThenGoalReadsBackAsTheSameInstance` | A goal within budget is stored untouched. |
 | `GivenGoalOverBudget_WhenSetGoal_ThenGoalAndPlanHoldTheClampedMotion` | A goal at 1.3 times the budget reads back scaled by 1/1.3 about the same axis and direction, with its times kept and b = 1, and the plan tracks the clamped goal. |
 | `GivenGoal_WhenSetGoalToNone_ThenNoGoalAndNoPlan` | Setting `None` clears goal and plan. |
+| `GivenNewPlanner_WhenReadStatus_ThenIsIdle` | Idle, with no leg statuses, before the first tick. |
+| `GivenIdlePlanner_WhenSetGoal_ThenStatusIsNotIdleAtOnce` | Setting a goal clears `IsIdle` before any tick. |
+| `GivenLegsStillOnTheirWay_WhenTick_ThenSendsNothingAndReportsSeedingUntilTheyArrive` | While the legs' commanded goals have not arrived, a tick sends nothing and reports `IsSeeding`; once they have, it sends one set of tips. |
+| `GivenFeetAtTheirFootprints_WhenTickStandingStill_ThenStatusReportsTheGoalAndEveryLegGrounded` | After one tick standing still, the status holds the commanded twist and stance width, an applied lean, a tick duration, and every leg grounded with no swing progress and travel left. |
+| `GivenFeetStandingOutsideTheirHardRegions_WhenTick_ThenSendsThemAnywayAndFlagsThem` | With every tip at `StandingWide`, outside its hard region, a tick still sends the tips where they are and flags every leg `OutsideHardRegion`, blocked by `SwingReach`. |
+| `GivenLegsCommandedToStandTilted_WhenFirstTick_ThenTheAppliedLeanFitsTheirTips` | Seeding fits the lean to the commanded tips of a tilted stance, within 3 mm and 0.005 rev. |
+| `GivenGoalSetAgainBeforeTheTimeout_WhenTicking_ThenTheTimeoutCountsFromTheLastSet` | A walking goal set again just before 0.5 s is not timed out; 0.5 s after the last set it is. |
+
+### `WalkingPropertyTests`
+
+Walks the planner on an echo structure with the default map, recording what
+it sends (`RecordingMaydayStructure`), tick by tick under a `FakeTimeProvider`
+(`WalkingGoalRenewer`), from every tip on its footprint, and checks the
+properties of the
+[design's verification plan](../../../../../docs/designs/may-121-reactive-stepping.md)
+that hold without a stability check: P1 (the grounded feet keep their
+distances to 1 µm), P2 (every tip within 1.2 cm of its target), P4 (no
+neighbours swing together), P5 and P7 (every target in its hard region, none
+flagged), P6 (no joint turns faster than the joint speed limit between ticks),
+P9 (no leg lifts again within one swing of landing), P10 (feet home after
+settling), P11 (idle after the goal is cleared), P12 (the goal timeout), P13
+(at most 1,000 lookups a tick) and P14 (the pose). File:
+`WalkingPropertyTests.cs`.
+
+| Test | What it checks |
+|---|---|
+| `GivenStandingRobot_WhenWalkingAMinuteAtTheCap_ThenEveryPropertyHolds` (theory: forward, backward, sideways, turn in place, a mix) | A simulated minute at the twist, capped to 1 cm/s of foot drift, then 8 s at zero twist and 1 s without a goal: P1, P2, P4–P7 and P13 every tick, P9 while walking, P10 at the end of the settling, P11, and that some leg lifted. Prints lifts, distance and the most lookups. |
+| `GivenWalkingRobot_WhenTheGoalIsNoLongerRenewed_ThenTheTwistIsZeroWithinTheTimeoutAndARampAndTheLeanIsKept` | P12: walking forward, once the goal stops being renewed the twist is zero after 0.5 s, a ramp and a tick, the status reports the timeout and keeps the goal's lean. |
+| `GivenStandingRobot_WhenWalkingForwardTenSeconds_ThenThePoseIsTheSummedAchievedTwist` | P14: the pose is the summed achieved twist within 1%, without yaw. |
+| `GivenSwaysWakeUp_WhenSwayingAMinuteAtZeroTwist_ThenTheBodyLeansAndEveryPropertyHolds` | Sway's sequence: sitting, `StandingWide` and the footprints through the commander, then a seeded random `SwayStep` lean every 2 s for a simulated minute: P1, P2, P4–P7 and P13 every tick, P10 at the end, and the body shifts more than 1 cm. |
 
 ### `DefaultMaydayDirectMotionCommanderTests`
 
@@ -94,13 +125,13 @@ the same angles to 0, then the same in the negative direction. File:
 
 | Test | What it checks |
 |---|---|
-| `GivenMeasuredBudget_WhenSteppingTheLeanAboutAnAxisOnEcho_ThenEveryGoalIsKeptAndCovered` (theory: roll, pitch, yaw) | The echo twin of the manual tests: for each step on an echo structure with the default map, the planner keeps the goal unclamped (same instance), `SetStance` applies it, and every leg's tip target is covered by its map. It fails if the target ever exceeds the measured budget. |
+| `GivenMeasuredBudget_WhenSteppingTheLeanAboutAnAxisOnEcho_ThenEveryGoalIsKeptAndCovered` (theory: roll, pitch, yaw) | The echo twin of the manual tests: from every tip on its footprint on an echo structure with the default map, for each step the planner keeps the goal unclamped (same instance), is ticked under a fake clock through the step's move and settle time, and every leg's tip target is covered by its map. It fails if the target ever exceeds the measured budget. |
 | `GivenStandingRobot_WhenRollingStepByStep_ThenBodyRollsBothWays` (`[ManualRobotFact]`) | Rolling about X: the human confirms the left side rose for positive angles and the right side for negative ones. |
 | `GivenStandingRobot_WhenPitchingStepByStep_ThenBodyPitchesBothWays` (`[ManualRobotFact]`) | Pitching about Y: the front dipped for positive angles and rose for negative ones. |
 | `GivenStandingRobot_WhenYawingStepByStep_ThenBodyTurnsBothWays` (`[ManualRobotFact]`) | Yawing about Z: the body turned left (anticlockwise seen from above) for positive angles and right for negative ones. |
 
-Each manual test sets `StandingWide` through a
-`DefaultMaydayDirectMotionCommander`, starts the planner's tracking,
+Each manual test sets `StandingWide`, then every tip on its footprint, through
+a `DefaultMaydayDirectMotionCommander`, starts the planner's tracking,
 sets the standing-still goal, and asks the human to confirm Mayday
 stands still and level about 8 cm above the floor, standing up at 2 s per move
 plus 1 s to settle. It then sets each step's goal over 2/3 s and waits 1/3 s
@@ -121,9 +152,10 @@ Helper: [Base](./Base/README.md).
   (0, −1, −1)/√2 stopped at 0.047 rev and resumed from about 0.049 to
   0.051 rev.)
 - Sampling is not proof: a lean between samples can still leave a hard region.
-- The echo twins apply each goal with `SetStance` directly: the planner's
-  periodic scheduler cannot be stepped under fake time. They share the step
-  sequence with the manual tests, so a change to one changes both.
+- The echo twins and the walking tests call `TickOnce` themselves: the
+  planner's periodic scheduler cannot be stepped under fake time. The lean
+  twins share the step sequence with the manual tests, so a change to one
+  changes both.
 - The manual tests skip unless both `MAYDAY_ROBOT_IS_CLEAR_TO_MOVE` and
   `MAYDAY_HUMAN_IS_PRESENT` are `True` (`TestConfiguration`). They are not
   `[PhysicalRobotFact]`, so the pre-push gate never runs them unattended.
@@ -159,6 +191,7 @@ Helper: [Base](./Base/README.md).
 ## Verification
 
 - Run: `dotnet test Mayday\MaydayTests\MaydayTests.csproj --filter "FullyQualifiedName~MaydayTests.Integration.Domain.MotionPlanning" --logger "console;verbosity=detailed"`.
-  Together the reach sweeps take about 2 s, the step-room test about 3 s. This includes the `Tier=Manual` tests,
+  Together the reach sweeps take about 2 s, the step-room test about 3 s, the
+  walking tests about 25 s. This includes the `Tier=Manual` tests,
   which move the robot and need a person at it: run them only after the
   operator confirms the robot, port and conditions.

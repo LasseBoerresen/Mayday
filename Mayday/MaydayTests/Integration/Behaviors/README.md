@@ -17,8 +17,9 @@ Test subject: `SwayBehaviorController`. File: `SwayBehaviorControllerTests.cs`.
 
 | Test | What it checks |
 |---|---|
-| `GivenCancelledToken_WhenStart_ThenWakesUpIntoStandingWideAndSetsNoGoal` | On an echo structure with a token cancelled before `Start`, the wake-up still runs (2 s of sleeps) and leaves every leg at `StandingWide`, and the planner has no goal. |
-| `GivenStopBeforeStart_WhenStart_ThenWakesUpAndReturnsWithoutStartingThePlanner` | After `StopAsync` before `Start`, `Start` still wakes up into `StandingWide`, then returns without calling `Start` on a mocked planner. |
+| `GivenCancelledToken_WhenStart_ThenWakesUpOntoItsFootprintsAndSetsNoGoal` | On an echo structure with a token cancelled before `Start`, the wake-up still runs (3 s of sleeps) and leaves every tip on its footprint within 1.2 cm, and the planner has no goal. |
+| `GivenCancelledToken_WhenStart_ThenStartsThePlannerBeforeWakingUp` | With a mocked planner and commander, `Start` starts the planner before the wake-up's first posture, so the leg regions are worked out while the robot wakes up. |
+| `GivenStopBeforeStart_WhenStart_ThenWakesUpAndReturnsWithoutSettingAGoal` | After `StopAsync` before `Start`, `Start` still wakes up onto the footprints, then returns without setting a goal on a mocked planner. |
 | `GivenSwaySettingGoals_WhenStopAsync_ThenCompletesAtOnceClearsTheGoalAndStartReturns` | With a real `TrackingMaydayMotionPlanner` on an echo structure, once sway has set a goal, `StopAsync` completes at once and leaves the planner without a goal; `Start` returns within 10 s (the current 2 s period), no goal is set after the stop and the robot's token stays uncancelled. |
 
 ### `BabyLegsBehaviorControllerTests`
@@ -48,12 +49,12 @@ Test subject: `SwayBehaviorController`. File: `SwayBehaviorManualTests.cs`.
 
 | Test | What it checks |
 |---|---|
-| `GivenMeasuredBudget_WhenSettingTwoHundredSwayTargetsOnEcho_ThenEveryGoalIsKeptAndCovered` | The echo twin: 200 seeded (111) sway goals, `Motion.StandingStill` with its lean from `SwayStep.RandomTarget(random, ReachBudget.Measured)`, set on a `TrackingMaydayMotionPlanner` with `ReachBudget.Measured` over an echo structure with the default map. The planner keeps each goal unclamped (same instance), `SetStance` applies it, and every leg's tip target is covered by its map. |
+| `GivenMeasuredBudget_WhenSettingTwoHundredSwayTargetsOnEcho_ThenEveryGoalIsKeptAndCovered` | The echo twin: 200 seeded (111) sway goals, `Motion.StandingStill` with its lean from `SwayStep.RandomTarget(random, ReachBudget.Measured)`, set on a `TrackingMaydayMotionPlanner` with `ReachBudget.Measured` over an echo structure with the default map, standing on its footprints. The planner keeps each goal unclamped (same instance), is ticked under a fake clock through each 2 s period, and every leg's tip target is covered by its map. |
 | `GivenSittingRobot_WhenSwayingForAMinute_ThenBodyShiftsTiltsAndTurnsAroundTheCentre` (`[ManualRobotFact]`) | Confirms Mayday is sitting with 30 cm of clear space, runs `SwayBehaviorController` (wake-up, then a goal every 2 s) for 60 s, and asks whether the body kept moving, shifting up to about 3 cm and tilting and turning up to about 0.03 rev, in changing directions, and stayed around the centre. |
 
 ## Invariants
 
-- The echo twin applies each goal with `SetStance` directly: the planner's
+- The echo twin calls the planner's `TickOnce` itself: the planner's
   periodic scheduler cannot be stepped under fake time. It uses `SwayStep`, not
   the controller, whose `Random` is unseeded.
 - The manual test skips unless both `MAYDAY_ROBOT_IS_CLEAR_TO_MOVE` and

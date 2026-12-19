@@ -1,5 +1,6 @@
 using Dynamixel;
 using JetBrains.Annotations;
+using Microsoft.Extensions.Time.Testing;
 using LanguageExt;
 using Mayday.Behaviors;
 using Mayday.Behaviors.Internal;
@@ -34,22 +35,24 @@ public class SwayBehaviorManualTests
     public void GivenMeasuredBudget_WhenSettingTwoHundredSwayTargetsOnEcho_ThenEveryGoalIsKeptAndCovered()
     {
         // Given
+        FakeTimeProvider clock = new();
         var structure = MaydayTestObjectMother.CreateEchoStructureWithDefaultMap();
-        var planner = new TrackingMaydayMotionPlanner(
-            structure, TimeProvider, new RecordingFatalErrorHandler(), ReachBudget.Measured);
+        MaydayTestObjectMother.StandAtFootprints(structure, Motion.StandingStill);
+        var planner = MaydayTestObjectMother.CreatePlannerWithDefaultMap(structure, clock);
+        var ticks = new WalkingGoalRenewer(planner, clock);
         var random = new Random(111);
 
         for (var step = 0; step < 200; step++)
         {
-            var goal = Timed<Motion>.Passed(
-                Motion.StandingStill with { Lean = SwayStep.RandomTarget(random, ReachBudget.Measured) });
+            var goal = clock.ScheduleIn(
+                Motion.StandingStill with { Lean = SwayStep.RandomTarget(random, ReachBudget.Measured) },
+                MoveDuration);
 
             // When
-            // The periodic scheduler cannot be stepped under fake time, so the goal is applied directly, as one
-            // tracking pass would.
+            // The planner is ticked through one sway period, as its loop would.
             planner.Goal = goal;
             var goalRead = planner.Goal.IfNone(() => throw new InvalidOperationException("No goal."));
-            structure.SetStance(goalRead);
+            ticks.TickFor(MoveDuration);
 
             // Then
             Assert.Same(goal, goalRead);
@@ -70,8 +73,8 @@ public class SwayBehaviorManualTests
         var structure = new MaydayStructureFactory(
                 new MaydayLegFactory(jointFactory, MaydayTestObjectMother.DefaultLegPostureByPositionMap))
             .CreateDefault();
-        var planner = new TrackingMaydayMotionPlanner(
-            structure, TimeProvider, new FailFastFatalErrorHandler(), ReachBudget.Measured);
+        var planner = MaydayTestObjectMother.CreatePlannerWithDefaultMap(
+            structure, TimeProvider, fatalErrorHandler: new FailFastFatalErrorHandler());
         var controller = new SwayBehaviorController(
             planner,
             new DefaultMaydayDirectMotionCommander(structure),
