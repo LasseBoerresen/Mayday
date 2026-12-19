@@ -13,22 +13,26 @@ posture map.
 
 ### `WalkingCoreTests`
 
-On a fake reach covering a box in each leg's frame around its footprint, whose
-postures turn the coxa and tibia one revolution per metre the tip moves
-sideways and up (comment in the class); one 50 ms tick per call.
+On the fake reach `Base/GaitReach` (a box in each leg's frame around its
+footprint, whose postures turn the coxa and tibia one revolution per metre the
+tip moves sideways and up); one 50 ms tick per call.
 
 | Test | What it checks |
 |---|---|
 | `GivenStandingAtTheFootprintsWithoutAGoal_WhenNext_ThenIsIdleAndSendsTheTipsWhereTheyStand` | Idle, the targets are the standing tips, every leg grounded and unblocked, six lookups. |
-| `GivenGoal_WhenRampedUp_ThenNoFootprintDriftsFasterThanTheCap` (theory) | A slow twist is kept; a fast forward or turning one is scaled so the fastest footprint drifts at the cap, and reported clamped. |
-| `GivenTwoFeetAwayFromHome_WhenNext_ThenTheMoreUrgentLiftsAndTheOtherWaits` (theory) | The farther foot lifts first, on a tie the first in ring order; it swings to its footprint and the other reports `LegsInAir`. |
-| `GivenEveryFootAwayFromHome_WhenTickingAtZeroTwist_ThenTheyStepHomeOneAtATimeAndStand` | Settling: never more than one leg in the air, and after 10 s every foot grounded on its footprint; not idle while the goal stands. |
+| `GivenGoal_WhenRampedUp_ThenTheTwistIsCappedKeepingItsDirectionAndCurvature` (theory) | A slow twist is kept; one past `MaxSpeed` or `MaxTurnRate` is scaled down as a whole, keeping its direction and curvature, and reported clamped. |
+| `GivenAFootThatCannotLiftNearItsHardRegionsEdge_WhenWalking_ThenTheBodySlowsByItsRoomAndNamesIt` | A foot held down by a swinging neighbour near its edge slows the body to a factor between 0 and 1 and is the limiting leg. |
+| `GivenTwoNeighboursAwayFromHome_WhenNext_ThenTheMoreUrgentLiftsAndTheOtherWaits` (theory) | The farther foot lifts first, on a tie the first in ring order; it swings to its footprint and its neighbour reports `Neighbour`. |
+| `GivenThreeFeetAwayFromHomeNoTwoNeighbours_WhenNext_ThenTheTwoMostUrgentLiftAndTheThirdWaits` | Two legs lift; the third reports `LegsInAir`. |
+| `GivenAFootAwayFromHome_WhenNext_ThenItLiftsOnlyIfTheOthersHoldTheRobotWithTheMargin` (theory) | With a large stability margin a front foot is refused with `Stability`, a centre foot lifts. |
+| `GivenEveryFootAwayFromHome_WhenTickingAtZeroTwist_ThenTheyStepHomeAFewAtATimeNeverNeighboursAndStand` | Settling: at most `MaxLegsInAir` in the air, never neighbours, two at once at some tick, and after 10 s every foot grounded on its footprint; not idle while the goal stands. |
 | `GivenALegInTheAirAndAnotherAwayFromHome_WhenTheGoalIsCleared_ThenTheSwingLandsNoLegLiftsAndThePlannerTurnsIdle` | Without a goal the swing lands where it was going, no other leg lifts, and idle comes only after the landing. |
 | `GivenAFootOutsideItsHardRegion_WhenNext_ThenItCannotLiftAndIsFlagged` | `SwingReach`, and `OutsideHardRegion` for that leg only. |
 | `GivenJointSpeedLimit_WhenAFootLifts_ThenItsSwingIsLengthenedAsNeeded` (theory) | The nominal swing for fast joints, a longer one up to the longest for slower joints, and no lift (`SwingJointSpeed`) when even the longest is too fast. |
 | `GivenASwingAimedAwayFromItsLandingPoint_WhenNext_ThenItIsReAimedThere` | Re-aim to the new landing point at the same duration. |
 | `GivenEveryFootHomeAndTheBodyAtRest_WhenTheGoalLeans_ThenTheLeanMovesTowardItWithinTheRate` (theory) | The lean steps along its path to arrive in time, at most the shift rate, all the way when it arrives this tick; the tips follow the applied lean. |
-| `GivenAFootAwayFromHome_WhenTheGoalLeans_ThenTheLeanIsHeld` | The lean waits for the feet. |
+| `GivenWalking_WhenTheGoalLeans_ThenTheLeanMovesTowardIt` | While walking, the lean moves toward a 1 cm goal without moving away, past 5 mm within 3 s. |
+| `GivenAFootAtTheEdgeOfItsHardRegion_WhenTheGoalLeansItOut_ThenTheLeanIsHeldAndReported` | The lean is held and `LeanHeld` reported. |
 | `GivenStanding_WhenNext_ThenEachLegKeepsThePostureTheReachGivesItsTarget` | Each leg's last commanded posture is the lookup of its target. |
 
 ### `LeanLimiterTests`

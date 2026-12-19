@@ -1,3 +1,4 @@
+using LanguageExt;
 using RobotDomain.Geometry;
 
 namespace Mayday.Domain.MotionPlanning.Internal.Gait;
@@ -5,8 +6,11 @@ namespace Mayday.Domain.MotionPlanning.Internal.Gait;
 /// <summary>What the walking core did on one tick; the planner adds what only it knows.</summary>
 /// <param name="IsIdle">No goal, every foot down and the twist ramp at rest at zero twist.</param>
 /// <param name="AchievedTwist">The ramp's twist this tick, which the grounded feet moved by.</param>
-/// <param name="TwistClamped">The goal's twist was scaled down before it was ramped to.</param>
+/// <param name="TwistClamped">The goal's twist was scaled down to the fastest the body may walk and turn.</param>
 /// <param name="AppliedLean">The lean the targets were sent with.</param>
+/// <param name="LeanHeld">The lean was held this tick, short of its goal, to keep the feet in reach and stable.</param>
+/// <param name="BodySpeedFactor">The share of the commanded twist the feet allow the next tick, from 0 to 1.</param>
+/// <param name="LimitingLeg">The leg that set the body-speed factor; none when nothing slowed the body.</param>
 /// <param name="Legs">Each leg's state after the tick.</param>
 /// <param name="PostureLookups">How many posture lookups the tick made.</param>
 public sealed record CoreStatus(
@@ -14,5 +18,8 @@ public sealed record CoreStatus(
     Twist AchievedTwist,
     bool TwistClamped,
     Transform AppliedLean,
+    bool LeanHeld,
+    double BodySpeedFactor,
+    Option<MaydayLegId> LimitingLeg,
     MaydayStructureSet<MaydayPlannerStatus.LegStatus> Legs,
     int PostureLookups);

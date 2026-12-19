@@ -108,8 +108,6 @@ The result of `ReachBudget.Clamp`. Record. File: `ReachBudget.cs`.
 How Mayday walks: step sizes, swing timing, margins and rates, in one
 validated record, which `TrackingMaydayMotionPlanner` walks by
 ([MAY-121](../../../../docs/designs/may-121-reactive-stepping.md#parameters)).
-`MaxLegsInAir`, `StabilityMargin` and `CenterOfMassOffset` are not read yet:
-the walking core lifts one leg at a time and has no stability check (Step 6).
 Its properties have no setters, so a `with` expression cannot skip the
 validation: build a variation with the constructor.
 File: `WalkingParameters.cs`.
@@ -189,10 +187,11 @@ wait for `IsIdle`. File: `MaydayPlannerStatus.cs`.
 | `IsIdle` | No goal, every foot down and the body at rest: the planner sends nothing. |
 | `IsSeeding` | A goal is set, and the planner waits for the legs' commanded goals to arrive before it takes over. |
 | `CommandedTwist`, `CommandedLean`, `CommandedStanceWidth` | The goal's values, the lean after the reach clamp; `None` without a goal. |
-| `AchievedTwist`, `TwistClamped` | How fast the body moved this tick; whether the goal's twist was scaled down so that no footprint drifts faster than 1 cm/s. |
+| `AchievedTwist`, `TwistClamped` | How fast the body moved this tick; whether the goal's twist was scaled down to `MaxSpeed` and `MaxTurnRate`. |
 | `TimedOut` | The goal was not set again within the goal timeout, so its twist was replaced by zero. |
-| `AppliedLean` | The lean sent this tick; `None` before the first tick. |
-| `Legs` | Per leg, a `LegStatus`: `Phase` (`Grounded` or `Swinging`), `GroundPosition`, `RemainingTravel` in its soft region, `SwingProgress` (0 to 1), `BlockedBy` (`None`, `LegsInAir`, `SwingReach` or `SwingJointSpeed`: why a leg that wanted to lift did not) and `OutsideHardRegion`. `None` before the first tick. |
+| `AppliedLean`, `LeanHeld` | The lean sent this tick, `None` before the first tick; whether the lean was kept where it was this tick, because the step toward the goal would take a foot out of reach or crowd the next leg to lift. |
+| `Legs` | Per leg, a `LegStatus`: `Phase` (`Grounded` or `Swinging`), `GroundPosition`, `RemainingTravel` in its soft region, `SwingProgress` (0 to 1), `BlockedBy` (`None`, `Neighbour`, `LegsInAir`, `SwingReach`, `SwingJointSpeed` or `Stability`: why a leg that wanted to lift did not) and `OutsideHardRegion`. `None` before the first tick. |
+| `BodySpeedFactor`, `LimitedBy`, `LimitingLeg` | The share of the commanded twist, 0 to 1, the feet allow next tick; `Reach` when a leg's room to its hard region's edge set it, else `None`; that leg. |
 | `Pose` | The body's pose summed from the achieved twist since the planner last took over from idle; for reporting only. |
 | `TickDuration`, `PostureLookups` | How long the tick's computation took, and how many posture lookups it made. |
 | `Idle` | The status before the first tick. |
@@ -340,10 +339,12 @@ re-measuring the mounts does not move the feet.
 Flat ground is a long-standing assumption, not a permanent one; there is no
 plan to handle other ground soon.
 
-`TrackingMaydayMotionPlanner` owns the feet while it is not idle: at most one
-leg is in the air, so five feet always hold the robot, and no footprint drifts
-faster than 1 cm/s. Its lean moves only while every foot stands within
-`SettleTolerance` of its footprint and the body is at rest. A goal's twist lasts
+`TrackingMaydayMotionPlanner` owns the feet while it is not idle: at most
+`MaxLegsInAir` legs are in the air, never two neighbours, and a leg lifts only
+when the other feet keep the centre of mass `StabilityMargin` inside their
+support for its whole swing. The body slows as a foot nears the edge of its
+hard region. Its lean moves while walking too, held only where a step would
+take a foot out of reach or crowd the next leg to lift. A goal's twist lasts
 for the goal timeout (0.5 s in `MaydayRobotFactory`) unless the goal is set
 again; its lean and stance width are kept. The stance width is used as given,
 not clamped to a range (Step 7).
@@ -362,7 +363,6 @@ lean is done (see Reach budget).
 
 | Limitation today | Planned |
 |---|---|
-| One leg in the air at a time, no stability check, and the twist capped so no footprint drifts faster than 1 cm/s. | The full lift checks, a body-speed limit instead of the cap, and a lean limited while walking (MAY-121 Step 6). |
 | The stance width is not clamped to the range the legs have room for. | MAY-121 Step 7. |
 | `DefaultMaydayDirectMotionCommander.MoveTipPositions` throws. | Implement it. |
 | Only the lean of a goal is checked, against a reach budget measured once; joint limits and the reach of other movements are not checked. | Planning checks the reach of every goal, and joint limits. |

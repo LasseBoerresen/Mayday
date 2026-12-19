@@ -227,6 +227,54 @@ public class TrackingMaydayMotionPlannerTests
     }
 
     [Fact]
+    public void GivenFeetStandingOutsideTheirHardRegions_WhenWalkingAndLeaning_ThenTheBodyStopsAndTheLeanIsHeld()
+    {
+        // Given: every tip at StandingWide, outside its hard region, so no foot has travel left.
+        FakeTimeProvider clock = new();
+        var structure = MaydayTestObjectMother.CreateEchoStructureWithDefaultMap();
+        structure.SetPostureForAllLegs(Timed<MaydayLegPosture>.Passed(MaydayLegPosture.StandingWide));
+        var planner = MaydayTestObjectMother.CreatePlannerWithDefaultMap(structure, clock);
+        planner.Goal = Timed<Motion>.Passed(Motion.StandingStill with
+        {
+            Twist = new Twist(new XyzSpeed(Speed.FromCentimetersPerSecond(3), Speed.Zero, Speed.Zero), RpySpeed.Zero),
+            Lean = Motion.StandingStill.Lean + Transform.FromXyz(new Xyz(0.01, 0, 0)),
+        });
+
+        // When
+        clock.Advance(TrackingMaydayMotionPlanner.Tick);
+        planner.TickOnce();
+
+        // Then
+        var status = planner.Status;
+        Assert.Equal(0, status.BodySpeedFactor);
+        Assert.Equal(MaydayPlannerStatus.Limit.Reach, status.LimitedBy);
+        Assert.True(status.LimitingLeg.IsSome);
+        Assert.True(status.LeanHeld);
+    }
+
+    [Fact]
+    public void GivenFeetAtTheirFootprintsStandingStill_WhenTick_ThenNothingLimitsTheBodyOrHoldsTheLean()
+    {
+        // Given
+        FakeTimeProvider clock = new();
+        var structure = MaydayTestObjectMother.CreateEchoStructureWithDefaultMap();
+        MaydayTestObjectMother.StandAtFootprints(structure, Motion.StandingStill);
+        var planner = MaydayTestObjectMother.CreatePlannerWithDefaultMap(structure, clock);
+        planner.Goal = Timed<Motion>.Passed(Motion.StandingStill);
+
+        // When
+        clock.Advance(TrackingMaydayMotionPlanner.Tick);
+        planner.TickOnce();
+
+        // Then
+        var status = planner.Status;
+        Assert.Equal(1, status.BodySpeedFactor);
+        Assert.Equal(MaydayPlannerStatus.Limit.None, status.LimitedBy);
+        Assert.True(status.LimitingLeg.IsNone);
+        Assert.False(status.LeanHeld);
+    }
+
+    [Fact]
     public void GivenLegsCommandedToStandTilted_WhenFirstTick_ThenTheAppliedLeanFitsTheirTips()
     {
         // Given

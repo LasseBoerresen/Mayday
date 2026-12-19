@@ -19,11 +19,23 @@ namespace Mayday.Domain.MotionPlanning;
 /// </param>
 /// <param name="CommandedTwist">The goal's twist as set; none without a goal.</param>
 /// <param name="AchievedTwist">How fast the body moved this tick; zero while idle or seeding.</param>
-/// <param name="TwistClamped">The goal's twist was scaled down to what the gait allows.</param>
+/// <param name="TwistClamped">
+/// The goal's twist was scaled down to <see cref="WalkingParameters.MaxSpeed"/> and
+/// <see cref="WalkingParameters.MaxTurnRate"/>.
+/// </param>
 /// <param name="TimedOut">The goal was not renewed in time, so a twist other than zero was replaced by zero.</param>
 /// <param name="CommandedLean">The goal's lean, after the reach clamp; none without a goal.</param>
 /// <param name="AppliedLean">The lean sent this tick; none before the first tick.</param>
+/// <param name="LeanHeld">
+/// The lean was held this tick, short of its goal, because a further step would have left a foot out of reach or no
+/// leg room to lift.
+/// </param>
 /// <param name="CommandedStanceWidth">The goal's stance width; none without a goal.</param>
+/// <param name="BodySpeedFactor">
+/// The share of the commanded twist, from 0 to 1, the grounded feet allow the body to move at next tick.
+/// </param>
+/// <param name="LimitedBy">What set the body-speed factor below 1.</param>
+/// <param name="LimitingLeg">The leg that set the body-speed factor; none when nothing slowed the body.</param>
 /// <param name="Legs">Each leg's state after this tick; none before the first tick.</param>
 /// <param name="Pose">
 /// Where the body is, summed from the achieved twist since the planner last took over from idle. It drifts with
@@ -40,7 +52,11 @@ public sealed record MaydayPlannerStatus(
     bool TimedOut,
     Option<Transform> CommandedLean,
     Option<Transform> AppliedLean,
+    bool LeanHeld,
     Option<Length> CommandedStanceWidth,
+    double BodySpeedFactor,
+    MaydayPlannerStatus.Limit LimitedBy,
+    Option<MaydayLegId> LimitingLeg,
     Option<MaydayStructureSet<MaydayPlannerStatus.LegStatus>> Legs,
     Transform Pose,
     TimeSpan TickDuration,
@@ -56,7 +72,11 @@ public sealed record MaydayPlannerStatus(
         TimedOut: false,
         CommandedLean: None,
         AppliedLean: None,
+        LeanHeld: false,
         CommandedStanceWidth: None,
+        BodySpeedFactor: 1,
+        LimitedBy: Limit.None,
+        LimitingLeg: None,
         Legs: None,
         Pose: Transform.Zero,
         TickDuration: TimeSpan.Zero,
@@ -72,14 +92,33 @@ public sealed record MaydayPlannerStatus(
         Swinging,
     }
 
+    /// <summary>What slowed the body below the commanded twist.</summary>
+    public enum Limit
+    {
+        /// <summary>Nothing: the body may move at the whole commanded twist.</summary>
+        None,
+
+        /// <summary>A grounded foot nears the edge of its leg's hard region.</summary>
+        Reach,
+    }
+
     /// <summary>Why a leg that wanted to lift this tick did not.</summary>
     public enum Block
     {
         /// <summary>It lifted, or did not want to.</summary>
         None,
 
+        /// <summary>A neighbouring leg was in the air.</summary>
+        Neighbour,
+
         /// <summary>As many legs as allowed were already in the air.</summary>
         LegsInAir,
+
+        /// <summary>
+        /// Without it, the centre of mass would come nearer than <see cref="WalkingParameters.StabilityMargin"/> to
+        /// the edge of the other grounded feet's support area during its swing.
+        /// </summary>
+        Stability,
 
         /// <summary>Its swing would leave the leg's hard region.</summary>
         SwingReach,

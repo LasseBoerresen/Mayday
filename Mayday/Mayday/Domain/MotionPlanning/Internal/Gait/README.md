@@ -4,7 +4,7 @@
 
 The walking core of [Mayday.Domain.MotionPlanning](../../README.md) and the
 pure, clock-free pieces it is built from (namespace
-`Mayday.Domain.MotionPlanning.Internal.Gait`), following Steps 4 and 5c of the
+`Mayday.Domain.MotionPlanning.Internal.Gait`), following Steps 4, 5c and 6 of the
 [MAY-121 reactive stepping design](../../../../../../docs/designs/may-121-reactive-stepping.md).
 Each takes its inputs and returns values: none reads a clock, holds a
 schedule or touches a leg. Time arrives as a `TimeSpan` (or seconds), and the
@@ -29,9 +29,7 @@ One tick of walking, as a pure function. File: `WalkingCore.cs`.
 
 | Member | What it does |
 |---|---|
-| `Next(state, goal, dt, parameters, regions, reach, jointSpeedLimit)` | Returns a `WalkingTickResult`: the `WalkingState` at the end of the tick, each tip's target in the thorax frame for that moment, and a `CoreStatus`. In order: ramps the twist toward the goal's planar twist (x, y, yaw), scaled down so no footprint drifts faster than `FootDriftCap`; moves grounded feet with the ground, swinging feet along their paths, landing those whose swing ends; plans each leg's step length for the drift at its footprint and its landing point half a step back along its drift path (the footprint at zero drift); re-aims swings in the air at a landing point that moved; lifts the legs that want to, most urgent first; steps the lean; emits the targets. Without a goal the twist ramps to zero, swings land, no leg lifts and the lean is held. |
-| `MaxLegsInAir` | 1: five feet always hold the robot. |
-| `FootDriftCap` | 1 cm/s: at it a step is the 2 cm minimum and a stance lasts about 2 s, so one leg at a time keeps up. |
+| `Next(state, goal, dt, parameters, regions, reach, jointSpeedLimit)` | Returns a `WalkingTickResult`: the `WalkingState` at the end of the tick, each tip's target in the thorax frame for that moment, and a `CoreStatus`. In order: ramps the twist toward the goal's planar twist (x, y, yaw), scaled down as a whole to `MaxSpeed` and `MaxTurnRate` and then by the body-speed factor the last tick left; moves grounded feet with the ground, swinging feet along their paths, landing those whose swing ends; plans each leg's step length for the drift at its footprint and its landing point half a step back along its drift path (the footprint at zero drift); re-aims swings in the air at a landing point that moved; lifts the legs that want to, most urgent first; sets the body-speed factor for the next tick; steps the lean; emits the targets. Without a goal the twist ramps to zero, swings land, no leg lifts and the lean is held. |
 | `SampleInterval` | 50 ms: the instants a swing is checked at before a lift, which are the planner's ticks. |
 
 The lift rules:
@@ -43,18 +41,25 @@ The lift rules:
   point, then in ring order from the front-left, counter-clockwise seen from
   above.
 - **Checks**, in order, each giving the `MaydayPlannerStatus.Block` a refused
-  leg reports: fewer than `MaxLegsInAir` legs in the air (`LegsInAir`); every
+  leg reports: neither ring neighbour in the air (`Neighbour`); fewer than
+  `WalkingParameters.MaxLegsInAir` legs in the air (`LegsInAir`); every
   sample of the swing, every 50 ms and at its landing, in the leg's hard
   region at the applied lean (`SwingReach`); and no joint turning more than
   `JointSpeedHeadroom` of the joint speed limit between samples, looked up
   from the leg's last commanded posture, at the nominal duration or lengthened
-  by ticks up to `MaxSwingDuration` (`SwingJointSpeed`). A re-aim passes the
-  same reach and joint speed checks, and is skipped for a landing point that
-  moved less than 0.1 mm.
-- **Lean.** With a goal, every foot grounded within `SettleTolerance` of its
-  footprint and the ramp at rest, the lean takes one step along the straight
-  path to the goal's lean that arrives when the goal does, limited by
-  `LeanShiftRate` and `LeanRotationRate`; otherwise it is held.
+  by ticks up to `MaxSwingDuration` (`SwingJointSpeed`); and the centre of
+  mass at least `StabilityMargin` inside the other grounded feet at every
+  sample of that swing, the body moving at the ramp's target twist
+  (`Stability`). A re-aim passes the same reach and joint speed checks, and
+  is skipped for a landing point that moved less than 0.1 mm.
+- **Body speed.** The grounded leg with the least hard-region travel for its
+  drift at the commanded twist sets the factor the next tick ramps toward
+  (`BodySpeedLimit`), and is reported as the limiting leg. One tick lags:
+  after seeding the factor is 0, so the first tick ramps toward rest.
+- **Lean.** With a goal, the lean takes one step along the straight path to
+  the goal's lean that arrives when the goal does, limited by
+  `LeanShiftRate` and `LeanRotationRate`, unless `LeanLimiter.Next` holds it;
+  without a goal it is held.
 - **Emit.** Each target is the foot's ground position seen from the leaned
   thorax. A target outside its hard region is flagged, not changed. Each leg
   keeps the posture the reach gives its target, which its next lookup starts
@@ -70,7 +75,7 @@ The core's input and output records. Files: `WalkingGoal.cs`,
 |---|---|
 | `WalkingGoal` | `Twist`, `Lean`, `LeanArrivesIn` (how long until the lean should be reached), `StanceWidth`. |
 | `WalkingTickResult` | `State`, `ThoraxFrameTargets`, `Status`. |
-| `CoreStatus` | `IsIdle`, `AchievedTwist`, `TwistClamped`, `AppliedLean`, `Legs` (`MaydayPlannerStatus.LegStatus` per leg) and `PostureLookups`; the planner adds the rest of `MaydayPlannerStatus`. |
+| `CoreStatus` | `IsIdle`, `AchievedTwist`, `TwistClamped`, `AppliedLean`, `LeanHeld`, `BodySpeedFactor`, `LimitingLeg`, `Legs` (`MaydayPlannerStatus.LegStatus` per leg) and `PostureLookups`; the planner adds the rest of `MaydayPlannerStatus`. |
 
 ### `MinimumJerk`, `AxisState`
 
@@ -185,11 +190,13 @@ no horizontal shift). File: `LeanFit.cs`.
 What the walking core carries from tick to tick: each leg's state, the twist
 ramp and the applied lean. A leg is grounded at a ground point, or swinging
 along a `SwingPath` for some time since lift; both remember the posture last
-commanded, which the next lookup starts from. File: `WalkingState.cs`.
+commanded, which the next lookup starts from; and the body-speed factor.
+File: `WalkingState.cs`.
 
 | Member | What it does |
 |---|---|
-| `AllGrounded(groundPositions, postures, lean)` | Every leg grounded at its position with its posture, the ramp at rest. |
+| `AllGrounded(groundPositions, postures, lean)` | Every leg grounded at its position with its posture, the ramp at rest, and a body-speed factor of 0 until the first tick sets one. |
+| `BodySpeedFactor` | The share of the commanded twist the next tick ramps toward. |
 | `WithLeg(legId, leg)` | The same state with one leg replaced. |
 | `SwingingLeg.Position`, `.Progress` | Where the swing has the foot now, and how far through it is. |
 

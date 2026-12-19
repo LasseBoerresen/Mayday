@@ -24,8 +24,9 @@ namespace MaydayTests.Integration.Domain.MotionPlanning;
 /// <summary>
 /// Walks the planner on echo joints with the robot's default posture map, tick by tick under a fake clock, and checks
 /// the properties every walk must keep (MAY-121 design, Verification Plan): the grounded feet hold their shape and
-/// stay where the joints put them, no neighbours swing together, every target lies in its leg's hard region, no joint
-/// turns too fast, the feet settle home at zero twist, the planner turns idle after its goal is cleared, a goal that is
+/// stay where the joints put them, the centre of mass stays inside their support, no neighbours swing together, every
+/// target lies in its leg's hard region, no joint turns too fast, the body keeps up with the commanded twist, the feet
+/// settle home at zero twist, the planner turns idle after its goal is cleared and its feet are down, a goal that is
 /// not renewed stops the body, no tick looks up too many postures, and the dead-reckoned pose follows the twist.
 /// </summary>
 [TestSubject(typeof(TrackingMaydayMotionPlanner))]
@@ -44,6 +45,14 @@ public class WalkingPropertyTests(ITestOutputHelper output)
 
     // P2: the posture map's accuracy of about 1 cm, plus rounding across cells.
     static readonly Length TipTolerance = Length.FromCentimeters(1.2);
+
+    // P3: half the walking core's stability margin, which it keeps over every planned swing.
+    static readonly Length LeastStabilityMargin = Length.FromCentimeters(1.5);
+
+    // P8: the share of the commanded twist the body keeps up over every window, after the ramp up.
+    const double LeastKeptShare = 0.5;
+    static readonly TimeSpan KeptShareWindow = TimeSpan.FromSeconds(2);
+    static readonly TimeSpan RampUp = TimeSpan.FromSeconds(1);
 
     // P6: the joint speed limit over one tick.
     static readonly Angle LargestTurnPerTick = JointLimits.Defaults.SpeedMax * Tick;
@@ -80,6 +89,7 @@ public class WalkingPropertyTests(ITestOutputHelper output)
         output.WriteLine(walk.Summary(input.Id, walked));
         walk.AssertEveryTickProperty(input.Id);
         walk.AssertNoLegLiftsWithinOneSwingOfLanding(input.Id, walk.Observations.Take(walked).ToList());
+        walk.AssertTheBodyKeepsUp(input.Id, Capped(input.Twist), walk.Observations.Take(walked).ToList());
         walk.AssertFeetHome(input.Id, walk.Observations[walk.Observations.Count - 1 - (int)(1 / Tick.TotalSeconds)]);
         Assert.True(walk.Planner.Status.IsIdle, $"{input.Id}: not idle 1 s after the goal was cleared.");
         Assert.True(
@@ -160,6 +170,77 @@ public class WalkingPropertyTests(ITestOutputHelper output)
         Assert.True(farthest > 1, $"The body shifted at most {farthest:F2} cm while swaying.");
     }
 
+    [Fact]
+    public void GivenStandingRobot_WhenTheTwistChangesDirectionEverySecond_ThenEveryPropertyHoldsAndTheFeetSettleHome()
+    {
+        // Given
+        var walk = new EchoWalk();
+        Twist[] twists =
+        [
+            TwistOf(xCmPerS: 5), TwistOf(yCmPerS: 5), TwistOf(xCmPerS: -5), TwistOf(yawRevPerS: -0.03),
+            TwistOf(yCmPerS: -5), TwistOf(xCmPerS: 3, yCmPerS: 4, yawRevPerS: 0.02),
+        ];
+
+        // When
+        for (var second = 0; second < 30; second++)
+            walk.Ticks.WalkFor(
+                Motion.StandingStill with { Twist = twists[second % twists.Length] }, TimeSpan.FromSeconds(1), walk.Observe);
+        walk.Ticks.WalkFor(Motion.StandingStill, SettleDuration, walk.Observe);
+
+        // Then
+        walk.AssertEveryTickProperty("changing direction");
+        walk.AssertFeetHome("changing direction", walk.Observations[^1]);
+    }
+
+    [Fact]
+    public void GivenWalkingRobotWithALegInTheAir_WhenTheGoalIsCleared_ThenItLandsBeforeThePlannerTurnsIdle()
+    {
+        // Given
+        var walk = new EchoWalk();
+        var motion = Motion.StandingStill with { Twist = TwistOf(xCmPerS: 5) };
+        walk.Ticks.WalkFor(motion, TimeSpan.FromSeconds(2));
+        while (!walk.Planner.Status.Legs.Exists(l => l.Any(s => s.Phase == Phase.Swinging)))
+            walk.Ticks.WalkFor(motion, Tick);
+
+        // When
+        walk.Planner.Goal = Option<Timed<Motion>>.None;
+        walk.Ticks.TickFor(TimeSpan.FromSeconds(3), walk.Observe);
+
+        // Then
+        var firstIdle = walk.Observations.FindIndex(o => o.Status.IsIdle);
+        Assert.True(firstIdle > 0, "The planner turned idle at once, with a leg in the air.");
+        var lean = walk.Observations[firstIdle - 1].Status.AppliedLean.IfNone(Transform.Zero);
+        Assert.All(MaydayLegId.AllLegIds, l => Assert.True(
+            Math.Abs((lean + Transform.FromXyz(walk.Observations[firstIdle].Tips[l])).Xyz.Z.Meters) <= TipTolerance.Meters,
+            $"{l}'s tip is off the ground when the planner turns idle."));
+        walk.AssertEveryTickProperty("stopping", walk.Observations.Take(firstIdle).ToList());
+    }
+
+    [Fact]
+    public void GivenWalkingRobot_WhenTheGoalLeansEveryTwoSeconds_ThenTheBodyLeansAndEveryPropertyHolds()
+    {
+        // Given
+        var walk = new EchoWalk();
+        var random = new Random(121);
+        var period = TimeSpan.FromSeconds(2);
+
+        // When
+        for (var elapsed = TimeSpan.Zero; elapsed < WalkDuration; elapsed += period)
+        {
+            var motion = Motion.StandingStill with
+            {
+                Twist = TwistOf(xCmPerS: 5), Lean = SwayStep.RandomTarget(random, ReachBudget.Measured),
+            };
+            walk.Ticks.WalkFor(motion, period, walk.Observe);
+        }
+
+        // Then
+        walk.AssertEveryTickProperty("leaning while walking");
+        var farthest = walk.Observations.Max(o =>
+            (o.Status.AppliedLean.IfNone(Transform.Zero).Xyz - Motion.StandingStill.Lean.Xyz).Length.Centimeters);
+        Assert.True(farthest > 1, $"The body shifted at most {farthest:F2} cm while walking.");
+    }
+
     public record WalkInput(TestId Id, Twist Twist)
     {
         public override string ToString() => Id;
@@ -170,6 +251,21 @@ public class WalkingPropertyTests(ITestOutputHelper output)
             new XyzSpeed(
                 Speed.FromCentimetersPerSecond(xCmPerS), Speed.FromCentimetersPerSecond(yCmPerS), Speed.Zero),
             new RpySpeed(RotationalSpeed.Zero, RotationalSpeed.Zero, RotationalSpeed.FromRevolutionsPerSecond(yawRevPerS)));
+
+    // The twist the walking core walks toward: scaled down as a whole to the fastest walk and turn.
+    static Twist Capped(Twist twist)
+    {
+        var speed = Math.Sqrt(Math.Pow(twist.Xyz.X.MetersPerSecond, 2) + Math.Pow(twist.Xyz.Y.MetersPerSecond, 2));
+        var turn = Math.Abs(twist.Rpy.Y.RadiansPerSecond);
+        var scale = Math.Min(
+            1,
+            Math.Min(
+                speed > 0 ? Parameters.MaxSpeed.MetersPerSecond / speed : 1,
+                turn > 0 ? Parameters.MaxTurnRate.RadiansPerSecond / turn : 1));
+        return new Twist(
+            new XyzSpeed(twist.Xyz.X * scale, twist.Xyz.Y * scale, Speed.Zero),
+            new RpySpeed(RotationalSpeed.Zero, RotationalSpeed.Zero, twist.Rpy.Y * scale));
+    }
 
     // One tick as the test saw it: the planner's status and the echo joints after it, and the targets it sent.
     sealed record Observation(
@@ -227,10 +323,12 @@ public class WalkingPropertyTests(ITestOutputHelper output)
                 + $"most lookups {Observations.Max(o => o.Status.PostureLookups)}; blocked: {string.Join(", ", blocked)}";
         }
 
-        // P1, P2, P4 to P7 and P13 on every tick.
-        internal void AssertEveryTickProperty(string id)
+        // P1 to P7 and P13 on every tick.
+        internal void AssertEveryTickProperty(string id) => AssertEveryTickProperty(id, Observations);
+
+        internal void AssertEveryTickProperty(string id, IReadOnlyList<Observation> observations)
         {
-            foreach (var (o, i) in Observations.Select((o, i) => (o, i)))
+            foreach (var (o, i) in observations.Select((o, i) => (o, i)))
             {
                 var tick = $"{id}, tick {i}";
                 var legs = LegsOf(o);
@@ -242,6 +340,13 @@ public class WalkingPropertyTests(ITestOutputHelper output)
                     var expected = (Transform.FromXyz(legs[legId].GroundPosition) - lean).Xyz;
                     TestObjectFactory.AssertXyzEqual($"{tick}, {legId}: P2", expected, o.Tips[legId], TipTolerance);
                 }
+
+                // P3
+                var margin = SupportArea.Of(GroundedLegs(o).Select(l => legs[l].GroundPosition))
+                    .SignedDistance(Stability.CenterOfMass(lean, Parameters));
+                Assert.True(
+                    margin >= LeastStabilityMargin,
+                    $"{tick}: P3, the centre of mass is {margin.Centimeters:F2} cm inside the support.");
 
                 // P4
                 foreach (var (a, b) in Neighbours)
@@ -271,7 +376,7 @@ public class WalkingPropertyTests(ITestOutputHelper output)
                 if (i == 0)
                     continue;
 
-                var previous = Observations[i - 1];
+                var previous = observations[i - 1];
 
                 // P1
                 var bothTicks = GroundedLegs(o).Intersect(GroundedLegs(previous)).ToList();
@@ -298,6 +403,32 @@ public class WalkingPropertyTests(ITestOutputHelper output)
                         turn <= LargestTurnPerTick,
                         $"{tick}: P6, a joint of {legId} turned {turn.Revolutions:F4} rev in one tick.");
                 }
+            }
+        }
+
+        // P8: over every window after the ramp up, the body keeps up at least a share of the commanded twist, along
+        // each of its walking and turning parts.
+        internal void AssertTheBodyKeepsUp(string id, Twist commanded, IReadOnlyList<Observation> observations)
+        {
+            var window = (int)(KeptShareWindow / Tick);
+            var walking = Math.Pow(commanded.Xyz.X.MetersPerSecond, 2) + Math.Pow(commanded.Xyz.Y.MetersPerSecond, 2);
+            var turning = commanded.Rpy.Y.RadiansPerSecond;
+            for (var start = (int)(RampUp / Tick); start + window <= observations.Count; start++)
+            {
+                var achieved = observations.Skip(start).Take(window).Select(o => o.Status.AchievedTwist).ToList();
+                var x = achieved.Average(t => t.Xyz.X.MetersPerSecond);
+                var y = achieved.Average(t => t.Xyz.Y.MetersPerSecond);
+                var yaw = achieved.Average(t => t.Rpy.Y.RadiansPerSecond);
+                if (walking > 0)
+                {
+                    var share = (x * commanded.Xyz.X.MetersPerSecond + y * commanded.Xyz.Y.MetersPerSecond) / walking;
+                    Assert.True(share >= LeastKeptShare, $"{id}, ticks {start} on: P8, walked {share:P0} of the twist.");
+                }
+
+                if (turning != 0)
+                    Assert.True(
+                        yaw / turning >= LeastKeptShare,
+                        $"{id}, ticks {start} on: P8, turned {yaw / turning:P0} of the twist.");
             }
         }
 

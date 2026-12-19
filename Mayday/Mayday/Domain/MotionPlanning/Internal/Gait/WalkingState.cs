@@ -4,23 +4,30 @@ namespace Mayday.Domain.MotionPlanning.Internal.Gait;
 
 /// <summary>
 /// Everything the walking core carries from one tick to the next: per leg, a grounded foot or a swing, with the
-/// leg's last commanded posture; the twist ramp; and the applied lean. Immutable.
+/// leg's last commanded posture; the twist ramp; the applied lean; and the share of the commanded twist the body may
+/// move at. Immutable.
 /// </summary>
 /// <param name="Legs">Each leg's state.</param>
 /// <param name="Ramp">The twist ramp, whose twist is the body's achieved twist.</param>
 /// <param name="AppliedLean">The lean sent on the last tick: the thorax's pose in the ground frame.</param>
-public sealed record WalkingState(MaydayStructureSet<LegState> Legs, TwistRamp Ramp, Transform AppliedLean)
+/// <param name="BodySpeedFactor">
+/// The share of the commanded twist, from 0 to 1, the next tick ramps toward, as the last tick's feet allowed.
+/// </param>
+public sealed record WalkingState(
+    MaydayStructureSet<LegState> Legs, TwistRamp Ramp, Transform AppliedLean, double BodySpeedFactor)
 {
     /// <summary>
     /// Every foot grounded at its ground-frame position, with its leg's last commanded posture; the ramp at rest at
-    /// zero twist; the given lean applied.
+    /// zero twist; the given lean applied; a body-speed factor of zero, so the first tick ramps toward no twist while
+    /// it works out how far the feet allow.
     /// </summary>
     public static WalkingState AllGrounded(
         MaydayStructureSet<Xyz> groundPositions, MaydayStructureSet<MaydayLegPosture> postures, Transform lean) =>
         new(
             groundPositions.CombineWith(postures, LegState (p, posture) => new GroundedLeg(p, posture)),
             TwistRamp.AtRest,
-            lean);
+            lean,
+            BodySpeedFactor: 0);
 
     /// <summary>This state with the leg <paramref name="legId"/> replaced by <paramref name="leg"/>.</summary>
     public WalkingState WithLeg(MaydayLegId legId, LegState leg)
