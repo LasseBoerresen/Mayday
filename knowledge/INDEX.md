@@ -70,6 +70,9 @@ Start here before significant work. Read [CLAUDE.md](../CLAUDE.md), the affected
 
 ## Frequently Used Findings
 
+- [StandingWide puts the tips outside the hard regions](findings/standing-wide-outside-hard-regions.md)
+- [Building the leg regions takes about 12 s](findings/leg-regions-build-time.md)
+- [The coverage ratchet pairs lines by diff alignment](findings/coverage-ratchet-pairs-lines-by-diff-alignment.md)
 - [Each leg has room to step about 9 cm in every direction on the default map](findings/leg-step-room.md)
 - [Lean reach budget: 0.033 rev and 3.1 cm, set by the posture map](findings/lean-reach-budget.md)
 - [MaydayDomain referenced Dynamixel (resolved)](findings/mayday-domain-hardware-reference.md)
@@ -94,6 +97,7 @@ Start here before significant work. Read [CLAUDE.md](../CLAUDE.md), the affected
 
 ## Recently Completed Tasks
 
+- [The tracking planner steps (MAY-121 Step 5c)](task-summaries/may-121-step5c-tracking-planner.md)
 - [Design how Mayday walks at the commanded twist (MAY-121)](task-summaries/may-121-reactive-stepping-design.md)
 - [C# coverage ratchet against the merge-base (MAY-60)](task-summaries/may-60-coverage-ratchet.md)
 - [Mayday tilts its thorax within a reach budget (MAY-111)](task-summaries/may-111-thorax-tilt.md)

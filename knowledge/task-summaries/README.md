@@ -4,6 +4,7 @@ For significant completed work, use [the task summary template](../../templates/
 
 ## Entries
 
+- [The tracking planner steps (MAY-121 Step 5c)](may-121-step5c-tracking-planner.md)
 - [Design how Mayday walks at the commanded twist (MAY-121)](may-121-reactive-stepping-design.md)
 - [C# coverage ratchet against the merge-base (MAY-60)](may-60-coverage-ratchet.md)
 - [Mayday tilts its thorax within a reach budget (MAY-111)](may-111-thorax-tilt.md)
