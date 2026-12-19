@@ -40,7 +40,9 @@ public class TerminalPostureBehaviorControllerTests
     // Sets postures on the structure, like DefaultMaydayDirectMotionCommander, and records each leg posture set.
     sealed class PostureRecordingCommander(MaydayStructure structure) : MaydayDirectMotionCommander
     {
-        readonly DefaultMaydayDirectMotionCommander _inner = new(structure);
+        // The planner is never started, so it stays idle.
+        readonly DefaultMaydayDirectMotionCommander _inner =
+            new(structure, MaydayTestObjectMother.CreatePlannerWithDefaultMap(structure, TimeProvider.System));
 
         public List<MaydayLegPosture> LegPostures { get; } = [];
 

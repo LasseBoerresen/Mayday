@@ -51,10 +51,13 @@ Running the effect then builds, in order:
 3. The direct motion commander, the planner and the behavior controller in
    the table below. Each behavior gets only the interfaces it uses: the
    planner, the commander, or the structure as a read-only
-   `MaydayStructureView`. Only the sway robot builds a planner, which gets
-   `ReachBudget.Measured`, so it clamps lean goals to what the default posture
-   map covers, `WalkingParameters.Default`, the map, the joint speed limit
-   `JointLimits.Defaults.SpeedMax` and a 0.5 s goal timeout.
+   `MaydayStructureView`. Every robot builds a `TrackingMaydayMotionPlanner`,
+   because its direct motion commander refuses commands unless the planner is
+   idle; only sway starts it and sets goals. It gets `ReachBudget.Measured`, so
+   it clamps lean goals to what the default posture map covers,
+   `WalkingParameters.Default`, the map, the joint speed limit
+   `JointLimits.Defaults.SpeedMax` and a 0.5 s goal timeout. A planner that is
+   never started never builds its leg regions.
 4. A `MaydayRobot` over the controller and the token source.
 
 The token source belongs to the call, not to a run. Running the same effect a
@@ -63,8 +66,8 @@ holds it (see Invariants), so it does not give a second robot.
 
 | Method | Direct motion commander | Planner | Behavior controller | Called by |
 |---|---|---|---|---|
-| `CreateWithTerminalPostureBehaviorController(Terminal, TimeProvider)` | `DefaultMaydayDirectMotionCommander` | None | `TerminalPostureBehaviorController`, reading commands from the `Terminal` and printing tip positions from the structure | Tests only |
-| `CreateWithBabyLegsBehaviorController(TimeProvider)` | `StepByStepLearningMaydayDirectMotionCommander` with `InverseLegKinematicsNeuralNetwortTensorflowNetImpl` | None | `BabyLegsBehaviorController` | `Main` (`Train`), tests |
+| `CreateWithTerminalPostureBehaviorController(Terminal, TimeProvider)` | `DefaultMaydayDirectMotionCommander` | `TrackingMaydayMotionPlanner`, never started | `TerminalPostureBehaviorController`, reading commands from the `Terminal` and printing tip positions from the structure | Tests only |
+| `CreateWithBabyLegsBehaviorController(TimeProvider)` | `StepByStepLearningMaydayDirectMotionCommander` with `InverseLegKinematicsNeuralNetwortTensorflowNetImpl` | `TrackingMaydayMotionPlanner`, never started | `BabyLegsBehaviorController` | `Main` (`Train`), tests |
 | `CreateWithSwayBehavior(TimeProvider)` | `DefaultMaydayDirectMotionCommander` | `TrackingMaydayMotionPlanner` | `SwayBehaviorController` | `Program.cs` (`Run`), tests |
 
 The behaviors are described in [Mayday.Behaviors](../Behaviors/README.md).

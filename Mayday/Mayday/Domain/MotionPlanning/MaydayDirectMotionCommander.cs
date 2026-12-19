@@ -7,7 +7,8 @@ namespace Mayday.Domain.MotionPlanning;
 /// Commands Mayday's legs directly, by posture or tip position, bypassing motion planning: no goal is planned and no
 /// reach budget or joint limit is checked beyond what the structure itself does. Used by behaviors that never walk,
 /// such as wake-up, terminal postures and baby-legs, and by tests. Each command sets joint goals that arrive at the
-/// given time; the call returns when the goals are set, unless an implementation says it blocks.
+/// given time; the call returns when the goals are set, unless an implementation says it blocks. An implementation
+/// may refuse a command with <see cref="InvalidOperationException"/> while the robot's motion planner owns the legs.
 /// </summary>
 public interface MaydayDirectMotionCommander
 {

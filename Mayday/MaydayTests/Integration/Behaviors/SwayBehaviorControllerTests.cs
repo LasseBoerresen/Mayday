@@ -27,7 +27,7 @@ public class SwayBehaviorControllerTests
         var planner = MaydayTestObjectMother.CreatePlannerWithDefaultMap(structure, TimeProvider.System);
         var controller = new SwayBehaviorController(
             planner,
-            new DefaultMaydayDirectMotionCommander(structure),
+            new DefaultMaydayDirectMotionCommander(structure, planner),
             cts.Token,
             TimeProvider.System,
             new RecordingFatalErrorHandler());
@@ -69,9 +69,10 @@ public class SwayBehaviorControllerTests
         // Given
         var structure = MaydayTestObjectMother.CreateEchoStructureWithDefaultMap();
         var planner = new Mock<MaydayMotionPlanner>();
+        planner.Setup(p => p.Status).Returns(MaydayPlannerStatus.Idle);
         var controller = new SwayBehaviorController(
             planner.Object,
-            new DefaultMaydayDirectMotionCommander(structure),
+            new DefaultMaydayDirectMotionCommander(structure, planner.Object),
             CancellationToken.None,
             TimeProvider.System,
             new RecordingFatalErrorHandler());
@@ -94,7 +95,7 @@ public class SwayBehaviorControllerTests
         var planner = MaydayTestObjectMother.CreatePlannerWithDefaultMap(structure, TimeProvider.System);
         var controller = new SwayBehaviorController(
             planner,
-            new DefaultMaydayDirectMotionCommander(structure),
+            new DefaultMaydayDirectMotionCommander(structure, planner),
             cts.Token,
             TimeProvider.System,
             new RecordingFatalErrorHandler());

@@ -202,8 +202,9 @@ wait for `IsIdle`. File: `MaydayPlannerStatus.cs`.
 
 The interface behaviors that never walk (wake-up, terminal postures,
 baby-legs) and tests use to command the legs directly, by posture or tip
-position. It plans nothing and checks no reach budget. File:
-`MaydayDirectMotionCommander.cs`.
+position. It plans nothing and checks no reach budget. An implementation may
+refuse a command with `InvalidOperationException` while the planner owns the
+legs. File: `MaydayDirectMotionCommander.cs`.
 
 | Member | What it does |
 |---|---|
@@ -214,8 +215,11 @@ position. It plans nothing and checks no reach budget. File:
 #### `DefaultMaydayDirectMotionCommander`
 
 Passes each command straight to a `MaydayStructure`, which it holds as the
-protected `Structure`. Constructed from the structure. File:
-`DefaultMaydayDirectMotionCommander.cs`.
+protected `Structure`, while the robot's planner is idle: every command first
+calls the protected `EnsurePlannerIsIdle`, which throws
+`InvalidOperationException` unless `planner.Status.IsIdle`, and then leaves the
+legs alone. Constructed from the structure and the robot's
+`MaydayMotionPlanner`. File: `DefaultMaydayDirectMotionCommander.cs`.
 
 | Member | What it does |
 |---|---|
@@ -227,11 +231,13 @@ protected `Structure`. Constructed from the structure. File:
 #### `StepByStepLearningMaydayDirectMotionCommander`
 
 An experiment: a `DefaultMaydayDirectMotionCommander` that moves tips with
-postures predicted by a neural network. Constructed from a `MaydayStructure`
-and an `InverseLegKinematicsNeuralNetwork`. File:
+postures predicted by a neural network. Constructed from a `MaydayStructure`,
+the robot's `MaydayMotionPlanner` and an `InverseLegKinematicsNeuralNetwork`.
+File:
 `StepByStepLearningMaydayDirectMotionCommander.cs`.
 
-`MoveTipPositions` is its one override. For each leg it:
+`MoveTipPositions` is its one override. Unless the planner is idle it throws
+`InvalidOperationException`; otherwise, for each leg it:
 
 1. Builds an `InverseLegKinematicsInput` from the current tip position, the
    requested offset and the current posture.
@@ -325,7 +331,7 @@ Behavior chooses goals; planning transforms them without owning native port acce
 
 ## Invariants
 
-Goals must respect leg reachability, joint limits, and units. Ensuring this is a core responsibility of motion planning, not of the behavior layer: behavior decides the desired motion, planning decides how to execute it. Today `TrackingMaydayMotionPlanner` enforces the reach budget for the lean of goals set through `Goal`, keeps every swing inside its leg's hard region and plans swings within the joint speed limit; direct commands (`MaydayDirectMotionCommander`'s `SetPosture`, `SetTipPositionsForLegs`) are not checked, and neither are joint limits (see Limitations and planned work).
+Goals must respect leg reachability, joint limits, and units. Ensuring this is a core responsibility of motion planning, not of the behavior layer: behavior decides the desired motion, planning decides how to execute it. Today `TrackingMaydayMotionPlanner` enforces the reach budget for the lean of goals set through `Goal`, keeps every swing inside its leg's hard region and plans swings within the joint speed limit; direct commands (`MaydayDirectMotionCommander`'s `SetPosture`, `SetTipPositionsForLegs`) are refused while the planner is not idle but otherwise not checked, and neither are joint limits (see Limitations and planned work).
 
 `Stance` assumes flat ground at z = 0 in the ground frame and fixes the
 footprint layout in the thorax frame, not relative to the coxa mounts, so

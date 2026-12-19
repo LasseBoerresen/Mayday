@@ -13,19 +13,23 @@ namespace Mayday.Domain.MotionPlanning;
 /// postures a neural network predicts. <see cref="MoveTipPositions"/> blocks until the move should have settled.
 /// </summary>
 /// <param name="structure">The structure the commands move.</param>
+/// <param name="planner">The robot's planner, which must be idle for a command to move the structure.</param>
 /// <param name="neuralNetwork">Predicts the posture that moves a tip from where it is to where it should go.</param>
 public class StepByStepLearningMaydayDirectMotionCommander(
         MaydayStructure structure,
+        MaydayMotionPlanner planner,
         InverseLegKinematicsNeuralNetwork neuralNetwork)
-    : DefaultMaydayDirectMotionCommander(structure)
+    : DefaultMaydayDirectMotionCommander(structure, planner)
 {
 
     /// <summary>
     /// Moves each tip by its offset with the postures the network predicts, then blocks the calling thread for 1 s
     /// while the legs settle. The network is not trained yet: the measured errors are computed and discarded.
     /// </summary>
+    /// <exception cref="InvalidOperationException">The planner is not idle.</exception>
     public override void MoveTipPositions(Timed<MaydayStructureSet<Xyz>> tipDeltasTimed)
     {
+        EnsurePlannerIsIdle();
         var inputsTimed = tipDeltasTimed.Map(tipDeltas => tipDeltas.Map(CreateInput));
         var expectedPositions = inputsTimed.Target.Map(i=> i.EndXyz);
         

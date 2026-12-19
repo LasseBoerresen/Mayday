@@ -43,7 +43,9 @@ public class MaydayLegTests
 
     static readonly MaydayStructure structure = new MaydayStructureFactory(legFactory).CreateDefault();
     
-    static readonly MaydayDirectMotionCommander DirectMotionCommander = new DefaultMaydayDirectMotionCommander(structure);
+    // Never started, so always idle.
+    static readonly MaydayDirectMotionCommander DirectMotionCommander = new DefaultMaydayDirectMotionCommander(
+        structure, TestObjectMother.CreatePlannerWithDefaultMap(structure, TimeProvider));
     
     public static TheoryData<string, LinkName, Transform>
         DataFor_GivenLegWithJointsAtZero_WhenGetLinkTransform_ThenReturnsExpected()
