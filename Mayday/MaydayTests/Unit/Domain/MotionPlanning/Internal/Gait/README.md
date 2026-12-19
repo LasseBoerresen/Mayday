@@ -41,6 +41,13 @@ sideways and up (comment in the class); one 50 ms tick per call.
 | `GivenBodyWalkingForward_WhenMarginOverSwing_ThenIsTheSmallestAlongIt` (theory) | The margin over a swing is its smallest sample. |
 | `GivenLeanShiftedTowardAnEdge_WhenMarginOverSwing_ThenTheMarginShrinksByTheShift` | The lean moves the centre of mass. |
 
+### `BodySpeedLimitTests`
+
+| Test | What it checks |
+|---|---|
+| `GivenGroundedLegs_WhenFor_ThenTheLegWithTheLeastRoomSetsTheFactor` (theory) | The factor formula, its clamps, non-drifting legs and the limiting leg. |
+| `GivenDefaultParameters_WhenBrakingAllowance_ThenIsWhatTheFarthestFootMovesWhileBraking` | About 1.5 cm by default. |
+
 ### `MinimumJerkTests`
 
 | Test | What it checks |
