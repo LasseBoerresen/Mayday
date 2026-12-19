@@ -147,6 +147,7 @@ How the applied lean moves toward the goal's lean. File: `LeanLimiter.cs`.
 
 | Member | What it does |
 |---|---|
+| `Next(applied, goal, arrivesIn, dt, legs, nextToLift, regions, parameters, sampleInterval)` | The lean after one tick and whether it was held: `Step`'s lean, applied only if at it every grounded foot and every remaining swing sample lies in its leg's hard region, and the centre of mass stays `StabilityMargin` inside the grounded feet less `nextToLift` (the most urgent grounded leg), or moves farther inside it than now. Makes no posture lookups. |
 | `Step(applied, goal, arrivesIn, dt, parameters)` | One tick along the straight path, in position and rotation, that reaches the goal when it is due, at most `LeanShiftRate` and `LeanRotationRate` allow; the goal itself once it is due. |
 
 ### `SupportArea`, `Stability`

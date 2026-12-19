@@ -31,6 +31,20 @@ sideways and up (comment in the class); one 50 ms tick per call.
 | `GivenAFootAwayFromHome_WhenTheGoalLeans_ThenTheLeanIsHeld` | The lean waits for the feet. |
 | `GivenStanding_WhenNext_ThenEachLegKeepsThePostureTheReachGivesItsTarget` | Each leg's last commanded posture is the lookup of its target. |
 
+### `LeanLimiterTests`
+
+On `Base/GaitReach`'s regions, every foot on its footprint.
+
+| Test | What it checks |
+|---|---|
+| `GivenStandingOnTheFootprints_WhenNext_ThenTakesTheStepTowardTheGoal` | Nothing holds the step. |
+| `GivenNothingLimits_WhenTickedUntilTheGoalIsDue_ThenArrivesAtTheGoalAtItsArrivalTime` | Arrival on time. |
+| `GivenTheLeanAtItsGoal_WhenNext_ThenStaysAndIsNotHeld` | No step is not a hold. |
+| `GivenFootAtTheEdgeOfItsHardRegion_WhenTheLeanMovesItOut_ThenTheLeanIsHeld` (theory) | Held when a step takes a grounded foot or a swing sample out of its hard region; a step inward is applied. |
+| `GivenMarginJustMetWithoutNextLegToLift_WhenLeanShifts_ThenOnlyAShiftTowardItsGapIsHeld` (theory) | The stability hold, without the next leg to lift. |
+| `GivenMarginAlreadyShortWithoutNextLegToLift_WhenLeanShifts_ThenOnlyAShiftTowardItsGapIsHeld` (theory) | A lean already short of the margin may still move away from the edge. |
+| `GivenTheMarginJustMetWithAllFeet_WhenTheLeanShiftsAndNoLegIsNextToLift_ThenItIsApplied` | Without a next leg every foot counts. |
+
 ### `SupportAreaTests`, `StabilityTests`
 
 | Test | What it checks |
