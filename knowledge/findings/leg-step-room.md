@@ -24,7 +24,8 @@ through `LegRegions` coverage, which answers exactly as the map's `Covers`:
 
 That allows steps of about 18 cm in any direction before margins, and from
 each disc centre the soft region leaves at least 5 cm of travel along every
-heading. The holes of the old map cost about 3 cm of radius, and the old discs
+heading. Since MAY-121 Step 5a (2026-12-19) the footprints stand at these disc
+centres (`Stance`); "today's footprint" in the tables is the old 22 cm circle. The holes of the old map cost about 3 cm of radius, and the old discs
 sat 3–4 cm nearer the body.
 
 On the map built at 1/64 rev joint steps (2026-12-13), which had holes:
@@ -56,8 +57,9 @@ Other observations from the same measurement:
   5.5 cm at 8 cm.
 
 The ground-plane room is larger than the [lean reach budget](lean-reach-budget.md)
-(a 3.10 cm shift) suggests: that budget is set where a diagonal or vertical
-body move first leaves the map, not by room on the ground.
+suggests (a 3.10 cm shift edge on the 1/64 rev map; 4.70 cm, T0 = 3.1 cm, at
+the coverage-centred footprints): that budget is set where a diagonal or
+vertical body move first leaves a hard region, not by room on the ground.
 
 ## Why It Matters
 

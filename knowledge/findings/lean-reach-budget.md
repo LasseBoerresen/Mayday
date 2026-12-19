@@ -1,6 +1,25 @@
-# Finding: Mayday's lean reach budget is 0.036 rev and 1.5 cm, set by the posture map
+# Finding: Mayday's lean reach budget is 0.033 rev and 3.1 cm, set by the posture map
 
 ## Description
+
+On the hole-free map (1/192 rev joint steps), with the feet at each leg's
+coverage centre (`Stance`, 26.75 cm stance width) and the tips required to
+stay in their `LegRegions` hard region (coverage less its outer layer of
+cells), measured 2026-12-19:
+
+| Limit | Smallest found | Direction | Budget (less one map cell, rounded down) |
+|---|---|---|---|
+| Rotation | 0.0426 rev | about the yaw axis | R0 = 0.033 rev |
+| Shift | 4.70 cm | along (±1, ±1, −1)/√3 | T0 = 3.1 cm |
+
+One map cell is about 0.0089 rev at the farthest tip now. The lowest leg mount
+sits 4.90 cm above the ground within the budget. On the same map
+with the old 22 cm circle, the hard-region criterion left only 1.35 cm of
+shift (along (±1, 0, −1)/√2, the back legs first), less than one cell of
+margin: moving the feet out is what makes room to lean.
+
+The rest of this section describes the first measurement (2026-12-01): the
+1/64 rev map, the 22 cm circle, and plain map coverage as the criterion.
 
 How far Mayday's thorax can lean from standing still is limited by what the
 default posture map covers, not by the joints. Leaning the body moves each
@@ -35,11 +54,15 @@ over such a hole, so the measurement scans outward in steps of 0.0003 rev and
 - The budget belongs to the map, the leg geometry and the default stance:
   changing any of them can shrink it. `ReachSweepTests` fails when the
   measured budget is no longer covered.
-- Both limits are set along (0, −1, −1)/√2, where the map ends first; that is
-  the direction to extend the map in for more reach.
+- Rotation is limited about the yaw axis and shift along (±1, ±1, −1)/√3
+  (down and toward a corner leg), where a hard region ends first; that is
+  where more reach would help. On the 1/64 rev map with the 22 cm circle both
+  limits were set along (0, −1, −1)/√2.
 
 ## Evidence
 
+- Re-measured 2026-12-19 by the same test, its criterion changed to the hard
+  region (MAY-121 Step 5a); values in `ReachBudget.Measured`'s comment.
 - Measured 2026-12-01 by
   `GivenDefaultMap_WhenSearchingTheLargestRotationAndShiftAlone_ThenMeasuredBudgetKeepsAMarginBelowThem`
   in [ReachSweepTests](../../Mayday/MaydayTests/Integration/Domain/MotionPlanning/README.md):
