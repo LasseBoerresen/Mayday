@@ -87,7 +87,7 @@ public class SwayBehaviorControllerTests
     }
 
     [Fact]
-    public async Task GivenSwaySettingGoals_WhenStopAsync_ThenCompletesAtOnceClearsTheGoalAndStartReturns()
+    public async Task GivenSwaySettingGoals_WhenStopAsync_ThenClearsTheGoalCompletesOnceThePlannerIsIdleAndStartReturns()
     {
         // Given
         using CancellationTokenSource cts = new();
@@ -104,10 +104,12 @@ public class SwayBehaviorControllerTests
 
         // When
         var stopTask = controller.StopAsync(CancellationToken.None);
+        var goalClearedAtOnce = planner.Goal.IsNone;
+        await stopTask.WaitAsync(MaxWait);
 
         // Then
-        Assert.True(stopTask.IsCompletedSuccessfully);
-        Assert.True(planner.Goal.IsNone);
+        Assert.True(goalClearedAtOnce);
+        Assert.True(planner.Status.IsIdle);
         // The sway loop sees its cancelled token at the end of its 2 s period.
         await startTask.WaitAsync(MaxWait);
         Assert.True(planner.Goal.IsNone);
@@ -115,6 +117,56 @@ public class SwayBehaviorControllerTests
 
         // Ends the planner's loop.
         await cts.CancelAsync();
+    }
+
+    [Fact]
+    public async Task GivenPlannerStillMovingItsFeet_WhenStopAsync_ThenCompletesOnlyOnceThePlannerIsIdle()
+    {
+        // Given
+        var idle = false;
+        var planner = new Mock<MaydayMotionPlanner>();
+        planner.Setup(p => p.Status)
+            .Returns(() => MaydayPlannerStatus.Idle with { IsIdle = Volatile.Read(ref idle) });
+        var controller = new SwayBehaviorController(
+            planner.Object,
+            Mock.Of<MaydayDirectMotionCommander>(),
+            CancellationToken.None,
+            TimeProvider.System,
+            new RecordingFatalErrorHandler());
+
+        // When
+        var stopTask = controller.StopAsync(CancellationToken.None);
+        await Task.Delay(TimeSpan.FromMilliseconds(200));
+        var completedBeforeIdle = stopTask.IsCompleted;
+        Volatile.Write(ref idle, true);
+
+        // Then
+        await stopTask.WaitAsync(MaxWait);
+        Assert.False(completedBeforeIdle);
+        planner.VerifySet(p => p.Goal = Option<Timed<Motion>>.None);
+    }
+
+    [Fact]
+    public async Task GivenPlannerThatNeverTurnsIdle_WhenStopAsyncWithADeadline_ThenCompletesAtTheDeadlineWithoutFailing()
+    {
+        // Given
+        var planner = new Mock<MaydayMotionPlanner>();
+        planner.Setup(p => p.Status).Returns(MaydayPlannerStatus.Idle with { IsIdle = false });
+        var controller = new SwayBehaviorController(
+            planner.Object,
+            Mock.Of<MaydayDirectMotionCommander>(),
+            CancellationToken.None,
+            TimeProvider.System,
+            new RecordingFatalErrorHandler());
+        using CancellationTokenSource deadline = new(TimeSpan.FromMilliseconds(200));
+
+        // When
+        var stopTask = controller.StopAsync(deadline.Token);
+
+        // Then
+        await stopTask.WaitAsync(MaxWait);
+        Assert.True(stopTask.IsCompletedSuccessfully);
+        Assert.True(deadline.IsCancellationRequested);
     }
 
     // Within the posture map's accuracy of about 1 cm, plus rounding across cells.

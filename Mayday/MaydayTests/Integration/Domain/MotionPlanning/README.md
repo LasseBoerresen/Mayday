@@ -66,6 +66,7 @@ under a `FakeTimeProvider`. File: `TrackingMaydayMotionPlannerTests.cs`.
 | `GivenLegsStillOnTheirWay_WhenTick_ThenSendsNothingAndReportsSeedingUntilTheyArrive` | While the legs' commanded goals have not arrived, a tick sends nothing and reports `IsSeeding`; once they have, it sends one set of tips. |
 | `GivenFeetAtTheirFootprints_WhenTickStandingStill_ThenStatusReportsTheGoalAndEveryLegGrounded` | After one tick standing still, the status holds the commanded twist and stance width, an applied lean, a tick duration, and every leg grounded with no swing progress and travel left. |
 | `GivenFeetStandingOutsideTheirHardRegions_WhenTick_ThenSendsThemAnywayAndFlagsThem` | With every tip at `StandingWide`, outside its hard region, a tick still sends the tips where they are and flags every leg `OutsideHardRegion`, blocked by `SwingReach`. |
+| `GivenPlannerWaitingForTheLegs_WhenGoalCleared_ThenIsIdleAtOnce` | Clearing the goal while the planner waits for the legs' commanded goals turns it idle before any tick. |
 | `GivenLegsCommandedToStandTilted_WhenFirstTick_ThenTheAppliedLeanFitsTheirTips` | Seeding fits the lean to the commanded tips of a tilted stance, within 3 mm and 0.005 rev. |
 | `GivenGoalSetAgainBeforeTheTimeout_WhenTicking_ThenTheTimeoutCountsFromTheLastSet` | A walking goal set again just before 0.5 s is not timed out; 0.5 s after the last set it is. |
 

@@ -47,8 +47,8 @@ public class TrackingMaydayMotionPlanner
     readonly WalkingParameters _parameters;
     readonly PostureMapLegReach _reach;
     // Built in the background from Start, or on the first tick with a goal, since it takes seconds; a robot that
-    // never walks never builds it. A tick with a goal waits for it.
-    Task<LegRegions>? _regions;
+    // never walks never builds it. A tick with a goal waits for it, outside the lock.
+    readonly Lazy<Task<LegRegions>> _regions;
     readonly RotationalSpeed _jointSpeedLimit;
     readonly TimeSpan _goalTimeout;
 
@@ -85,11 +85,12 @@ public class TrackingMaydayMotionPlanner
         _structure = structure;
         _timeProvider = timeProvider;
         _fatalErrorHandler = fatalErrorHandler;
-        _reachBudget = reachBudget;
         _parameters = parameters;
         _reach = new PostureMapLegReach(leftLegMap);
+        _regions = new Lazy<Task<LegRegions>>(() => Task.Run(() => LegRegions.For(_reach)));
         _jointSpeedLimit = jointSpeedLimit;
         _goalTimeout = goalTimeout;
+        _reachBudget = reachBudget;
     }
 
     /// <summary>
@@ -98,8 +99,8 @@ public class TrackingMaydayMotionPlanner
     /// so the value read back may differ from the value set. A goal within budget reads back as the same instance.
     /// Setting a goal records when it was set, for the goal timeout, replaces <see cref="Plan"/> with one that holds
     /// it, clears <see cref="MaydayPlannerStatus.IsIdle"/> at once, and writes a line to the console when the goal was
-    /// clamped; setting <c>None</c> clears the goal and the plan, and the planner turns idle once the feet are down
-    /// and the body at rest.
+    /// clamped; setting <c>None</c> clears the goal and the plan, and the planner turns idle at once if it has not
+    /// taken over yet, or else once the feet are down and the body at rest.
     /// </summary>
     public Option<Timed<Motion>> Goal
     {
@@ -117,6 +118,8 @@ public class TrackingMaydayMotionPlanner
                 Plan = _goal.Map(MotionPlan<Motion> (tg) => new LinearStepsMotionPlan<Motion>([tg]));
                 if (_goal.IsSome)
                     _status = _status with { IsIdle = false };
+                else if (_walking is null)
+                    _status = _status with { IsIdle = true, IsSeeding = false };
             }
         }
     }
@@ -134,8 +137,7 @@ public class TrackingMaydayMotionPlanner
     /// </summary>
     public void Start(CancellationToken ct)
     {
-        lock (_lock)
-            _regions ??= BuildRegions();
+        _ = _regions.Value;
 
         PeriodicScheduler periodicScheduler = new(_timeProvider, _fatalErrorHandler);
         _trackingTask = periodicScheduler.RunAsync(
@@ -152,17 +154,23 @@ public class TrackingMaydayMotionPlanner
     /// </summary>
     public void TickOnce()
     {
+        if (_status.IsIdle && Goal.IsNone)
+            return;
+
+        // Outside the lock, so a goal can be set or cleared while the regions are still being worked out.
+        var regions = _regions.Value.GetAwaiter().GetResult();
+
         lock (_lock)
         {
+            // The goal was cleared while this tick waited for the regions, which made the planner idle.
+            if (_walking is null && _goal.IsNone) return;
+
             var now = _timeProvider.GetUtcNow();
             var stopwatch = Stopwatch.StartNew();
 
             TimeSpan dt;
             if (_walking is null)
             {
-                if (_goal.IsNone)
-                    return;
-
                 var commandedTips = _structure.GetCommandedTipPositions();
                 if (commandedTips.ArrivalTime > now)
                 {
@@ -188,7 +196,7 @@ public class TrackingMaydayMotionPlanner
                 g.ArrivalTime - now,
                 g.Target.StanceRadius));
             var result = WalkingCore.Next(
-                _walking, walkingGoal, dt, _parameters, Regions(), _reach, _jointSpeedLimit);
+                _walking, walkingGoal, dt, _parameters, regions, _reach, _jointSpeedLimit);
 
             _structure.MoveTipsTo(new Timed<MaydayStructureSet<Xyz>>(now + Tick, now, result.ThoraxFrameTargets));
             LogTargetsOutsideTheirHardRegion(result.Status);
@@ -253,9 +261,4 @@ public class TrackingMaydayMotionPlanner
 
         return goal.Map(_ => clamp.Motion);
     }
-
-    Task<LegRegions> BuildRegions() => Task.Run(() => LegRegions.For(_reach));
-
-    // Called under the lock.
-    LegRegions Regions() => (_regions ??= BuildRegions()).GetAwaiter().GetResult();
 }
