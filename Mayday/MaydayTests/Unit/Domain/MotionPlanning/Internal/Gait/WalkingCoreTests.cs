@@ -4,6 +4,7 @@ using Mayday.Domain;
 using Mayday.Domain.Components;
 using Mayday.Domain.MotionPlanning;
 using Mayday.Domain.MotionPlanning.Internal.Gait;
+using MaydayTests.Unit.Domain.MotionPlanning.Internal.Gait.Base;
 using RobotDomain.Geometry;
 using TestSupport;
 using UnitsNet;
@@ -23,7 +24,7 @@ public class WalkingCoreTests
 
     // Every leg reaches a box in its own frame that holds its footprint with room to step (comment on GaitReach).
     static readonly GaitReach Reach = new();
-    static readonly LegRegions Regions = LegRegions.Build(Reach);
+    static readonly LegRegions Regions = GaitReach.Regions;
 
     // Fast enough that no swing in these tests needs lengthening.
     static readonly RotationalSpeed FastJoints = RotationalSpeed.FromRevolutionsPerSecond(10);
@@ -36,6 +37,35 @@ public class WalkingCoreTests
 
     static Twist Turning(double revolutionsPerSecond) =>
         new(XyzSpeed.Zero, new RpySpeed(RotationalSpeed.Zero, RotationalSpeed.Zero, RotationalSpeed.FromRevolutionsPerSecond(revolutionsPerSecond)));
+
+    static Twist TwistOf(double xCmPerS, double yCmPerS, double yawRevPerS) =>
+        new(
+            new XyzSpeed(Speed.FromCentimetersPerSecond(xCmPerS), Speed.FromCentimetersPerSecond(yCmPerS), Speed.Zero),
+            new RpySpeed(RotationalSpeed.Zero, RotationalSpeed.Zero, RotationalSpeed.FromRevolutionsPerSecond(yawRevPerS)));
+
+    // Around the body from the front-left; each leg's neighbours are beside it, the first and last included.
+    static readonly MaydayLegId[] Ring =
+    [
+        MaydayLegId.LeftFront, MaydayLegId.LeftCenter, MaydayLegId.LeftBack,
+        MaydayLegId.RightBack, MaydayLegId.RightCenter, MaydayLegId.RightFront,
+    ];
+
+    static void AssertTwistEqual(Twist expected, Twist actual)
+    {
+        Assert.Equal(expected.Xyz.X.MetersPerSecond, actual.Xyz.X.MetersPerSecond, 1e-9);
+        Assert.Equal(expected.Xyz.Y.MetersPerSecond, actual.Xyz.Y.MetersPerSecond, 1e-9);
+        Assert.Equal(expected.Rpy.Y.RadiansPerSecond, actual.Rpy.Y.RadiansPerSecond, 1e-9);
+    }
+
+    static WalkingParameters WithStabilityMargin(Length margin)
+    {
+        var d = WalkingParameters.Default;
+        return new WalkingParameters(
+            d.LiftHeight, d.VHalf, d.MinimumStep, d.MaxStepLength, d.SettleTolerance, d.SwingToDriftRatio,
+            d.SettleSpeed, d.MinSwingDuration, d.MaxSwingDuration, d.MaxLegsInAir, margin, d.CenterOfMassOffset,
+            d.SoftRegionMargin, d.AverageLinearAcceleration, d.AverageAngularAcceleration, d.MinRampDuration,
+            d.MaxSpeed, d.MaxTurnRate, d.LeanShiftRate, d.LeanRotationRate, d.JointSpeedHeadroom);
+    }
 
     static Option<WalkingGoal> GoalOf(Twist twist, Transform? lean = null, TimeSpan? leanArrivesIn = null) =>
         Some(new WalkingGoal(twist, lean ?? StandingLean, leanArrivesIn ?? TimeSpan.FromSeconds(2), Stance.DefaultStanceRadius));
@@ -103,35 +133,64 @@ public class WalkingCoreTests
         Assert.Equal(6, result.Status.PostureLookups);
     }
 
-    public record DriftCapInput(TestId Id, Twist Goal, bool ClampedExpected)
+    public record CapInput(TestId Id, Twist Goal, Twist TargetExpected, bool ClampedExpected)
     {
         public override string ToString() => Id;
     }
 
-    public static TheoryData<DriftCapInput> DataFor_GivenGoal_WhenRampedUp_ThenNoFootprintDriftsFasterThanTheCap() =>
+    // Default caps: 5 cm/s and 0.03 rev/s.
+    public static TheoryData<CapInput> DataFor_GivenGoal_WhenRampedUp_ThenTheTwistIsCappedKeepingItsDirectionAndCurvature() =>
     [
-        new("slow forward is kept", Forward(0.5), ClampedExpected: false),
-        new("fast forward is scaled down", Forward(5), ClampedExpected: true),
-        new("fast turn is scaled down", Turning(0.05), ClampedExpected: true),
+        new("within the caps: kept", Forward(1.5), Forward(1.5), ClampedExpected: false),
+        new("walking too fast: scaled to the speed cap", Forward(8), Forward(5), ClampedExpected: true),
+        new("sideways too: the speed over both axes", TwistOf(6, 8, 0), TwistOf(3, 4, 0), ClampedExpected: true),
+        new("turning too fast: scaled to the turn cap", Turning(0.05), Turning(0.03), ClampedExpected: true),
+        new("walking and turning: the stricter cap scales both", TwistOf(2, 0, 0.06), TwistOf(1, 0, 0.03), ClampedExpected: true),
     ];
 
     [Theory]
-    [MemberData(nameof(DataFor_GivenGoal_WhenRampedUp_ThenNoFootprintDriftsFasterThanTheCap))]
-    public void GivenGoal_WhenRampedUp_ThenNoFootprintDriftsFasterThanTheCap(DriftCapInput input)
+    [MemberData(nameof(DataFor_GivenGoal_WhenRampedUp_ThenTheTwistIsCappedKeepingItsDirectionAndCurvature))]
+    public void GivenGoal_WhenRampedUp_ThenTheTwistIsCappedKeepingItsDirectionAndCurvature(CapInput input)
     {
-        // Given
+        // Given: standing, with room for every foot to drift at the caps.
         var state = StandingAt();
 
-        // When
-        var last = TickFor(state, GoalOf(input.Goal), TimeSpan.FromSeconds(2)).Last();
+        // When: the first tick after seeding ramps toward no twist while it works out the body-speed factor.
+        var results = TickFor(state, GoalOf(input.Goal), 2 * Dt);
 
         // Then
-        double Fastest(Twist twist) => Footprints.Values.Max(f => GroundMotion.DriftSpeed(f, twist).MetersPerSecond);
-        Assert.Equal(input.ClampedExpected, last.Status.TwistClamped);
-        Assert.Equal(
-            input.ClampedExpected ? WalkingCore.FootDriftCap.MetersPerSecond : Fastest(input.Goal),
-            Fastest(last.Status.AchievedTwist),
-            1e-9);
+        Assert.Equal(Twist.Zero, results[0].State.Ramp.Target);
+        Assert.Equal(1, results[0].Status.BodySpeedFactor);
+        Assert.Equal(input.ClampedExpected, results[1].Status.TwistClamped);
+        AssertTwistEqual(input.TargetExpected, results[1].State.Ramp.Target);
+    }
+
+    [Fact]
+    public void GivenAFootThatCannotLiftNearItsHardRegionsEdge_WhenWalking_ThenTheBodySlowsByItsRoomAndNamesIt()
+    {
+        // Given: the left front foot moved back along its drift until it has under 3 cm to the edge of its hard region,
+        // where it wants to lift but cannot while its neighbour, the left centre leg, swings.
+        var twist = Forward(2);
+        var lean = StandingLean;
+        var offset = Enumerable.Range(0, 200)
+            .Select(mm => -mm / 1000.0)
+            .First(x => Regions.HardTravel(
+                MaydayLegId.LeftFront, Footprints[MaydayLegId.LeftFront] + new Xyz(x, 0, 0), twist, lean).Centimeters < 3);
+        var standing = StandingAt((MaydayLegId.LeftFront, offset, 0));
+        var swing = SwingPath.Between(
+            Footprints[MaydayLegId.LeftCenter], Footprints[MaydayLegId.LeftCenter], TimeSpan.FromSeconds(0.8), Parameters);
+        var state = standing.WithLeg(
+            MaydayLegId.LeftCenter, new SwingingLeg(swing, TimeSpan.Zero, standing.Legs.LC.LastCommandedPosture));
+
+        // When
+        var results = TickFor(state, GoalOf(twist), 2 * Dt);
+
+        // Then
+        var first = results[0].Status;
+        Assert.Equal(Block.Neighbour, first.Legs.LF.BlockedBy);
+        Assert.InRange(first.BodySpeedFactor, 0.01, 0.99);
+        Assert.Equal(Some(MaydayLegId.LeftFront), first.LimitingLeg);
+        AssertTwistEqual(Forward(2 * first.BodySpeedFactor), results[1].State.Ramp.Target);
     }
 
     public record UrgencyInput(
@@ -140,19 +199,19 @@ public class WalkingCoreTests
         public override string ToString() => Id;
     }
 
-    public static TheoryData<UrgencyInput> DataFor_GivenTwoFeetAwayFromHome_WhenNext_ThenTheMoreUrgentLiftsAndTheOtherWaits() =>
+    public static TheoryData<UrgencyInput> DataFor_GivenTwoNeighboursAwayFromHome_WhenNext_ThenTheMoreUrgentLiftsAndTheOtherWaits() =>
     [
         new("the farther first",
-            [(MaydayLegId.LeftFront, 0.015, 0), (MaydayLegId.LeftBack, 0.025, 0)],
-            LiftedExpected: MaydayLegId.LeftBack, BlockedExpected: MaydayLegId.LeftFront),
+            [(MaydayLegId.LeftFront, 0.015, 0), (MaydayLegId.LeftCenter, 0.025, 0)],
+            LiftedExpected: MaydayLegId.LeftCenter, BlockedExpected: MaydayLegId.LeftFront),
         new("on a tie, the first in ring order from the front-left",
-            [(MaydayLegId.RightBack, 0.02, 0), (MaydayLegId.LeftFront, 0.02, 0)],
-            LiftedExpected: MaydayLegId.LeftFront, BlockedExpected: MaydayLegId.RightBack),
+            [(MaydayLegId.RightFront, 0.02, 0), (MaydayLegId.LeftFront, 0.02, 0)],
+            LiftedExpected: MaydayLegId.LeftFront, BlockedExpected: MaydayLegId.RightFront),
     ];
 
     [Theory]
-    [MemberData(nameof(DataFor_GivenTwoFeetAwayFromHome_WhenNext_ThenTheMoreUrgentLiftsAndTheOtherWaits))]
-    public void GivenTwoFeetAwayFromHome_WhenNext_ThenTheMoreUrgentLiftsAndTheOtherWaits(UrgencyInput input)
+    [MemberData(nameof(DataFor_GivenTwoNeighboursAwayFromHome_WhenNext_ThenTheMoreUrgentLiftsAndTheOtherWaits))]
+    public void GivenTwoNeighboursAwayFromHome_WhenNext_ThenTheMoreUrgentLiftsAndTheOtherWaits(UrgencyInput input)
     {
         // Given
         var state = StandingAt(input.Offsets);
@@ -164,12 +223,56 @@ public class WalkingCoreTests
         var lifted = Assert.IsType<SwingingLeg>(result.State.Legs[input.LiftedExpected]);
         Assert.Equal(Footprints[input.LiftedExpected], lifted.Swing.Landing);
         Assert.IsType<GroundedLeg>(result.State.Legs[input.BlockedExpected]);
-        Assert.Equal(Block.LegsInAir, result.Status.Legs[input.BlockedExpected].BlockedBy);
+        Assert.Equal(Block.Neighbour, result.Status.Legs[input.BlockedExpected].BlockedBy);
         Assert.Equal(Phase.Swinging, result.Status.Legs[input.LiftedExpected].Phase);
     }
 
     [Fact]
-    public void GivenEveryFootAwayFromHome_WhenTickingAtZeroTwist_ThenTheyStepHomeOneAtATimeAndStand()
+    public void GivenThreeFeetAwayFromHomeNoTwoNeighbours_WhenNext_ThenTheTwoMostUrgentLiftAndTheThirdWaits()
+    {
+        // Given
+        var state = StandingAt(
+            (MaydayLegId.LeftFront, 0.025, 0), (MaydayLegId.LeftBack, 0.02, 0), (MaydayLegId.RightCenter, 0.015, 0));
+
+        // When
+        var result = Next(state, GoalOf(Twist.Zero));
+
+        // Then
+        Assert.Equal([MaydayLegId.LeftFront, MaydayLegId.LeftBack], SwingingLegs(result.State));
+        Assert.Equal(Block.LegsInAir, result.Status.Legs.RC.BlockedBy);
+    }
+
+    public record StabilityInput(TestId Id, MaydayLegId Away, bool LiftsExpected)
+    {
+        public override string ToString() => Id;
+    }
+
+    // With a 15 cm margin: without a front foot the centre of mass is about 10 cm from the nearest edge, without a
+    // centre foot about 18 cm.
+    public static TheoryData<StabilityInput> DataFor_GivenAFootAwayFromHome_WhenNext_ThenItLiftsOnlyIfTheOthersHoldTheRobotWithTheMargin() =>
+    [
+        new("a front foot: refused", MaydayLegId.LeftFront, LiftsExpected: false),
+        new("a centre foot: lifts", MaydayLegId.LeftCenter, LiftsExpected: true),
+    ];
+
+    [Theory]
+    [MemberData(nameof(DataFor_GivenAFootAwayFromHome_WhenNext_ThenItLiftsOnlyIfTheOthersHoldTheRobotWithTheMargin))]
+    public void GivenAFootAwayFromHome_WhenNext_ThenItLiftsOnlyIfTheOthersHoldTheRobotWithTheMargin(StabilityInput input)
+    {
+        // Given
+        var state = StandingAt((input.Away, 0.02, 0));
+        var parameters = WithStabilityMargin(Length.FromCentimeters(15));
+
+        // When
+        var result = WalkingCore.Next(state, GoalOf(Twist.Zero), Dt, parameters, Regions, Reach, FastJoints);
+
+        // Then
+        Assert.Equal(input.LiftsExpected, result.State.Legs[input.Away] is SwingingLeg);
+        Assert.Equal(input.LiftsExpected ? Block.None : Block.Stability, result.Status.Legs[input.Away].BlockedBy);
+    }
+
+    [Fact]
+    public void GivenEveryFootAwayFromHome_WhenTickingAtZeroTwist_ThenTheyStepHomeAFewAtATimeNeverNeighboursAndStand()
     {
         // Given
         var state = StandingAt(
@@ -180,7 +283,11 @@ public class WalkingCoreTests
         var results = TickFor(state, GoalOf(Twist.Zero), TimeSpan.FromSeconds(10));
 
         // Then
-        Assert.All(results, r => Assert.True(SwingingLegs(r.State).Count() <= WalkingCore.MaxLegsInAir));
+        Assert.All(results, r => Assert.True(SwingingLegs(r.State).Count() <= Parameters.MaxLegsInAir));
+        Assert.All(results, r => Assert.DoesNotContain(
+            Ring.Zip(Ring.Skip(1).Append(Ring[0])),
+            n => r.State.Legs[n.First] is SwingingLeg && r.State.Legs[n.Second] is SwingingLeg));
+        Assert.Contains(results, r => SwingingLegs(r.State).Count() == 2);
         var last = results.Last();
         Assert.All(MaydayLegId.AllLegIds, l =>
         {
@@ -319,16 +426,42 @@ public class WalkingCoreTests
     }
 
     [Fact]
-    public void GivenAFootAwayFromHome_WhenTheGoalLeans_ThenTheLeanIsHeld()
+    public void GivenWalking_WhenTheGoalLeans_ThenTheLeanMovesTowardIt()
     {
-        // Given
-        var state = StandingAt((MaydayLegId.LeftFront, 0.015, 0));
-        var goalLean = StandingLean with { Xyz = StandingLean.Xyz + new Xyz(0.02, 0, 0) };
+        // Given: walking forward at 2 cm/s.
+        var walking = TickFor(StandingAt(), GoalOf(Forward(2)), TimeSpan.FromSeconds(1)).Last().State;
+        var goalLean = StandingLean with { Xyz = StandingLean.Xyz + new Xyz(0.01, 0, 0) };
 
         // When
-        var result = Next(state, GoalOf(Twist.Zero, goalLean));
+        var results = TickFor(walking, GoalOf(Forward(2), goalLean, TimeSpan.FromSeconds(1)), TimeSpan.FromSeconds(3));
+
+        // Then: it moves toward the goal and never past it. It may pause while few feet hold the body, so it need
+        // not arrive.
+        var shifts = results.Select(r => (r.Status.AppliedLean.Xyz.X - StandingLean.Xyz.X).Meters).ToList();
+        Assert.All(shifts.Zip(shifts.Skip(1)), p => Assert.InRange(p.Second, p.First - 1e-9, 0.01 + 1e-9));
+        Assert.True(shifts.Last() > 0.005, $"The lean moved {shifts.Last()} m of the 0.01 m.");
+    }
+
+    [Fact]
+    public void GivenAFootAtTheEdgeOfItsHardRegion_WhenTheGoalLeansItOut_ThenTheLeanIsHeldAndReported()
+    {
+        // Given: the left centre leg faces +y, its foot at the last millimetre of its hard region outward. A lean
+        // toward -y moves it farther out.
+        var offset = Enumerable.Range(0, 200)
+            .Select(mm => mm / 1000.0)
+            .TakeWhile(y => Regions.InHard(
+                MaydayLegId.LeftCenter,
+                InLegFrame(MaydayLegId.LeftCenter, Footprints[MaydayLegId.LeftCenter] + new Xyz(0, y, 0), StandingLean)))
+            .Last();
+        var state = StandingAt((MaydayLegId.LeftCenter, 0, offset));
+        var goalLean = StandingLean with { Xyz = StandingLean.Xyz + new Xyz(0, -0.02, 0) };
+
+        // When: a tick of 0.1 s, in which the 2 cm/s rate moves the lean 2 mm.
+        var result = WalkingCore.Next(
+            state, GoalOf(Twist.Zero, goalLean, TimeSpan.FromSeconds(1)), 2 * Dt, Parameters, Regions, Reach, FastJoints);
 
         // Then
+        Assert.True(result.Status.LeanHeld);
         Assert.Equal(StandingLean, result.Status.AppliedLean);
     }
 
@@ -352,19 +485,5 @@ public class WalkingCoreTests
         public bool Equals(Xyz? a, Xyz? b) => a is not null && b is not null && (a - b).Length.Meters <= tolerance;
 
         public int GetHashCode(Xyz obj) => 0;
-    }
-
-    // Every leg reaches a box in its own frame, from 6 cm to 28 cm out, 12 cm to either side and from 15 cm below
-    // the mount up to it; the footprints stand about 16 cm out and 8 cm below. Its postures turn the coxa and tibia
-    // one revolution per metre the tip moves sideways and up, so a swing turns them in proportion to its speed.
-    sealed class GaitReach : LegReach
-    {
-        public bool Covers(MaydayLegId legId, Xyz legFrameTip) =>
-            legFrameTip.X.Meters is >= 0.06 and <= 0.28
-            && Math.Abs(legFrameTip.Y.Meters) <= 0.12
-            && legFrameTip.Z.Meters is >= -0.15 and <= 0.0;
-
-        public MaydayLegPosture PostureFor(MaydayLegId legId, Xyz legFrameTip, MaydayLegPosture startingPosture) =>
-            MaydayLegPosture.FromRevolutions(legFrameTip.Y.Meters, 0, legFrameTip.Z.Meters);
     }
 }

@@ -67,6 +67,8 @@ under a `FakeTimeProvider`. File: `TrackingMaydayMotionPlannerTests.cs`.
 | `GivenFeetAtTheirFootprints_WhenTickStandingStill_ThenStatusReportsTheGoalAndEveryLegGrounded` | After one tick standing still, the status holds the commanded twist and stance width, an applied lean, a tick duration, and every leg grounded with no swing progress and travel left. |
 | `GivenFeetStandingOutsideTheirHardRegions_WhenTick_ThenSendsThemAnywayAndFlagsThem` | With every tip at `StandingWide`, outside its hard region, a tick still sends the tips where they are and flags every leg `OutsideHardRegion`, blocked by `SwingReach`. |
 | `GivenPlannerWaitingForTheLegs_WhenGoalCleared_ThenIsIdleAtOnce` | Clearing the goal while the planner waits for the legs' commanded goals turns it idle before any tick. |
+| `GivenFeetStandingOutsideTheirHardRegions_WhenWalkingAndLeaning_ThenTheBodyStopsAndTheLeanIsHeld` | With every tip at `StandingWide`, a walking, leaning goal gives a body-speed factor of 0, `LimitedBy` `Reach` with a limiting leg, and `LeanHeld`. |
+| `GivenFeetAtTheirFootprintsStandingStill_WhenTick_ThenNothingLimitsTheBodyOrHoldsTheLean` | Standing still on the footprints: factor 1, `LimitedBy` `None`, no limiting leg, lean not held. |
 | `GivenLegsCommandedToStandTilted_WhenFirstTick_ThenTheAppliedLeanFitsTheirTips` | Seeding fits the lean to the commanded tips of a tilted stance, within 3 mm and 0.005 rev. |
 | `GivenGoalSetAgainBeforeTheTimeout_WhenTicking_ThenTheTimeoutCountsFromTheLastSet` | A walking goal set again just before 0.5 s is not timed out; 0.5 s after the last set it is. |
 
@@ -77,21 +79,25 @@ it sends (`RecordingMaydayStructure`), tick by tick under a `FakeTimeProvider`
 (`WalkingGoalRenewer`), from every tip on its footprint, and checks the
 properties of the
 [design's verification plan](../../../../../docs/designs/may-121-reactive-stepping.md)
-that hold without a stability check: P1 (the grounded feet keep their
-distances to 1 µm), P2 (every tip within 1.2 cm of its target), P4 (no
-neighbours swing together), P5 and P7 (every target in its hard region, none
+: P1 (the grounded feet keep their distances to 1 µm), P2 (every tip within
+1.2 cm of its target), P3 (the centre of mass at least 1.5 cm inside the
+grounded feet), P4 (no neighbours swing together), P5 and P7 (every target in its hard region, none
 flagged), P6 (no joint turns faster than the joint speed limit between ticks),
-P9 (no leg lifts again within one swing of landing), P10 (feet home after
+P8 (the body keeps at least half the capped twist over every 2 s window after
+the first second), P9 (no leg lifts again within one swing of landing), P10 (feet home after
 settling), P11 (idle after the goal is cleared), P12 (the goal timeout), P13
 (at most 1,000 lookups a tick) and P14 (the pose). File:
 `WalkingPropertyTests.cs`.
 
 | Test | What it checks |
 |---|---|
-| `GivenStandingRobot_WhenWalkingAMinuteAtTheCap_ThenEveryPropertyHolds` (theory: forward, backward, sideways, turn in place, a mix) | A simulated minute at the twist, capped to 1 cm/s of foot drift, then 8 s at zero twist and 1 s without a goal: P1, P2, P4–P7 and P13 every tick, P9 while walking, P10 at the end of the settling, P11, and that some leg lifted. Prints lifts, distance and the most lookups. |
+| `GivenStandingRobot_WhenWalkingAMinuteAtTheCap_ThenEveryPropertyHolds` (theory: forward, backward, sideways, turn in place, a mix) | A simulated minute at the twist (5 cm/s or 0.03 rev/s, the cap), then 8 s at zero twist and 1 s without a goal: P1–P7 and P13 every tick, P8 and P9 while walking, P10 at the end of the settling, P11, and that some leg lifted. Prints lifts, distance and the most lookups. |
 | `GivenWalkingRobot_WhenTheGoalIsNoLongerRenewed_ThenTheTwistIsZeroWithinTheTimeoutAndARampAndTheLeanIsKept` | P12: walking forward, once the goal stops being renewed the twist is zero after 0.5 s, a ramp and a tick, the status reports the timeout and keeps the goal's lean. |
 | `GivenStandingRobot_WhenWalkingForwardTenSeconds_ThenThePoseIsTheSummedAchievedTwist` | P14: the pose is the summed achieved twist within 1%, without yaw. |
-| `GivenSwaysWakeUp_WhenSwayingAMinuteAtZeroTwist_ThenTheBodyLeansAndEveryPropertyHolds` | Sway's sequence: sitting, `StandingWide` and the footprints through the commander, then a seeded random `SwayStep` lean every 2 s for a simulated minute: P1, P2, P4–P7 and P13 every tick, P10 at the end, and the body shifts more than 1 cm. |
+| `GivenSwaysWakeUp_WhenSwayingAMinuteAtZeroTwist_ThenTheBodyLeansAndEveryPropertyHolds` | Sway's sequence: sitting, `StandingWide` and the footprints through the commander, then a seeded random `SwayStep` lean every 2 s for a simulated minute: P1–P7 and P13 every tick, P10 at the end, and the body shifts more than 1 cm. |
+| `GivenStandingRobot_WhenTheTwistChangesDirectionEverySecond_ThenEveryPropertyHoldsAndTheFeetSettleHome` | Thirty seconds of a twist that changes direction every second, then settling: every per-tick property, and the feet home. |
+| `GivenWalkingRobotWithALegInTheAir_WhenTheGoalIsCleared_ThenItLandsBeforeThePlannerTurnsIdle` | Cleared mid-swing, every tip is on the ground when the planner turns idle, and every per-tick property holds until then. |
+| `GivenWalkingRobot_WhenTheGoalLeansEveryTwoSeconds_ThenTheBodyLeansAndEveryPropertyHolds` | Walking forward at 5 cm/s with a seeded random `SwayStep` lean every 2 s for a minute: every per-tick property, and the body shifts more than 1 cm. |
 
 ### `DefaultMaydayDirectMotionCommanderTests`
 

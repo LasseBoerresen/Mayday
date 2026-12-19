@@ -10,28 +10,20 @@ namespace Mayday.Domain.MotionPlanning.Internal.Gait;
 
 /// <summary>
 /// How Mayday walks, one tick at a time: a pure function of the walking state, the goal and the tick's duration,
-/// with no clock, scheduler or hardware. Each tick it ramps the body's twist toward the goal's, moves the grounded
-/// feet with the ground, lifts a leg whose foot has drifted a whole step or is running out of room, moves swinging
-/// feet along smooth paths, and emits where every tip should be.
+/// with no clock, scheduler or hardware. Each tick it ramps the body's twist toward the goal's, as fast as the feet
+/// allow, moves the grounded feet with the ground, lifts a leg whose foot has drifted a whole step or is running out
+/// of room when the other feet hold the robot up, moves swinging feet along smooth paths, moves the lean toward the
+/// goal's while the feet keep reach and stability, and emits where every tip should be.
 /// </summary>
-/// <remarks>
-/// This version lifts one leg at a time, so five feet always hold the robot, and caps the twist so no foot drifts
-/// faster than <see cref="FootDriftCap"/>, at which one leg at a time keeps up. It has no stability check and does
-/// not slow the body when a foot runs short of room (MAY-121 design, Step 6). The lean moves only while every foot
-/// stands within <see cref="WalkingParameters.SettleTolerance"/> of its footprint and the body is at rest.
-/// </remarks>
 public static class WalkingCore
 {
-    /// <summary>How many legs swing at once in this version: one, so five feet always hold the robot.</summary>
-    public const int MaxLegsInAir = 1;
-
     /// <summary>
     /// The interval swings are checked at, before a lift: the planner's tick, at which their samples are commanded.
     /// </summary>
     public static readonly TimeSpan SampleInterval = TimeSpan.FromMilliseconds(50);
 
     // The tie-break in urgency, and the order of the legs around the body: from front-left, counter-clockwise seen
-    // from above.
+    // from above. Legs next to each other in it, the first and last included, are neighbours.
     static readonly MaydayLegId[] Ring =
     [
         MaydayLegId.LeftFront, MaydayLegId.LeftCenter, MaydayLegId.LeftBack,
@@ -41,13 +33,6 @@ public static class WalkingCore
     // A re-aim moves the landing point at least this far; nearer landing points are kept, so rounding does not
     // re-plan a swing every tick.
     static readonly Length LeastReAim = Length.FromMillimeters(0.1);
-
-    /// <summary>
-    /// The fastest any footprint may drift; the goal's twist is scaled down so that none drifts faster. At this
-    /// speed a step is the 2 cm minimum and a stance lasts about 2 s, so one leg in the air at a time keeps up
-    /// (MAY-121 design, Step 5c).
-    /// </summary>
-    public static readonly Speed FootDriftCap = Speed.FromCentimetersPerSecond(1);
 
     /// <summary>
     /// One tick of walking, <paramref name="dt"/> long: the state at its end, the thorax-frame tip targets for that
@@ -66,12 +51,23 @@ public static class WalkingCore
     /// The fastest a joint may turn; swings are planned within <see cref="WalkingParameters.JointSpeedHeadroom"/> of it.
     /// </param>
     /// <remarks>
-    /// A leg lifts when its foot is a whole step from its landing point, or at least
+    /// <list type="bullet">
+    /// <item><b>Twist.</b> The goal's twist is scaled down to <see cref="WalkingParameters.MaxSpeed"/> and
+    /// <see cref="WalkingParameters.MaxTurnRate"/>, then by the body-speed factor the last tick left, and ramped
+    /// toward.</item>
+    /// <item><b>Lifts.</b> A leg wants to lift when its foot is a whole step from its landing point, or at least
     /// <see cref="WalkingParameters.SettleTolerance"/> from it, or when its remaining travel is shorter than it drifts
     /// during one swing. Legs lift most urgent first: least remaining travel, then farthest from the landing point,
-    /// then in ring order from the front-left. A leg lifts only while fewer than <see cref="MaxLegsInAir"/> legs swing,
-    /// when its whole swing stays in its hard region, and when its swing, lengthened by ticks up to
-    /// <see cref="WalkingParameters.MaxSwingDuration"/> as needed, turns no joint too fast.
+    /// then in ring order from the front-left. A leg lifts only when no neighbour is in the air, fewer than
+    /// <see cref="WalkingParameters.MaxLegsInAir"/> legs swing, its whole swing stays in its hard region, its swing,
+    /// lengthened by ticks up to <see cref="WalkingParameters.MaxSwingDuration"/> as needed, turns no joint too fast,
+    /// and the centre of mass stays <see cref="WalkingParameters.StabilityMargin"/> inside the other grounded feet
+    /// throughout that swing, the body moving at the ramp's target twist.</item>
+    /// <item><b>Body speed.</b> The factor the next tick ramps toward is set by the grounded foot with the least
+    /// travel left to its hard region's edge for its drift (<see cref="BodySpeedLimit"/>).</item>
+    /// <item><b>Lean.</b> One rate-limited step toward the goal's lean, held when it would take a foot out of reach or
+    /// leave the most urgent grounded leg no room to lift (<see cref="LeanLimiter"/>).</item>
+    /// </list>
     /// </remarks>
     public static WalkingTickResult Next(
         WalkingState state,
@@ -85,14 +81,11 @@ public static class WalkingCore
         var tick = new Tick(
             parameters, regions, new CountingLegReach(reach), jointSpeedLimit * parameters.JointSpeedHeadroom.DecimalFractions);
 
-        // Stage 1: ramp the twist toward the goal's, capped so no footprint drifts too fast.
+        // Stage 1: ramp toward the goal's twist, capped, and scaled by what the feet allowed on the last tick.
         var footprints = goal.Map(g => MaydayLegId.AllLegIds.ToDictionary(
             l => l, l => Stance.GetFootprintInGroundFrameFor(l, g.StanceWidth)));
-        var target = goal.Map(g => Planar(g.Twist)).IfNone(Twist.Zero);
-        var (cappedTarget, twistClamped) = footprints.Match(
-            fp => CapFootDrift(target, fp.Values),
-            () => (target, false));
-        var ramp = state.Ramp.Next(cappedTarget, dt, parameters);
+        var (commanded, twistClamped) = Capped(goal.Map(g => Planar(g.Twist)).IfNone(Twist.Zero), parameters);
+        var ramp = state.Ramp.Next(Scaled(commanded, state.BodySpeedFactor), dt, parameters);
         var twist = ramp.Twist;
 
         // Grounded feet ride the ground; swinging feet move on along their paths and land at their ends.
@@ -105,16 +98,29 @@ public static class WalkingCore
                 : Length.Zero);
         var blocked = MaydayLegId.AllLegIds.ToDictionary(l => l, _ => Block.None);
 
-        footprints.IfSome(fp => StepLegs(legs, blocked, remaining, fp, twist, lean, tick));
+        // Stages 2 and 3: each leg's step length and landing point. Then stages 4 to 6.
+        var steps = footprints.Map(fp => MaydayLegId.AllLegIds.ToDictionary(
+            l => l, l => PlanStep(l, fp[l], twist, lean, tick)));
+        steps.IfSome(st => StepLegs(legs, blocked, remaining, st, twist, ramp.Target, lean, tick));
 
-        // The lean moves only while every foot stands at home and the body is at rest.
-        var allHome = footprints.Match(
-            fp => legs.All(l => l.Value is GroundedLeg g
-                && HorizontalDistance(g.Position, fp[l.Key]) <= parameters.SettleTolerance),
-            () => false);
-        var appliedLean = goal
-            .Filter(_ => allHome && ramp.IsAtRest)
-            .Match(g => LeanLimiter.Step(lean, g.Lean, g.LeanArrivesIn, dt, parameters), () => lean);
+        // Stage 7: how fast the feet left on the ground let the body move next tick.
+        var limit = footprints.Match(
+            fp => LimitBodySpeed(legs, fp, commanded, lean, tick),
+            () => BodySpeedLimit.None);
+
+        // Stage 8: one step toward the goal's lean, unless it takes a foot out of reach or leaves no leg room to lift.
+        var (appliedLean, leanHeld) = goal.Match(
+            g => LeanLimiter.Next(
+                lean,
+                g.Lean,
+                g.LeanArrivesIn,
+                dt,
+                legs,
+                steps.Bind(st => NextToLift(legs, remaining, st)),
+                regions,
+                parameters,
+                SampleInterval),
+            () => (lean, false));
 
         var (targets, outside) = Emit(legs, appliedLean, tick);
 
@@ -128,56 +134,88 @@ public static class WalkingCore
             OutsideHardRegion: outside[l]));
 
         return new WalkingTickResult(
-            new WalkingState(MaydayStructureSet<LegState>.FromLegDict(legs), ramp, appliedLean),
+            new WalkingState(MaydayStructureSet<LegState>.FromLegDict(legs), ramp, appliedLean, limit.Factor),
             MaydayStructureSet<Xyz>.FromLegDict(targets),
             new CoreStatus(
                 isIdle,
                 twist,
                 twistClamped,
                 appliedLean,
+                leanHeld,
+                limit.Factor,
+                limit.LimitingLeg,
                 MaydayStructureSet<LegStatus>.FromLegDict(legStatuses),
                 tick.Reach.Lookups));
     }
 
-    // Stages 2 to 6 for a goal with these footprints: plan each leg's step, re-aim the swings in the air, and lift
-    // the legs that want to, most urgent first, while the checks allow. Updates legs and blocked in place.
+    // Stages 4 to 6 for these steps: re-aim the swings in the air, and lift the legs that want to, most urgent
+    // first, while the checks allow. Updates legs and blocked in place.
     static void StepLegs(
         Dictionary<MaydayLegId, LegState> legs,
         Dictionary<MaydayLegId, Block> blocked,
         Dictionary<MaydayLegId, Length> remaining,
-        Dictionary<MaydayLegId, Xyz> footprints,
+        Dictionary<MaydayLegId, StepPlan> steps,
         Twist twist,
+        Twist targetTwist,
         Transform lean,
         Tick tick)
     {
-        // Stages 2 and 3: each leg's step length and landing point.
-        var steps = MaydayLegId.AllLegIds.ToDictionary(l => l, l => PlanStep(l, footprints[l], twist, lean, tick));
-
         // Stage 6, for the feet already in the air: re-aim at a landing point that moved.
         foreach (var (legId, swinging) in Swinging(legs).ToList())
             ReAim(legId, swinging, steps[legId].Landing, lean, tick).IfSome(s => legs[legId] = s);
 
         // Stages 4 and 5.
-        var wanting = Grounded(legs)
-            .Select(g => (g.LegId, g.Leg, Distance: HorizontalDistance(g.Leg.Position, steps[g.LegId].Landing)))
+        var wanting = ByUrgency(Grounded(legs), remaining, steps)
             .Where(g => WantsToLift(g.Leg, g.Distance, steps[g.LegId], remaining[g.LegId], twist, tick.Parameters))
-            .OrderBy(g => remaining[g.LegId])
-            .ThenByDescending(g => g.Distance)
-            .ThenBy(g => System.Array.IndexOf(Ring, g.LegId))
             .ToList();
         foreach (var (legId, grounded, distance) in wanting)
         {
-            if (Swinging(legs).Count() >= MaxLegsInAir)
-            {
-                blocked[legId] = Block.LegsInAir;
-                continue;
-            }
-
-            var (lifted, block) = Lift(legId, grounded, distance, steps[legId].Landing, twist, lean, tick);
+            var (lifted, block) = Lift(
+                legId, grounded, distance, steps[legId].Landing, twist, targetTwist, lean, legs, tick);
             if (lifted is not null)
                 legs[legId] = lifted;
             blocked[legId] = block;
         }
+    }
+
+    // Most urgent first: least remaining travel, then farthest from the landing point, then in ring order.
+    static IEnumerable<(MaydayLegId LegId, GroundedLeg Leg, Length Distance)> ByUrgency(
+        IEnumerable<(MaydayLegId LegId, GroundedLeg Leg)> grounded,
+        Dictionary<MaydayLegId, Length> remaining,
+        Dictionary<MaydayLegId, StepPlan> steps) =>
+        grounded
+            .Select(g => (g.LegId, g.Leg, Distance: HorizontalDistance(g.Leg.Position, steps[g.LegId].Landing)))
+            .OrderBy(g => remaining[g.LegId])
+            .ThenByDescending(g => g.Distance)
+            .ThenBy(g => System.Array.IndexOf(Ring, g.LegId));
+
+    // The grounded leg the lean must leave room to lift: the most urgent one.
+    static Option<MaydayLegId> NextToLift(
+        Dictionary<MaydayLegId, LegState> legs,
+        Dictionary<MaydayLegId, Length> remaining,
+        Dictionary<MaydayLegId, StepPlan> steps) =>
+        ByUrgency(Grounded(legs), remaining, steps)
+            .Select(g => Some(g.LegId))
+            .DefaultIfEmpty(None)
+            .First();
+
+    // Stage 7, over the legs grounded after this tick's lifts, at the capped commanded twist.
+    static BodySpeedLimit LimitBodySpeed(
+        Dictionary<MaydayLegId, LegState> legs,
+        Dictionary<MaydayLegId, Xyz> footprints,
+        Twist commanded,
+        Transform lean,
+        Tick tick)
+    {
+        var farthest = footprints.Values.Max(f => HorizontalDistance(f, Xyz.Zero));
+        var allowance = BodySpeedLimit.BrakingAllowance(tick.Parameters, farthest);
+        return BodySpeedLimit.For(
+            Grounded(legs).Select(g => (
+                g.LegId,
+                tick.Regions.HardTravel(g.LegId, g.Leg.Position, commanded, lean),
+                GroundMotion.DriftSpeed(g.Leg.Position, commanded))),
+            allowance,
+            tick.Parameters);
     }
 
     // Stage 9: each tip in the thorax frame, and whether it lies outside its hard region. Keeps in legs the posture
@@ -214,20 +252,24 @@ public static class WalkingCore
             new XyzSpeed(twist.Xyz.X, twist.Xyz.Y, Speed.Zero),
             new RpySpeed(RotationalSpeed.Zero, RotationalSpeed.Zero, twist.Rpy.Y));
 
-    // The twist scaled down so that no footprint drifts faster than the cap, and whether it was.
-    static (Twist Twist, bool Clamped) CapFootDrift(Twist twist, IEnumerable<Xyz> footprints)
+    // The twist scaled down, keeping its direction and curvature, so it neither walks faster than MaxSpeed nor turns
+    // faster than MaxTurnRate; and whether it was.
+    static (Twist Twist, bool Clamped) Capped(Twist twist, WalkingParameters parameters)
     {
-        var fastest = footprints.Max(f => GroundMotion.DriftSpeed(f, twist));
-        if (fastest <= FootDriftCap)
-            return (twist, false);
+        var speed = Speed.FromMetersPerSecond(Math.Sqrt(
+            Math.Pow(twist.Xyz.X.MetersPerSecond, 2) + Math.Pow(twist.Xyz.Y.MetersPerSecond, 2)));
+        var turnRate = RotationalSpeed.FromRadiansPerSecond(Math.Abs(twist.Rpy.Y.RadiansPerSecond));
+        var factor = Math.Min(
+            speed > parameters.MaxSpeed ? parameters.MaxSpeed / speed : 1,
+            turnRate > parameters.MaxTurnRate ? parameters.MaxTurnRate / turnRate : 1);
 
-        var factor = FootDriftCap / fastest;
-        return (
-            new Twist(
-                new XyzSpeed(twist.Xyz.X * factor, twist.Xyz.Y * factor, Speed.Zero),
-                new RpySpeed(RotationalSpeed.Zero, RotationalSpeed.Zero, twist.Rpy.Y * factor)),
-            true);
+        return factor < 1 ? (Scaled(twist, factor), true) : (twist, false);
     }
+
+    static Twist Scaled(Twist twist, double factor) =>
+        new(
+            new XyzSpeed(twist.Xyz.X * factor, twist.Xyz.Y * factor, Speed.Zero),
+            new RpySpeed(RotationalSpeed.Zero, RotationalSpeed.Zero, twist.Rpy.Y * factor));
 
     // A leg is either grounded or swinging.
     static LegState Advance(LegState leg, Twist twist, TimeSpan dt) =>
@@ -269,11 +311,24 @@ public static class WalkingCore
     }
 
     // The leg lifted on a swing to its landing point, at the shortest duration from the nominal one, by ticks up to
-    // the longest, that turns no joint too fast; or, with no leg, why it cannot lift.
+    // the longest, that turns no joint too fast; or, with no leg, why it cannot lift. The checks run cheapest first.
     static (SwingingLeg? Lifted, Block Block) Lift(
-        MaydayLegId legId, GroundedLeg leg, Length distance, Xyz landing, Twist twist, Transform lean, Tick tick)
+        MaydayLegId legId,
+        GroundedLeg leg,
+        Length distance,
+        Xyz landing,
+        Twist twist,
+        Twist targetTwist,
+        Transform lean,
+        Dictionary<MaydayLegId, LegState> legs,
+        Tick tick)
     {
         var parameters = tick.Parameters;
+        if (Neighbours(legId).Any(n => legs[n] is SwingingLeg))
+            return (null, Block.Neighbour);
+        if (Swinging(legs).Count() >= parameters.MaxLegsInAir)
+            return (null, Block.LegsInAir);
+
         var nominal = SwingPath.NominalDuration(distance, GroundMotion.DriftSpeed(leg.Position, twist), parameters);
         var swing = SwingPath.Between(leg.Position, landing, nominal, parameters);
         if (!StaysInHardRegion(legId, swing, TimeSpan.Zero, lean, tick))
@@ -282,10 +337,21 @@ public static class WalkingCore
         var fitting = Durations(nominal, parameters.MaxSwingDuration)
             .Select(d => d == nominal ? swing : swing.Lengthened(d))
             .FirstOrDefault(s => TurnsWithinLimit(legId, s, TimeSpan.Zero, leg.LastCommandedPosture, lean, tick));
+        if (fitting is null)
+            return (null, Block.SwingJointSpeed);
 
-        return fitting is null
-            ? (null, Block.SwingJointSpeed)
+        var holding = Grounded(legs).Where(g => g.LegId != legId).Select(g => g.Leg.Position).ToList();
+        var margin = Stability.MarginOverSwing(holding, fitting.Duration, targetTwist, lean, parameters, SampleInterval);
+        return margin < parameters.StabilityMargin
+            ? (null, Block.Stability)
             : (new SwingingLeg(fitting, TimeSpan.Zero, leg.LastCommandedPosture), Block.None);
+    }
+
+    // The two legs beside this one around the body.
+    static IEnumerable<MaydayLegId> Neighbours(MaydayLegId legId)
+    {
+        var i = System.Array.IndexOf(Ring, legId);
+        return [Ring[(i + 1) % Ring.Length], Ring[(i + Ring.Length - 1) % Ring.Length]];
     }
 
     // The swing re-aimed at a landing point that moved, when the re-aim is allowed and passes the checks of a lift.
