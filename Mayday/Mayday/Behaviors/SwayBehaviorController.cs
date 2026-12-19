@@ -52,11 +52,12 @@ public class SwayBehaviorController(
     }
 
     /// <summary>
-    /// Clears the planner's goal, so no further lean is planned, and ends the sway loop. Completes at once, before
-    /// <see cref="Start"/> returns, which takes up to one 2 s period more. The planner keeps running until the robot
-    /// cancels <c>ct</c>.
+    /// Clears the planner's goal, so no further lean is planned, ends the sway loop, and completes once the planner is
+    /// idle, with every foot down and the body at rest, or when <paramref name="deadline"/> is cancelled, whichever
+    /// comes first; it never fails because of the deadline. It does not wait for <see cref="Start"/>, which returns up
+    /// to one 2 s period later. The planner keeps running until the robot cancels <c>ct</c>.
     /// </summary>
-    public Task StopAsync(CancellationToken deadline)
+    public async Task StopAsync(CancellationToken deadline)
     {
         lock (_stopLock)
         {
@@ -64,10 +65,21 @@ public class SwayBehaviorController(
             motionPlanner.Goal = Option<Timed<Motion>>.None;
         }
 
-        _loopCancelTokenSource.Cancel();
+        await _loopCancelTokenSource.CancelAsync();
 
-        return Task.CompletedTask;
+        try
+        {
+            while (!motionPlanner.Status.IsIdle)
+                await Task.Delay(IdlePollInterval, timeProvider, deadline);
+        }
+        catch (OperationCanceledException) when (deadline.IsCancellationRequested)
+        {
+            // The deadline passed first; the caller stops the robot's loops anyway.
+        }
     }
+
+    // The planner's tick: its status cannot change faster.
+    static readonly TimeSpan IdlePollInterval = TimeSpan.FromMilliseconds(50);
 
     void WakeUp()
     {

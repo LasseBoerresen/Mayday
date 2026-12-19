@@ -32,6 +32,10 @@ link transforms read from the structure, or asks the person watching. File:
 Starts and stops a whole Mayday robot. File: `MaydayRobotTests.cs`. Test
 subject: `MaydayRobot`, built with `TestObjectMother.MaydayRobotFactory`
 from [Robots/Base](Robots/Base/README.md), or by hand on an echo structure.
+The class is in `WallClockCollection` (`WallClockCollection.cs`), which xUnit
+runs alone after the parallel tests, because its echo test bounds the stop on
+the real clock and the CPU-heavy echo walks running beside it stretched the
+stop past 1 s about one run in six.
 
 | Test | What it checks |
 |---|---|

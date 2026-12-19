@@ -15,6 +15,7 @@ using MaydayTestObjectMother = MaydayTests.Integration.Domain.Base.TestObjectMot
 namespace MaydayTests.Integration;
 
 [TestSubject(typeof(MaydayRobot))]
+[Collection(nameof(WallClockCollection))]
 public class MaydayRobotTests
 {
     static readonly Terminal Terminal = new TestTerminal([]);

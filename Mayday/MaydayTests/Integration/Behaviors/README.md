@@ -20,7 +20,9 @@ Test subject: `SwayBehaviorController`. File: `SwayBehaviorControllerTests.cs`.
 | `GivenCancelledToken_WhenStart_ThenWakesUpOntoItsFootprintsAndSetsNoGoal` | On an echo structure with a token cancelled before `Start`, the wake-up still runs (3 s of sleeps) and leaves every tip on its footprint within 1.2 cm, and the planner has no goal. |
 | `GivenCancelledToken_WhenStart_ThenStartsThePlannerBeforeWakingUp` | With a mocked planner and commander, `Start` starts the planner before the wake-up's first posture, so the leg regions are worked out while the robot wakes up. |
 | `GivenStopBeforeStart_WhenStart_ThenWakesUpAndReturnsWithoutSettingAGoal` | After `StopAsync` before `Start`, `Start` still wakes up onto the footprints, then returns without setting a goal on a mocked planner. |
-| `GivenSwaySettingGoals_WhenStopAsync_ThenCompletesAtOnceClearsTheGoalAndStartReturns` | With a real `TrackingMaydayMotionPlanner` on an echo structure, once sway has set a goal, `StopAsync` completes at once and leaves the planner without a goal; `Start` returns within 10 s (the current 2 s period), no goal is set after the stop and the robot's token stays uncancelled. |
+| `GivenSwaySettingGoals_WhenStopAsync_ThenClearsTheGoalCompletesOnceThePlannerIsIdleAndStartReturns` | With a real `TrackingMaydayMotionPlanner` on an echo structure, once sway has set a goal, `StopAsync` clears the goal at once and completes with the planner idle; `Start` returns within 10 s (the current 2 s period), no goal is set after the stop and the robot's token stays uncancelled. |
+| `GivenPlannerStillMovingItsFeet_WhenStopAsync_ThenCompletesOnlyOnceThePlannerIsIdle` | On a mocked planner that is not idle, `StopAsync` clears the goal and is still running after 200 ms; it completes once the status turns idle. |
+| `GivenPlannerThatNeverTurnsIdle_WhenStopAsyncWithADeadline_ThenCompletesAtTheDeadlineWithoutFailing` | On a mocked planner that never turns idle, `StopAsync` with a 200 ms deadline completes successfully once the deadline passes. |
 
 ### `BabyLegsBehaviorControllerTests`
 

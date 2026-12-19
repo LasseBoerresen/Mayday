@@ -147,6 +147,28 @@ public class TrackingMaydayMotionPlannerTests
     }
 
     [Fact]
+    public void GivenPlannerWaitingForTheLegs_WhenGoalCleared_ThenIsIdleAtOnce()
+    {
+        // Given
+        FakeTimeProvider clock = new();
+        var structure = MaydayTestObjectMother.CreateEchoStructureWithDefaultMap();
+        structure.SetPostureForAllLegs(clock.ScheduleIn(MaydayLegPosture.StandingWide, TimeSpan.FromSeconds(1)));
+        var planner = MaydayTestObjectMother.CreatePlannerWithDefaultMap(structure, clock);
+        planner.Goal = clock.ScheduleIn(Motion.StandingStill, TimeSpan.FromSeconds(1));
+        clock.Advance(TrackingMaydayMotionPlanner.Tick);
+        planner.TickOnce();
+        var seeding = planner.Status.IsSeeding;
+
+        // When
+        planner.Goal = Option<Timed<Motion>>.None;
+
+        // Then
+        Assert.True(seeding);
+        Assert.True(planner.Status.IsIdle);
+        Assert.False(planner.Status.IsSeeding);
+    }
+
+    [Fact]
     public void GivenFeetAtTheirFootprints_WhenTickStandingStill_ThenStatusReportsTheGoalAndEveryLegGrounded()
     {
         // Given

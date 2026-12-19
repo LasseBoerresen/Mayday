@@ -73,8 +73,10 @@ FatalErrorHandler fatalErrorHandler)`.
 `StopAsync(deadline)`, under the lock each period takes to set its goal,
 records the stop and sets `motionPlanner.Goal` to `None`, so the planner plans
 nothing further and no goal is set after it. It then cancels the sway loop's
-own token, linked to `ct`, and completes at once, without waiting for
-`Start()`, which returns at the end of the current 2 s period. The planner
+own token, linked to `ct`, and polls `motionPlanner.Status.IsIdle` every 50 ms
+on `timeProvider`, completing once the planner is idle (every foot down, the
+body at rest) or when `deadline` is cancelled, without failing. It does not wait
+for `Start()`, which returns at the end of the current 2 s period. The planner
 keeps `ct` and runs until it is cancelled.
 
 Each new goal, a `Timed<Motion>` due 2 s after it is issued (when the next
