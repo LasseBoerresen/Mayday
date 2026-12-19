@@ -310,12 +310,8 @@ public static class WalkingCore
 
     // The swing's positions in each leg's frame at the commanded instants from sinceLift: every sample interval
     // until it lands, then where it lands.
-    static IEnumerable<Xyz> LegFrameSamples(MaydayLegId legId, SwingPath swing, TimeSpan sinceLift, Transform lean)
-    {
-        for (var t = sinceLift; t < swing.Duration; t += SampleInterval)
-            yield return InLegFrame(legId, swing.PositionAt(t), lean);
-        yield return InLegFrame(legId, swing.Landing, lean);
-    }
+    static IEnumerable<Xyz> LegFrameSamples(MaydayLegId legId, SwingPath swing, TimeSpan sinceLift, Transform lean) =>
+        swing.PositionsFrom(sinceLift, SampleInterval).Select(p => InLegFrame(legId, p, lean));
 
     static bool StaysInHardRegion(MaydayLegId legId, SwingPath swing, TimeSpan sinceLift, Transform lean, Tick tick) =>
         LegFrameSamples(legId, swing, sinceLift, lean).All(p => tick.Regions.InHard(legId, p));

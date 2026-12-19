@@ -82,6 +82,17 @@ public sealed record SwingPath
     /// </summary>
     public double ProgressAt(TimeSpan sinceLift) => Math.Clamp(sinceLift / Duration, 0, 1);
 
+    /// <summary>
+    /// Where the foot is from <paramref name="sinceLift"/> on, every <paramref name="interval"/> while it is in the
+    /// air, then where it lands.
+    /// </summary>
+    public IEnumerable<Xyz> PositionsFrom(TimeSpan sinceLift, TimeSpan interval)
+    {
+        for (var t = sinceLift; t < Duration; t += interval)
+            yield return PositionAt(t);
+        yield return Landing;
+    }
+
     /// <summary>The same swing, from the start, over the longer <paramref name="duration"/>.</summary>
     public SwingPath Lengthened(TimeSpan duration) => Between(Lift, Landing, duration, Height);
 

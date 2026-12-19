@@ -78,6 +78,7 @@ sideways and up (comment in the class); one 50 ms tick per call.
 | Test | What it checks |
 |---|---|
 | `GivenSwing_WhenPositionAtItsEnds_ThenIsTheLiftAndLandingPointsOnTheGround` | The ends. |
+| `GivenSwingInFlight_WhenPositionsFrom_ThenAreItsPositionsEveryIntervalThenItsLanding` | `PositionsFrom`. |
 | `GivenSwing_WhenPositionHalfway_ThenIsAtTheChordsMiddleAtTheLiftHeight` | The peak. |
 | `GivenDistanceAndDrift_WhenNominalDuration_ThenIsDistanceOverSwingSpeedClamped` (theory) | The nominal duration and its clamps. |
 | `GivenSwing_WhenLengthened_ThenKeepsItsPointsOverTheLongerDuration` | `Lengthened`. |
