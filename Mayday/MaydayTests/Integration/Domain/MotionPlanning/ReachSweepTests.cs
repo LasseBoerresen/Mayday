@@ -1,6 +1,8 @@
 using System.Numerics;
 using JetBrains.Annotations;
+using Mayday.Domain;
 using Mayday.Domain.MotionPlanning;
+using Mayday.Domain.MotionPlanning.Internal.Gait;
 using MaydayTests.Integration.Domain.MotionPlanning.Base;
 using RobotDomain.Geometry;
 using UnitsNet;
@@ -11,7 +13,7 @@ namespace MaydayTests.Integration.Domain.MotionPlanning;
 
 /// <summary>
 /// Measures, and guards, <see cref="ReachBudget.Measured"/> against the robot's default posture map on echo:
-/// every lean within the budget must leave every leg's tip covered by the map.
+/// every lean within the budget must leave every leg's tip in its hard region of <see cref="LegRegions"/>.
 /// </summary>
 [TestSubject(typeof(ReachBudget))]
 public class ReachSweepTests(ITestOutputHelper output)
@@ -21,8 +23,9 @@ public class ReachSweepTests(ITestOutputHelper output)
 
     // The rotation that moves the tip farthest from the thorax origin, at the standing-still stance, by one cell.
     static readonly Angle RotationMargin = Angle.FromRadians(
-        Cell.Meters / Math.Sqrt(
-            Math.Pow(Motion.StandingStill.StanceRadius.Meters, 2) + Math.Pow(Motion.StandingStill.Lean.Xyz.Z.Meters, 2)));
+        Cell.Meters / MaydayLegId.AllLegIds
+            .Select(l => Stance.GetTipPositionInThoraxFrameFor(l, Motion.StandingStill).Length.Meters)
+            .Max());
 
     static readonly Angle RotationResolution = Angle.FromRevolutions(0.0003);
     static readonly Length ShiftResolution = Length.FromMillimeters(0.5);
@@ -48,17 +51,17 @@ public class ReachSweepTests(ITestOutputHelper output)
     static Xyz ToXyz(Vector3 direction, Length distance) =>
         new(distance * direction.X, distance * direction.Y, distance * direction.Z);
 
-    static bool AllLegsCovered(Q rotation, Xyz shift) =>
-        ReachSweep.UncoveredLegs(ReachSweep.StandingStillLeaned(rotation, shift)).Count == 0;
+    static bool AllLegsInHardRegion(Q rotation, Xyz shift) =>
+        ReachSweep.LegsOutsideHardRegion(ReachSweep.StandingStillLeaned(rotation, shift)).Count == 0;
 
     [Fact]
-    public void GivenDefaultMap_WhenStandingStill_ThenEveryLegIsCovered()
+    public void GivenDefaultMap_WhenStandingStill_ThenEveryLegIsInItsHardRegion()
     {
         // When
-        var uncovered = ReachSweep.UncoveredLegs(Motion.StandingStill);
+        var outside = ReachSweep.LegsOutsideHardRegion(Motion.StandingStill);
 
         // Then
-        Assert.Empty(uncovered);
+        Assert.Empty(outside);
     }
 
     [Fact]
@@ -68,17 +71,18 @@ public class ReachSweepTests(ITestOutputHelper output)
         var measured = ReachBudget.Measured;
 
         // When
-        // A scan outward along each direction, stopping at the first uncovered step. Not a binary search: the map
-        // has holes, so coverage can stop and start again along a ray, and bisection could step over a hole.
+        // A scan outward along each direction, stopping at the first step outside a hard region. Not a binary search:
+        // a hard region need not be convex, so a ray can leave it and enter it again, and bisection could step over
+        // the gap.
         var largestRotations = Directions
-            .Select(axis => (axis, angle: LargestCovered(
+            .Select(axis => (axis, angle: LargestInside(
                 RotationSearchLimit.Revolutions, RotationResolution.Revolutions,
-                revolutions => AllLegsCovered(Q.FromAxisAngle(axis, Angle.FromRevolutions(revolutions)), Xyz.Zero))))
+                revolutions => AllLegsInHardRegion(Q.FromAxisAngle(axis, Angle.FromRevolutions(revolutions)), Xyz.Zero))))
             .ToList();
         var largestShifts = Directions
-            .Select(direction => (direction, meters: LargestCovered(
+            .Select(direction => (direction, meters: LargestInside(
                 ShiftSearchLimit.Meters, ShiftResolution.Meters,
-                meters => AllLegsCovered(Q.Unit, ToXyz(direction, Length.FromMeters(meters))))))
+                meters => AllLegsInHardRegion(Q.Unit, ToXyz(direction, Length.FromMeters(meters))))))
             .ToList();
 
         var (weakestAxis, smallestRotation) = largestRotations.MinBy(r => r.angle);
@@ -102,7 +106,7 @@ public class ReachSweepTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void GivenMeasuredBudget_WhenLeaningAnywhereWithinIt_ThenEveryLegIsCovered()
+    public void GivenMeasuredBudget_WhenLeaningAnywhereWithinIt_ThenEveryLegIsInItsHardRegion()
     {
         // Given
         var budget = ReachBudget.Measured;
@@ -134,10 +138,10 @@ public class ReachSweepTests(ITestOutputHelper output)
             var shift = ToXyz(direction, budget.MaxShift * shiftShare);
             var motion = ReachSweep.StandingStillLeaned(rotation, shift);
 
-            var uncovered = ReachSweep.UncoveredLegs(motion);
-            if (uncovered.Count > 0)
+            var outside = ReachSweep.LegsOutsideHardRegion(motion);
+            if (outside.Count > 0)
                 failures.Add(
-                    $"{string.Join(", ", uncovered)} uncovered at rotation {(budget.MaxRotation * rotationShare).Revolutions:F4} rev "
+                    $"{string.Join(", ", outside)} outside the hard region at rotation {(budget.MaxRotation * rotationShare).Revolutions:F4} rev "
                     + $"about {axis}, shift {(budget.MaxShift * shiftShare).Centimeters:F2} cm in {direction}");
 
             lowestMount = Length.FromMeters(Math.Min(lowestMount.Meters, ReachSweep.LowestMountHeight(motion).Meters));
@@ -145,17 +149,17 @@ public class ReachSweepTests(ITestOutputHelper output)
 
         // Then
         output.WriteLine($"Lowest leg mount within the budget: {lowestMount.Centimeters:F2} cm above the ground.");
-        Assert.True(failures.Count == 0, $"{failures.Count} leans uncovered, first ones:\n{string.Join("\n", failures.Take(10))}");
+        Assert.True(failures.Count == 0, $"{failures.Count} leans leave a hard region, first ones:\n{string.Join("\n", failures.Take(10))}");
     }
 
-    // The last value, stepping from 0 by the resolution up to the limit, before the first one for which isCovered
+    // The last value, stepping from 0 by the resolution up to the limit, before the first one for which isInside
     // fails; the limit if none fails.
-    static double LargestCovered(double limit, double resolution, Func<double, bool> isCovered)
+    static double LargestInside(double limit, double resolution, Func<double, bool> isInside)
     {
         var covered = 0.0;
         for (var value = resolution; value <= limit; value += resolution)
         {
-            if (!isCovered(value))
+            if (!isInside(value))
                 return covered;
             covered = value;
         }

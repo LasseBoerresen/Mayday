@@ -34,43 +34,37 @@ public class StanceTests
             new(Id: "RightBack", LegId: RightBack),
         };
 
-    public static TheoryData<FootprintInput> DataFor_GivenStanceRadius_WhenGetFootprint_ThenLiesAtItsOwnLegsAzimuthOnTheStanceCircle()
-    {
-        // Expected footprints derived independently from the leg layout: each
-        // leg stands at its own azimuth, on a circle of StanceRadius centred on
-        // the thorax origin. Deliberately not derived from Thorax.TransformFor,
-        // so an error in the mount geometry cannot make this test agree with a
-        // matching error in the stance calculation.
-        var diagonal = StanceRadius * (Math.Sqrt(2.0) / 2.0);
+    // The footprints at the default stance width, in metres: each leg's coverage centre on the default posture map
+    // (knowledge/findings/leg-step-room.md). Written out here, not read from Stance, so a wrong table there fails.
+    static readonly (MaydayLegId LegId, Xyz Footprint)[] TableFootprints =
+    [
+        (LeftFront, new Xyz(0.195, 0.185, 0)), (LeftCenter, new Xyz(0, 0.265, 0)),
+        (LeftBack, new Xyz(-0.195, 0.185, 0)), (RightFront, new Xyz(0.195, -0.185, 0)),
+        (RightCenter, new Xyz(0, -0.265, 0)), (RightBack, new Xyz(-0.195, -0.185, 0)),
+    ];
 
-        return new()
-        {
-            new(
-                Id: "LeftFront",
-                LegId: LeftFront,
-                ExpectedFootprint: new(diagonal, diagonal, Length.Zero)),
-            new(
-                Id: "LeftCenter",
-                LegId: LeftCenter,
-                ExpectedFootprint: new(Length.Zero, StanceRadius, Length.Zero)),
-            new(
-                Id: "LeftBack",
-                LegId: LeftBack,
-                ExpectedFootprint: new(-diagonal, diagonal, Length.Zero)),
-            new(
-                Id: "RightFront",
-                LegId: RightFront,
-                ExpectedFootprint: new(diagonal, -diagonal, Length.Zero)),
-            new(
-                Id: "RightCenter",
-                LegId: RightCenter,
-                ExpectedFootprint: new(Length.Zero, -StanceRadius, Length.Zero)),
-            new(
-                Id: "RightBack",
-                LegId: RightBack,
-                ExpectedFootprint: new(-diagonal, -diagonal, Length.Zero)),
-        };
+    // The mean distance of the table's footprints from the thorax origin: about 26.75 cm.
+    static readonly Length TableMeanDistance = Length.FromMeters(
+        TableFootprints.Average(f => f.Footprint.Length.Meters));
+
+    static TheoryData<FootprintInput> TableFootprintsScaledTo(Length width)
+    {
+        var scale = width / TableMeanDistance;
+        var data = new TheoryData<FootprintInput>();
+        foreach (var (legId, footprint) in TableFootprints)
+            data.Add(new(
+                Id: legId.ToString(),
+                LegId: legId,
+                ExpectedFootprint: footprint * scale));
+
+        return data;
     }
+
+    public static TheoryData<FootprintInput> DataFor_GivenDefaultWidth_WhenGetFootprints_ThenAreTheTableValues() =>
+        TableFootprintsScaledTo(TableMeanDistance);
+
+    public static TheoryData<FootprintInput> DataFor_GivenScaledWidth_WhenGetFootprints_ThenAreTheTableScaledAboutTheOrigin() =>
+        TableFootprintsScaledTo(StanceRadius);
 
     [Theory]
     [MemberData(nameof(DataForEachLeg))]
@@ -83,42 +77,77 @@ public class StanceTests
     }
 
     [Theory]
-    [MemberData(nameof(DataForEachLeg))]
-    public void GivenStanceRadius_WhenGetFootprint_ThenIsThatRadiusFromThoraxOrigin(LegInput input)
+    [MemberData(nameof(DataFor_GivenDefaultWidth_WhenGetFootprints_ThenAreTheTableValues))]
+    public void GivenDefaultWidth_WhenGetFootprints_ThenAreTheTableValues(FootprintInput input)
     {
+        // When
+        var footprint = Stance.GetFootprintInGroundFrameFor(input.LegId, Stance.DefaultStanceRadius);
+
+        // Then
+        TestObjectFactory.AssertXyzEqual(input.Id, input.ExpectedFootprint, footprint, Precision);
+    }
+
+    [Theory]
+    [MemberData(nameof(DataFor_GivenScaledWidth_WhenGetFootprints_ThenAreTheTableScaledAboutTheOrigin))]
+    public void GivenScaledWidth_WhenGetFootprints_ThenAreTheTableScaledAboutTheOrigin(FootprintInput input)
+    {
+        // When
         var footprint = Stance.GetFootprintInGroundFrameFor(input.LegId, StanceRadius);
 
+        // Then
+        TestObjectFactory.AssertXyzEqual(input.Id, input.ExpectedFootprint, footprint, Precision);
+    }
+
+    [Theory]
+    [InlineData(0.15)]
+    [InlineData(0.22)]
+    [InlineData(0.3)]
+    public void GivenAnyWidth_WhenGetFootprints_ThenMeanDistanceIsStanceRadius(double widthMeters)
+    {
+        // Given
+        var width = Length.FromMeters(widthMeters);
+
+        // When
+        var meanDistance = Length.FromMeters(AllLegIds
+            .Select(legId => Stance.GetFootprintInGroundFrameFor(legId, width).Length.Meters)
+            .Average());
+
+        // Then
         TestObjectFactory.AssertLengthEqual(
-            input.Id, StanceRadius, (footprint - Xyz.Zero).Length, Precision);
+            $"width {width.Centimeters} cm", width, meanDistance, Length.FromMicrometers(1));
     }
 
     [Theory]
-    [MemberData(nameof(DataFor_GivenStanceRadius_WhenGetFootprint_ThenLiesAtItsOwnLegsAzimuthOnTheStanceCircle))]
-    public void GivenStanceRadius_WhenGetFootprint_ThenLiesAtItsOwnLegsAzimuthOnTheStanceCircle(FootprintInput input)
+    [MemberData(nameof(DataFor_GivenDefaultWidth_WhenGetFootprints_ThenAreTheTableValues))]
+    public void GivenMountMovedFurtherFromOrigin_WhenGetFootprint_ThenFootprintIsUnchanged(FootprintInput input)
     {
-        TestObjectFactory.AssertXyzEqual(
-            input.Id,
-            input.ExpectedFootprint,
-            Stance.GetFootprintInGroundFrameFor(input.LegId, StanceRadius),
-            Precision);
-    }
-
-    [Theory]
-    [MemberData(nameof(DataForEachLeg))]
-    public void GivenMountMovedFurtherFromOrigin_WhenGetFootprint_ThenStanceRadiusIsUnchanged(LegInput input)
-    {
-        // The stance radius is measured from the thorax origin, so it must not
-        // drift when the mount geometry is re-measured. This is what made the
-        // real robot stand at 22cm when 15cm was asked for.
+        // Given
+        // The footprints are fixed in the thorax frame, not placed relative to the mounts, so they must not drift
+        // when the mount geometry is re-measured. Deriving the stance from the mounts is what made the real robot
+        // stand at 22 cm when 15 cm was asked for.
         var mountDistanceFromOrigin = Thorax.TransformFor(input.LegId).Xyz.Length;
-        var footprint = Stance.GetFootprintInGroundFrameFor(input.LegId, StanceRadius);
-
         Assert.True(
             mountDistanceFromOrigin > Length.Zero,
             $"{input.LegId} mount is expected to be offset from the origin");
 
-        TestObjectFactory.AssertLengthEqual(
-            input.Id, StanceRadius, footprint.Length, Precision);
+        // When
+        var footprint = Stance.GetFootprintInGroundFrameFor(input.LegId, Stance.DefaultStanceRadius);
+
+        // Then
+        TestObjectFactory.AssertXyzEqual(input.Id, input.ExpectedFootprint, footprint, Precision);
+    }
+
+    [Theory]
+    [MemberData(nameof(DataFor_GivenScaledWidth_WhenGetFootprints_ThenAreTheTableScaledAboutTheOrigin))]
+    public void GivenScaledWidth_WhenGetTipPositions_ThenTipsStandOnTheScaledTable(FootprintInput input)
+    {
+        // When
+        // StandingStill uses StanceRadius, not the default width, so the tips must follow the motion's width.
+        var tips = Stance.GetTipPositionsInThoraxFrameFor(StandingStill);
+
+        // Then
+        TestObjectFactory.AssertXyzEqual(
+            input.Id, input.ExpectedFootprint with { Z = -GroundClearance }, tips[input.LegId], Precision);
     }
 
     [Theory]
@@ -182,43 +211,8 @@ public class StanceTests
             Precision);
     }
 
-    [Theory]
-    [MemberData(nameof(DataForEachLeg))]
-    public void GivenLargerStanceRadius_WhenGetTipPositions_ThenTipsAreThatRadiusFromThoraxOrigin(LegInput input)
-    {
-        var widerRadius = StanceRadius + Length.FromCentimeters(3);
-
-        var widerMotion = StandingStill with { StanceRadius = widerRadius };
-        var widerTips = Stance.GetTipPositionsInThoraxFrameFor(widerMotion);
-
-        var tipXy = widerTips[input.LegId] with { Z = Length.Zero };
-
-        TestObjectFactory.AssertLengthEqual(
-            input.Id, widerRadius, tipXy.Length, Precision);
-    }
-
-    [Theory]
-    [MemberData(nameof(DataForEachLeg))]
-    public void GivenStanceRadius_WhenGetFootprints_ThenAllLegsAreEquallyFarFromThoraxOrigin(LegInput input)
-    {
-        // Center legs are mounted closer to the origin than front and back legs,
-        // so adding the radius to the mount offset would make the stance an
-        // irregular hexagon rather than a circle.
-        var footprint = Stance.GetFootprintInGroundFrameFor(input.LegId, StanceRadius);
-
-        TestObjectFactory.AssertLengthEqual(
-            input.Id, StanceRadius, footprint.Length, Precision);
-    }
-
     public static TheoryData<LeanTipInput> DataFor_GivenLean_WhenGetTipPosition_ThenMatchesTrigonometry()
     {
-        // Each leg's azimuth on the stance circle, in revolutions, from the leg layout, as in the footprint test above.
-        (MaydayLegId LegId, double Azimuth)[] legs =
-        [
-            (LeftFront, 0.125), (LeftCenter, 0.25), (LeftBack, 0.375),
-            (RightFront, -0.125), (RightCenter, -0.25), (RightBack, -0.375),
-        ];
-
         var cm2 = Length.FromCentimeters(2);
         (string Id, double Roll, double Pitch, double Yaw, Xyz Shift)[] leans =
         [
@@ -238,31 +232,31 @@ public class StanceTests
 
         var data = new TheoryData<LeanTipInput>();
         foreach (var lean in leans)
-        foreach (var leg in legs)
+        foreach (var leg in TableFootprints)
             data.Add(new(
                 Id: $"{lean.Id}, {leg.LegId}",
                 LegId: leg.LegId,
                 Rotation: new Rpy(
                     Angle.FromRevolutions(lean.Roll), Angle.FromRevolutions(lean.Pitch), Angle.FromRevolutions(lean.Yaw)),
                 Shift: lean.Shift,
-                ExpectedTip: TipByTrigonometry(leg.Azimuth, lean.Roll, lean.Pitch, lean.Yaw, lean.Shift)));
+                ExpectedTip: TipByTrigonometry(leg.Footprint, lean.Roll, lean.Pitch, lean.Yaw, lean.Shift)));
 
         return data;
     }
 
-    // The tip of a foot at the given azimuth (all angles in revolutions), seen from a thorax raised by GroundClearance, shifted by `shift`
+    // The tip of a foot at the given ground point (angles in revolutions), seen from a thorax raised by GroundClearance, shifted by `shift`
     // and rotated by yaw, then pitch, then roll about its own axes (Rpy's order). Written as plain trigonometry,
     // without Transform or Q, so a bug in the rotation code cannot make its own test pass: the vector from the
     // thorax to the foot is undone through yaw, pitch and roll in turn.
-    static Xyz TipByTrigonometry(double azimuth, double roll, double pitch, double yaw, Xyz shift)
+    static Xyz TipByTrigonometry(Xyz foot, double roll, double pitch, double yaw, Xyz shift)
     {
         double Rad(double revolutions) => revolutions * 2.0 * Math.PI;
-        var (r, h) = (StanceRadius.Meters, GroundClearance.Meters);
-        var (a, rollRad, pitchRad, yawRad) = (Rad(azimuth), Rad(roll), Rad(pitch), Rad(yaw));
+        var h = GroundClearance.Meters;
+        var (rollRad, pitchRad, yawRad) = (Rad(roll), Rad(pitch), Rad(yaw));
 
         // Foot minus thorax position, in the ground frame.
-        var x0 = r * Math.Cos(a) - shift.X.Meters;
-        var y0 = r * Math.Sin(a) - shift.Y.Meters;
+        var x0 = (foot.X - shift.X).Meters;
+        var y0 = (foot.Y - shift.Y).Meters;
         var z0 = -h - shift.Z.Meters;
 
         // Undo yaw about z.
@@ -288,9 +282,11 @@ public class StanceTests
     public void GivenLean_WhenGetTipPosition_ThenMatchesTrigonometry(LeanTipInput input)
     {
         // Given
-        var motion = MotionWith(new Transform(
-            input.Shift with { Z = GroundClearance + input.Shift.Z },
-            Q.FromRpy(input.Rotation)));
+        // At the default width, so each foot stands on its table footprint.
+        var motion = new Motion(
+            Twist.Zero,
+            new Transform(input.Shift with { Z = GroundClearance + input.Shift.Z }, Q.FromRpy(input.Rotation)),
+            Stance.DefaultStanceRadius);
 
         // When
         var tip = Stance.GetTipPositionInThoraxFrameFor(input.LegId, motion);

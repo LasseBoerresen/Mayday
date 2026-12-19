@@ -1,6 +1,7 @@
 using Mayday.Domain;
 using Mayday.Domain.Components;
 using Mayday.Domain.MotionPlanning;
+using Mayday.Domain.MotionPlanning.Internal.Gait;
 using RobotDomain.Geometry;
 using UnitsNet;
 using MaydayTestObjectMother = MaydayTests.Integration.Domain.Base.TestObjectMother;
@@ -8,18 +9,31 @@ using MaydayTestObjectMother = MaydayTests.Integration.Domain.Base.TestObjectMot
 namespace MaydayTests.Integration.Domain.MotionPlanning.Base;
 
 /// <summary>
-/// Checks which legs can reach their footprints for a motion, by asking the robot's default posture map whether it
-/// covers each leg's tip target. Moves no joints, so the answer does not depend on where the legs were before.
+/// Checks which legs can reach their footprints for a motion, against the robot's default posture map: whether the
+/// map covers each leg's tip target, and whether the target lies in the leg's hard region of <see cref="LegRegions"/>.
+/// Moves no joints, so the answer does not depend on where the legs were before.
 /// </summary>
 internal static class ReachSweep
 {
     static readonly LegPostureByPositionMap LeftLegMap = MaydayTestObjectMother.DefaultLegPostureByPositionMap;
+
+    static readonly LegRegions Regions =
+        LegRegions.For(new PostureMapLegReach(MaydayTestObjectMother.DefaultLegPostureByPositionMap));
 
     /// <summary>The legs whose map does not cover their tip target for the motion, as <c>SetStance</c> computes it.</summary>
     internal static IReadOnlyList<MaydayLegId> UncoveredLegs(Motion motion) =>
         MaydayLegId.AllLegIds
             .Where(legId => !MapFor(legId).Covers(
                 Stance.GetTipPositionInThoraxFrameFor(legId, motion).ViewedFrom(legId)))
+            .ToList();
+
+    /// <summary>
+    /// The legs whose tip target for the motion, as <c>SetStance</c> computes it, lies outside their hard region.
+    /// </summary>
+    internal static IReadOnlyList<MaydayLegId> LegsOutsideHardRegion(Motion motion) =>
+        MaydayLegId.AllLegIds
+            .Where(legId => !Regions.InHard(
+                legId, Stance.GetTipPositionInThoraxFrameFor(legId, motion).ViewedFrom(legId)))
             .ToList();
 
     /// <summary>The height above the ground of the lowest leg mount, for the motion's lean.</summary>

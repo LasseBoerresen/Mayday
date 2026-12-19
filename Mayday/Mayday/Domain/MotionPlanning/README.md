@@ -38,17 +38,29 @@ What the robot should do. Record. File: `Motion.cs`.
 |---|---|
 | `Twist` | Movement away from the current spot. |
 | `Lean` | The pose of the thorax relative to the ground. |
-| `StanceRadius` | The radius of the circle of footprints, measured from the thorax origin. |
-| `StandingStill` | A ready-made motion: no twist, the thorax 0.08 m up, a stance radius of 0.22 m. The two values were chosen by trial on the robot. |
+| `StanceRadius` | The stance width: the mean distance of the footprints from the thorax origin. The footprints keep one layout, scaled about the thorax origin to this width. |
+| `StandingStill` | A ready-made motion: no twist, the thorax 0.08 m up (chosen by trial on the robot), and `Stance.DefaultStanceRadius`, about 26.75 cm, so every foot stands at its coverage centre. |
 
 #### `Stance`
 
-Where the tips go for a motion's lean and stance radius. Static, pure
+Where the tips go for a motion's lean and stance width. Static, pure
 geometry; it ignores the twist. File: `Stance.cs`.
 
-| Method | What it returns |
+The footprints have one layout, for standing and walking: at the default
+width each leg stands at the centre of the largest step disc in its share of
+the default posture map's coverage, at the standing lean
+([leg step room](../../../../knowledge/findings/leg-step-room.md)):
+
+| Legs | Footprint (x, y) |
 |---|---|
-| `GetFootprintInGroundFrameFor(legId, stanceRadius)` | Where the leg stands on the ground: the point at `stanceRadius` along the X axis of the leg's thorax mount, with Z set to zero. |
+| Front | (19.5, ±18.5) cm |
+| Centre | (0, ±26.5) cm |
+| Back | (−19.5, ±18.5) cm |
+
+| Member | What it returns |
+|---|---|
+| `DefaultStanceRadius` | The default stance width: the mean distance of that layout's footprints from the thorax origin, about 26.75 cm. |
+| `GetFootprintInGroundFrameFor(legId, stanceRadius)` | Where the leg stands on the ground: its footprint in the layout, scaled about the thorax origin by `stanceRadius` / `DefaultStanceRadius`, with Z zero. The footprints' mean distance from the origin is then `stanceRadius`. |
 | `GetTipPositionInThoraxFrameFor(legId, motion)` | That footprint seen from the leaned thorax: the footprint minus `motion.Lean`. |
 | `GetTipPositionsInThoraxFrameFor(motion)` | The same for all six legs. |
 
@@ -76,7 +88,7 @@ b ≤ 1 is within budget. Record, immutable. File: `ReachBudget.cs`.
 | `Center` | The lean position shifts are measured from. |
 | `Of(lean)` | The lean's b. |
 | `Clamp(motion)` | A `ReachClamp`. A motion within budget (b ≤ 1, within 1e-5 for float rounding) comes back as the same instance. One over budget gets its rotation angle and its shift from `Center` both scaled by 1/b, keeping the rotation axis, shift direction, twist and stance radius, so b = 1. |
-| `Measured` | The budget measured for the default posture map, centred on `Motion.StandingStill`'s lean: R0 = 0.036 rev, T0 = 1.5 cm. How it was measured is in the comment beside it. |
+| `Measured` | The budget measured for the default posture map, centred on `Motion.StandingStill`'s lean at its stance width: R0 = 0.033 rev, T0 = 3.1 cm. Within it every leg's tip stays in its hard region of `LegRegions`. How it was measured is in the comment beside it. |
 
 #### `ReachClamp`
 
@@ -281,8 +293,9 @@ Behavior chooses goals; planning transforms them without owning native port acce
 
 Goals must respect leg reachability, joint limits, and units. Ensuring this is a core responsibility of motion planning, not of the behavior layer: behavior decides the desired motion, planning decides how to execute it. Today `TrackingMaydayMotionPlanner` enforces the reach budget for the lean of goals set through `Goal`; direct commands (`MaydayDirectMotionCommander`'s `SetPosture`, `SetTipPositionsForLegs`) are not checked, and neither are joint limits (see Limitations and planned work).
 
-`Stance` assumes flat ground at z = 0 in the ground frame and measures the
-stance radius from the thorax origin, so all six footprints lie on one circle.
+`Stance` assumes flat ground at z = 0 in the ground frame and fixes the
+footprint layout in the thorax frame, not relative to the coxa mounts, so
+re-measuring the mounts does not move the feet.
 Flat ground is a long-standing assumption, not a permanent one; there is no
 plan to handle other ground soon.
 
