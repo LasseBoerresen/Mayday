@@ -162,6 +162,17 @@ because it is built on every lift check.
 | `Stability.CenterOfMass(lean, parameters)` | `CenterOfMassOffset` from the thorax origin, carried by the whole lean. |
 | `Stability.MarginOverSwing(groundedFeet, duration, twist, lean, parameters, sampleInterval)` | The smallest signed distance of the centre of mass inside the feet's hull while they ride the ground at the twist for the duration, checked every interval and at the end. |
 
+### `BodySpeedLimit`
+
+How fast the body may move for its grounded feet to stay in their hard
+regions. File: `BodySpeedLimit.cs`.
+
+| Member | What it does |
+|---|---|
+| `Factor`, `LimitingLeg`, `None` | The share of the commanded twist, 0 to 1, and the leg that set it; `None` is 1, set by no leg. |
+| `BrakingAllowance(parameters, farthestFootprint)` | How far a foot moves while the body brakes from `MaxSpeed` and `MaxTurnRate`: half the farthest footprint's speed over the ramp duration. About 1.5 cm by default. |
+| `For(groundedLegs, brakingAllowance, parameters)` | Per drifting leg with travel `T` to its hard region's edge at drift speed `v`, `(T − allowance) / (v · MaxSwingDuration)` clamped to 0..1; the smallest, with its leg, or `None`. |
+
 ### `LeanFit`
 
 The lean that best fits a set of tip positions in the thorax frame: the
