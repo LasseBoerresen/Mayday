@@ -4,7 +4,8 @@
 
 Unit tests of the value types in `RobotDomain.Geometry`
 ([production README](../../../RobotDomain/Geometry/README.md)): the
-quaternion `Q`, `Transform` and `Xyz`. Each test builds values directly and
+quaternion `Q`, `Transform`, `Xyz`, `Ray3D` and `Triangle3D` (which also
+exercises the `float` `Triangle3` behind it). Each test builds values directly and
 checks one operation; no structure, joint or clock is involved.
 
 ## Interface
@@ -40,6 +41,30 @@ File: `TransformTests.cs`.
 | `GivenThreeTransforms__WhenAddAndAdd__ThenReturnsExpectedTransform` (theory) | `a + b + c` chains translations and rotations, including three quarter yaws. |
 | `GivenNonZeroTransform__WhenCalculateHalfwayToZero__ThenShouldBeHalfway` | `Transform.HalfWayTo(Transform.Zero)` halves both the translation and the axis-angle rotation. |
 | `GivenRotationWithNegativeW_WhenHalfwayToZero_ThenHalvesTheShorterRotation` | Halfway to zero from a 0.1 rev rotation stored with `W < 0` is 0.05 rev about the same axis, compared with `Q.IsOrientationAlmostEqual` because `Transform.IsAlmostEqual` is loose on rotation (MAY-91). |
+
+### `Ray3DTests`
+
+Checks the distance along a ray to a plane.
+File: `Ray3DTests.cs`.
+
+| Test | What it checks |
+|---|---|
+| `GivenUnitRayPointingAtAPlane_WhenDistanceToPlane_ThenIsHowFarAlongTheRayItLies` | A unit ray pointing down from 50 cm above the ground plane gives 50 cm. |
+
+### `Triangle3DTests`
+
+Checks a right triangle with 10 cm legs in the ground plane.
+File: `Triangle3DTests.cs`.
+
+| Test | What it checks |
+|---|---|
+| `GivenRightTriangle_WhenArea_ThenIsHalfTheProductOfItsLegs` | The area is 50 cm². |
+| `GivenTriangle_WhenCenter_ThenIsTheMeanOfItsVertices` | The center is the mean of the vertices, within 0.01 mm. |
+| `GivenRayThroughTheTriangle_WhenLookForIntersectionWith_ThenReturnsTheHitAndItsDistance` | A vertical ray through the triangle hits it at the expected point, within 0.01 mm, 1 m along the ray. |
+| `GivenRayBesideTheTriangle_WhenLookForIntersectionWith_ThenReturnsNull` (theory: beyond the hypotenuse, beside each leg) | A vertical ray missing the triangle returns `null`. |
+| `GivenThreeVertices_WhenFromList_ThenIsTheTriangleOfThem` | `FromList` of three vertices builds the triangle of them. |
+| `GivenTwoVertices_WhenFromList_ThenThrowsArgumentException` | `FromList` of two vertices throws `ArgumentException`. |
+| `GivenTriangleInTheGroundPlane_WhenToPlane_ThenIsTheGroundPlane` | `ToPlane` gives a plane with a vertical normal through the origin. |
 
 ### `XyzTests`
 

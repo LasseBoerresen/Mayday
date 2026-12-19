@@ -3,10 +3,21 @@
 ## Overview
 
 Unit tests of the shared utility project [Generic](../../Generic/README.md)
-(namespace `GenericTests.Unit`). Today they cover only
-`UnitsNetExtensions.IsAlmostEqualSingleRotation`.
+(namespace `GenericTests.Unit`). Today they cover
+`UnitsNetExtensions.IsAlmostEqualSingleRotation` and
+`EnumerableExtensions.Combinations`.
 
 ## Interface
+
+### `EnumerableExtensionsTests`
+
+Checks that `Combinations(n)` lists each subset of `n` items once.
+File: `EnumerableExtensionsTests.cs`.
+
+| Test | What it checks |
+|---|---|
+| `GivenThreeItems_WhenCombinationsOfTwo_ThenReturnsEachPairOnceInOrder` | `[1, 2, 3].Combinations(2)` is `[1, 2]`, `[1, 3]`, `[2, 3]`, in that order. |
+| `GivenItems_WhenCombinationsOfNone_ThenReturnsOneEmptyCombination` | `Combinations(0)` is a single empty combination. |
 
 ### `UnitsNetExtensionsTests`
 
