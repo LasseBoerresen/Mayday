@@ -21,6 +21,12 @@ public class DefaultMaydayStructure : MaydayStructure
     readonly Link _thorax;
     readonly MaydayStructureSet<MaydayLeg> _legs;
 
+    // An echo copy of Mayday that is only ever put in the commanded postures, so the commanded tips come from the
+    // same forward kinematics as the measured ones. Built on first use: building it eagerly would recurse, since it
+    // is a DefaultMaydayStructure itself. The lock gives the twin's mutable joints one owner at a time.
+    readonly Lazy<DefaultMaydayStructure> _commandedTwin = new(MaydayStructureFactory.CreateEcho);
+    readonly Lock _commandedTwinLock = new();
+
     public DefaultMaydayStructure(Link thorax, IDictionary<MaydayLegId, MaydayLeg> legs)
     {
         _thorax = thorax;
@@ -66,6 +72,30 @@ public class DefaultMaydayStructure : MaydayStructure
     public MaydayLegPosture GetPostureOf(MaydayLegId legId)
     {
         return _legs[legId].GetPosture();
+    }
+
+    public Timed<MaydayStructureSet<MaydayLegPosture>> GetCommandedPostures()
+    {
+        var goalPostures = _legs.Map(l => l.GetGoalPosture());
+
+        return new(
+            ArrivalTime: goalPostures.Max(p => p.ArrivalTime),
+            IssueTime: goalPostures.Max(p => p.IssueTime),
+            Target: goalPostures.Map(p => p.Target));
+    }
+
+    public Timed<MaydayStructureSet<Xyz>> GetCommandedTipPositions()
+    {
+        var commandedPostures = GetCommandedPostures();
+
+        lock (_commandedTwinLock)
+        {
+            var twin = _commandedTwin.Value;
+            twin.SetPosture(Timed<MaydayStructurePosture>.Passed(
+                MaydayStructurePosture.FromSet(commandedPostures.Target)));
+
+            return commandedPostures.Map(_ => twin.GetPositionsOf(LinkName.Tip));
+        }
     }
 
     public void SetPostureForAllLegs(Timed<MaydayLegPosture> postureTimed)

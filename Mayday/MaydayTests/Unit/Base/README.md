@@ -21,28 +21,30 @@ implements it. Other classes named `TestObjectMother`, such as
 ### `FakeJoint`
 
 A `Joint` of [RobotDomain.Structures](../../../../RobotDomain/Structures/README.md)
-that always reports the angle it was built with and cannot be moved
-(namespace `MaydayTests.Unit.Base`).
+that always measures the angle it was built with, like a servo that lags
+forever, and records the goals it is given (namespace `MaydayTests.Unit.Base`).
 File: `FakeJoint.cs`.
 
 | Member | What it does |
 |---|---|
 | Constructor `(angle)` | Builds a joint with `Transform.Zero`, `RotationDirection.Forward`, `AttachmentOrder.LinkFirst`, a new `ComponentId`, between new `LinkName.Base` and `LinkName.Thorax` links. |
-| `State` | Returns `JointState.Zero` with `Angle` set to the constructor's angle. |
-| `SetAngleGoal(goal)` | Throws `NotImplementedException`. |
+| `State` | Returns `JointState.Zero` with `Angle` set to the constructor's angle and `AngleGoal` to the last goal set (`JointState.Zero`'s until one is). |
+| `SetAngleGoal(goal)` | Records `goal`. The measured angle does not change. |
 | `Transform` (protected) | Always `Transform.Zero`. |
 
-User: `MaydayTests.Unit.Domain.MaydayLegTests` builds a `MaydayLeg` from
-`FakeJoint`s to check that `GetPosture` reads the joints' angles.
+Users: `MaydayTests.Unit.Domain.MaydayLegTests` builds a `MaydayLeg` from
+`FakeJoint`s to check that `GetPosture` reads the joints' measured angles and
+`GetGoalPosture` their goals. `MaydayTests.Unit.Domain.DefaultMaydayStructureTests`
+builds six such legs to check the commanded queries against the measured ones.
 
 ## Invariants
 
 - The interface has no members, so implementing it adds no obligation.
-- `FakeJoint`'s state is fixed: only `Angle` differs from `JointState.Zero`, so
-  goals, speed, load and temperature are those of `JointState.Zero`.
-- Use `FakeJoint` only where the code under test reads joint state. Any call
-  to `SetAngleGoal` fails the test; use `EchoJoint` when goals must be
-  accepted.
+- `FakeJoint`'s measured angle is fixed: only `Angle` and `AngleGoal` differ
+  from `JointState.Zero`, so the previous goal, speed, load and temperature are
+  those of `JointState.Zero`.
+- Use `FakeJoint` where measured and goal angles must differ, as on a robot
+  whose servos lag. Use `EchoJoint` when a goal should be reached at once.
 
 ## Side Effects
 
@@ -52,4 +54,4 @@ User: `MaydayTests.Unit.Domain.MaydayLegTests` builds a `MaydayLeg` from
 
 - No tests. It is compiled with the rest of the project:
   `dotnet build Mayday\MaydayTests\MaydayTests.csproj`. Run `FakeJoint`'s user:
-  `dotnet test Mayday\MaydayTests\MaydayTests.csproj --filter "FullyQualifiedName~MaydayTests.Unit.Domain.MaydayLegTests"`
+  `dotnet test Mayday\MaydayTests\MaydayTests.csproj --filter "FullyQualifiedName~MaydayTests.Unit.Domain.MaydayLegTests|FullyQualifiedName~MaydayTests.Unit.Domain.DefaultMaydayStructureTests"`

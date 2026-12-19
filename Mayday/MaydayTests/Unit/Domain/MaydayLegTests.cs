@@ -57,6 +57,28 @@ public class MaydayLegTests
         Assert.Equal(expected, actual);
     }
 
+    [Fact]
+    public void GivenJointGoalsAwayFromMeasuredAngles_WhenGetGoalPosture_ThenReturnsGoalsTimedByTheLatestGoal()
+    {
+        // Given
+        var fakeJoints = MaydayLegPosture.Sitting.AsListOfGoalAngles().Select(a => new FakeJoint(a)).ToList();
+        MaydayLeg leg = new(
+            fakeJoints.Cast<Connection>().ToList(), [], MaydayTestObjectMother.LegPostureByPositionMap);
+
+        var goal = MaydayLegPosture.FromRevolutions(coxaAngle: 0.05, femurAngle: -0.2, tibiaAngle: -0.2);
+        var t0 = new DateTimeOffset(2026, 12, 19, 12, 0, 0, TimeSpan.Zero);
+        fakeJoints[0].SetAngleGoal(new(t0.AddSeconds(3), t0.AddSeconds(1), goal.CoxaAngle));
+        fakeJoints[1].SetAngleGoal(new(t0.AddSeconds(5), t0, goal.FemurAngle));
+        fakeJoints[2].SetAngleGoal(new(t0.AddSeconds(4), t0.AddSeconds(2), goal.TibiaAngle));
+
+        // When
+        var actual = leg.GetGoalPosture();
+
+        // Then
+        Timed<MaydayLegPosture> expected = new(ArrivalTime: t0.AddSeconds(5), IssueTime: t0.AddSeconds(2), goal);
+        Assert.Equal(expected, actual);
+    }
+
     public static TheoryData<string, MaydayLegPosture> DataForGivenLeg_WhenSetPosture_ThenSetsJointsWithAngleGoals()
     {        return new()
         {

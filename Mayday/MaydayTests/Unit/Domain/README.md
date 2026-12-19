@@ -18,8 +18,8 @@ Subdirectories:
 
 ### `DefaultMaydayStructureTests`
 
-Checks how `DefaultMaydayStructure` is assembled and passes postures and
-stances to its six legs.
+Checks how `DefaultMaydayStructure` is assembled, passes postures and
+stances to its six legs, and answers the commanded queries.
 File: `DefaultMaydayStructureTests.cs`.
 
 | Test | What it checks |
@@ -30,10 +30,14 @@ File: `DefaultMaydayStructureTests.cs`.
 | `GivenStructureWithStandingPosture__WhenGetCurrentLean__ThenIsZero` | After `MaydayLegPosture.StandingWide` on all legs, `GetCurrentLean()` has zero X and Y. Z is not checked. |
 | `GivenStandingStillMotion_WhenSetStance_ThenEachLegIsGivenItsNominalFootprintInItsOwnFrame` | `SetStance(Motion.StandingStill)` asks the posture map, per leg, for `Stance.GetTipPositionInThoraxFrameFor` viewed from that leg (within 0.1 mm). |
 | `GivenStanceSetTwice_WhenSetStance_ThenBothRoundsRequestTheSameTipPositions` | Setting the same stance twice requests the same tip positions both times. |
+| `GivenLegsLaggingBehindTheirGoals_WhenGetCommandedPostures_ThenAreTheGoalsTimedByTheLatestGoal` | On legs of `FakeJoint`s that measure `Sitting` but were given other goals, `GetCommandedPostures()` returns the goals, timed by the latest arrival and issue times, which belong to neither the first nor the last leg. |
+| `GivenLegsLaggingBehindTheirGoals_WhenGetCommandedTipPositions_ThenAreTheTipsOfTheGoalPostures` | On the same legs, `GetCommandedTipPositions()` equals, within 1 µm, the tips of an echo structure in the goal postures, more than 1 cm from the tips of the measured postures, with the latest arrival and issue times. |
 
 | Helper | What it does |
 |---|---|
 | `RecordingLegPostureByPositionMap` (nested, private) | A `LegPostureByPositionMap` that records every requested tip position and returns the current posture, and covers every position. Lets the stance tests check geometry without a populated map. |
+| `CreateStructureOfLegsLaggingAtSittingBehindGoals(goals)` (private static) | Six legs of `FakeJoint`s measuring `MaydayLegPosture.Sitting`, each given its goal from `LaggingLegGoals`. |
+| `TipPositionsOfEchoStructureIn(postures)` (private static) | The tip positions of a fresh echo structure set to the postures. |
 
 ### `LegPostureByPositionMapDictImplTests`
 
@@ -60,6 +64,7 @@ File: `MaydayLegTests.cs`.
 | Test | What it checks |
 |---|---|
 | `GivenLegWithFakeJointsOfAngle_WhenGetPosture_ThenReturnPostureWithThose` | Theory, 3 rows: `GetPosture()` returns the angles of the leg's `FakeJoint`s. |
+| `GivenJointGoalsAwayFromMeasuredAngles_WhenGetGoalPosture_ThenReturnsGoalsTimedByTheLatestGoal` | With `FakeJoint`s measuring `Sitting` and given goals with different times, `GetGoalPosture()` returns the goals, timed by the latest arrival and the latest issue time. |
 | `GivenLeg_WhenSetPosture_ThenSetsJointsWithAngleGoals` | Theory, 3 rows: `SetPosture` calls `Joint.SetAngleGoal` once per joint with the posture's goal angles. |
 | `GivenLegIdLeftFront_WhenCreateLegWithId_ThenCallsJointFactoryWithIds1And2And3` | `MaydayLegFactory.CreateLeg(LeftFront)` asks the `JointFactory` for joint ids 1, 2 and 3. |
 | `GivenLegIdRightBack_WhenCreateLegWithId_ThenCallsJointFactoryWithIds16And17And18` | `CreateLeg(RightBack)` asks for joint ids 16, 17 and 18. |

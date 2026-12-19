@@ -125,7 +125,8 @@ Reading the leg:
 | `Length` | 0.26 m. |
 | `JointCount` | 3. |
 | `BaseLink` | The coxa motor link, where the leg attaches to the thorax. |
-| `GetPosture()` | The current angle of the three joints. |
+| `GetPosture()` | The measured angle of the three joints. |
+| `GetGoalPosture()` | The posture last commanded: each joint's goal angle, reached or not, timed by the latest of the three goals. |
 | `GetTipPosition()` | Where the tip is, seen from the coxa motor link. |
 | `GetTransformOf(linkName)`, `GetTransformOf(link)` | Where a link is, seen from the coxa motor link. |
 | `LinkFromName(linkName)` | The link with that name. Throws `NotSupportedException` for a name the leg does not have. |
@@ -179,9 +180,15 @@ take this instead of the whole structure. File: `MaydayStructureView.cs`.
 
 | Member | What it returns |
 |---|---|
-| `GetPositionsOf(linkName)`, `GetPositionOf(linkName, legId)` | The position of a link, for every leg or for one. |
-| `GetOrientationsOf(linkName)`, `GetTransformsOf(linkName)` | The orientation or full transform of a link, for every leg. |
-| `GetPostures()`, `GetPostureOf(legId)` | The current posture of every leg, or of one. |
+| `GetPositionsOf(linkName)`, `GetPositionOf(linkName, legId)` | The measured position of a link, for every leg or for one. |
+| `GetOrientationsOf(linkName)`, `GetTransformsOf(linkName)` | The measured orientation or full transform of a link, for every leg. |
+| `GetPostures()`, `GetPostureOf(legId)` | The measured posture of every leg, or of one. |
+| `GetCommandedPostures()` | The posture last commanded to every leg, its joints' goals, timed by the latest joint goal. |
+| `GetCommandedTipPositions()` | Where every tip will be once the legs reach their commanded postures, seen from the thorax link, timed by the latest joint goal. |
+
+Measured and commanded differ while the servos lag behind their goals. Plan
+from the commanded queries to continue from what was last sent, not from where
+lagging joints happen to be.
 
 #### `MaydayStructure`
 
@@ -214,6 +221,8 @@ File: `DefaultMaydayStructure.cs`.
 | Member | How it behaves |
 |---|---|
 | Link queries | Return positions and transforms seen from the thorax link. |
+| `GetCommandedPostures()` | Each leg's `GetGoalPosture()`, timed by the latest arrival and issue times among them. |
+| `GetCommandedTipPositions()` | Puts an echo twin, built once on first use with `MaydayStructureFactory.CreateEcho()`, in the commanded postures and returns its tip positions, timed as `GetCommandedPostures()`. The twin has Mayday's geometry, whatever legs this structure was built with. |
 | `MoveTipsTo` | Takes positions in the thorax frame, converts each to its leg's frame and calls `MaydayLeg.MoveTipPositionTo`. |
 | `MoveTipsBy` | `MoveTipsTo` the current tip positions plus the offset. An extra overload takes one offset per leg. |
 | `SetStance` | Absolute: `MoveTipsTo` the positions from `Stance.GetTipPositionsInThoraxFrameFor`. Repeating the same motion asks for the same tip positions, so it cannot accumulate drift. Whether the legs then end in the same postures is not verified: the posture lookup depends on each leg's current posture. Ignores the twist. |
