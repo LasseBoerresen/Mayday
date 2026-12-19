@@ -114,7 +114,7 @@ public static class WalkingCore
             () => false);
         var appliedLean = goal
             .Filter(_ => allHome && ramp.IsAtRest)
-            .Match(g => LeanStep(lean, g.Lean, g.LeanArrivesIn, dt, parameters), () => lean);
+            .Match(g => LeanLimiter.Step(lean, g.Lean, g.LeanArrivesIn, dt, parameters), () => lean);
 
         var (targets, outside) = Emit(legs, appliedLean, tick);
 
@@ -346,26 +346,6 @@ public static class WalkingCore
     {
         var turn = (to - from).Revolutions;
         return Angle.FromRevolutions(Math.Abs(turn - Math.Round(turn)));
-    }
-
-    // One tick toward the goal's lean along the straight path that reaches it when it should arrive, at most the
-    // lean rate limits allow.
-    static Transform LeanStep(
-        Transform applied, Transform goal, TimeSpan arrivesIn, TimeSpan dt, WalkingParameters parameters)
-    {
-        var onPath = arrivesIn <= dt ? 1.0 : dt / arrivesIn;
-        var candidate = applied.InDirectionTo(goal, onPath);
-        var shift = (candidate.Xyz - applied.Xyz).Length;
-        var rotation = (candidate - applied).Q.Angle;
-        var largestShift = Length.FromMeters(parameters.LeanShiftRate.MetersPerSecond * dt.TotalSeconds);
-        var largestRotation = parameters.LeanRotationRate * dt;
-        var withinRates = Math.Min(
-            1.0,
-            Math.Min(
-                shift > largestShift ? largestShift / shift : 1.0,
-                rotation > largestRotation ? largestRotation / rotation : 1.0));
-
-        return withinRates == 1.0 ? candidate : applied.InDirectionTo(goal, onPath * withinRates);
     }
 
     static IEnumerable<(MaydayLegId LegId, GroundedLeg Leg)> Grounded(Dictionary<MaydayLegId, LegState> legs) =>

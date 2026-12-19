@@ -140,6 +140,14 @@ so it leaves and touches the ground at rest. File: `SwingPath.cs`.
 | `Lengthened(duration)` | The same points over a longer duration. |
 | `ReAimed(landing, sinceLift, tick)` | The swing re-planned in flight from its current state to a new landing, keeping the duration; none when no time is left, the new landing is not ahead along the chord, or the foot would turn back along it. |
 
+### `LeanLimiter`
+
+How the applied lean moves toward the goal's lean. File: `LeanLimiter.cs`.
+
+| Member | What it does |
+|---|---|
+| `Step(applied, goal, arrivesIn, dt, parameters)` | One tick along the straight path, in position and rotation, that reaches the goal when it is due, at most `LeanShiftRate` and `LeanRotationRate` allow; the goal itself once it is due. |
+
 ### `LeanFit`
 
 The lean that best fits a set of tip positions in the thorax frame: the
