@@ -79,7 +79,7 @@ Start here before significant work. Read [CLAUDE.md](../CLAUDE.md), the affected
 - [PeriodicScheduler is constructed inside four production classes](findings/scheduler-constructed-inside-domain-classes.md)
 - [PeriodicScheduler.Wait ignores cancellation](findings/periodic-scheduler-wait-ignores-cancellation.md)
 - [PeriodicScheduler cannot be stepped under a fake clock](findings/periodic-scheduler-not-steppable-under-fake-time.md)
-- [Posture map lookups are accurate to about 1 cm](findings/posture-map-accuracy.md)
+- [Posture map lookups are accurate to about 4 mm near the feet, 1 cm farther out](findings/posture-map-accuracy.md)
 - [The model and the robot disagreed on the right coxa direction (resolved, ADR 0013)](findings/right-coxa-direction-mismatch.md)
 - [Worktrees share the main checkout's hooks](findings/absolute-hooks-path-shared-by-worktrees.md)
 - [Claude Code background tasks and hooks](findings/claude-code-background-tasks-and-hooks.md)

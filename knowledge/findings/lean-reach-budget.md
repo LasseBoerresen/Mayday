@@ -2,17 +2,18 @@
 
 ## Description
 
-On the hole-free map (1/192 rev joint steps), with the feet at each leg's
+On the hole-free map (1/192 rev joint steps; the 1/128 m, 1/384 rev map gives
+the same values), with the feet at each leg's
 coverage centre (`Stance`, 26.75 cm stance width) and the tips required to
 stay in their `LegRegions` hard region (coverage less its outer layer of
 cells), measured 2026-12-19:
 
-| Limit | Smallest found | Direction | Budget (less one map cell, rounded down) |
+| Limit | Smallest found | Direction | Budget (less 1/64 m, rounded down) |
 |---|---|---|---|
 | Rotation | 0.0426 rev | about the yaw axis | R0 = 0.033 rev |
 | Shift | 4.70 cm | along (±1, ±1, −1)/√3 | T0 = 3.1 cm |
 
-One map cell is about 0.0089 rev at the farthest tip now. The lowest leg mount
+The 1/64 m margin is about 0.0089 rev at the farthest tip now. The lowest leg mount
 sits 4.90 cm above the ground within the budget. On the same map
 with the old 22 cm circle, the hard-region criterion left only 1.35 cm of
 shift (along (±1, 0, −1)/√2, the back legs first), less than one cell of
@@ -27,12 +28,12 @@ leg's tip target in the leg's frame; once a target falls into a cell the map
 has no posture for (or one without its neighbours), the leg can no longer
 follow. Measured on echo with the default map, with rotation and shift alone:
 
-| Limit | Smallest found | Direction | Budget (less one map cell, rounded down) |
+| Limit | Smallest found | Direction | Budget (less 1/64 m, rounded down) |
 |---|---|---|---|
 | Rotation | 0.0468 rev | about (0, −1, −1)/√2 | R0 = 0.036 rev |
 | Shift | 3.10 cm | along (0, −1, −1)/√2 | T0 = 1.5 cm |
 
-One map cell is 1/64 m, or about 0.0106 rev at the farthest tip. T0 less one
+One map cell was 1/64 m, or about 0.0106 rev at the farthest tip (cells are 1/128 m since 2026-12-19; the margin stays 1/64 m). T0 less one
 cell would be about 1.5 cm; the operator chose to keep 1.5 cm. Rotation and
 shift share one budget, `ReachBudget.Of(lean) = θ/R0 + |shift|/T0 ≤ 1`, and
 no extra shrink factor was needed for the whole budget to be covered. The

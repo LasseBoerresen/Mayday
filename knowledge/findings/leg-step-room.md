@@ -83,7 +83,7 @@ vertical body move first leaves a hard region, not by room on the ground.
   `GivenDefaultMap_WhenStandingStill_ThenEveryLegsShareHoldsA6CmStep` in
   [StepRoomTests](../../Mayday/MaydayTests/Integration/Domain/MotionPlanning/README.md),
   on a 5 mm grid, with detailed console output. The test
-  asserts every leg's disc is at least 3 cm plus one map cell (4.56 cm); with
+  asserts every leg's disc is at least 3 cm plus 1/64 m (4.56 cm); with
   the outward filter raised to 13 cm it failed at 3.2–3.5 cm.
 - Exploratory runs before the test was trimmed compared the filters: map only,
   minimum mount distance of 0, 6, 8 and 10 cm, and outward distance of 4, 6
