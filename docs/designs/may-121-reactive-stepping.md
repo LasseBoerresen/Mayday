@@ -68,7 +68,7 @@ stands still.
 *   **Body-speed factor**: the share (0 to 1) of the commanded twist the body
     is allowed to move at (stage 7).
 *   **Braking allowance**: how far a foot can move relative to the body
-    while the body brakes from `MaxTwist`: 1.5 cm (see "Parameters").
+    while the body brakes from the twist cap: 1.5 cm (see "Parameters").
 *   **Dead-reckoned pose**: the body pose found by summing the achieved twist
     over time; for reporting only.
 *   **`Timed<T>`**: a value with an issue time and an arrival time; behaviors
@@ -217,7 +217,9 @@ None that block the design. Tuning values to confirm on the robot:
 *   `VHalf`;
 *   the centre-of-mass offset;
 *   the safe width range;
-*   `MaxTwist`, and the twists the gait sustains;
+*   the twist cap (`MaxSpeed`, `MaxTurnRate`), and the twists the gait
+    sustains (on echo, Step 6: full speed up to 6 cm/s, and about 87% of a
+    0.05 rev/s turn);
 *   how short a swing can be at a 3 cm lift, measured on echo in Step 4.
 
 ## Critical User Journeys (CUJs)
@@ -406,7 +408,7 @@ that never walk never build its leg regions.
     robot's shared token, so it runs until the hard cancel.
 *   **`Goal = None`**: the twist ramps to zero, swings in the air land, no
     new lift starts, and the lean is held. The stop therefore takes the
-    longer of the ramp from `MaxTwist` (0.3 s) and the longest swing
+    longer of the ramp from the twist cap (0.3 s) and the longest swing
     (`MaxSwingDuration`, 0.8 s), plus one tick: at most 0.85 s.
 *   **`MaydayRobot.StopAsync(TimeSpan deadline)`** replaces `Stop()`.
     *   It awaits the behavior's `StopAsync` with a token cancelled after the
@@ -559,7 +561,7 @@ Every default named below is in [Parameters](#parameters).
 
 The rules are checked on the current state and the planned swings, not on a
 forecast of the braking that could follow. Their margins are sized for that
-braking instead: at `MaxTwist`, a stop takes one 0.3 s ramp, which moves the
+braking instead: at the twist cap, a stop takes one 0.3 s ramp, which moves the
 body at most 0.75 cm and turns it at most 0.0045 rev, so a foot moves at most
 1.5 cm relative to the body. This **braking allowance** is derived from the
 parameters (see [Parameters](#parameters)). A small, slow robot needs no more
@@ -567,7 +569,8 @@ parameters (see [Parameters](#parameters)). A small, slow robot needs no more
 
 #### Stage 1: Ramp the twist
 
-*   **Target.** The commanded twist is clamped to `MaxTwist` (the status says
+*   **Target.** The commanded twist is scaled down as a whole to `MaxSpeed`
+    and `MaxTurnRate`, keeping its direction and curvature (the status says
     when it was clamped), then scaled by the body-speed factor. The result
     is the target of a minimum-jerk ramp.
 *   **Ramp.** The ramp keeps a plan: its start time, the twist and its first
@@ -673,7 +676,7 @@ tried, so one blocked leg does not hold back the others.
     `T_stance = L / v`. At the default `L_max` of about 7.7 cm, this stays
     under `MaxLegsInAir = 2` up to a drift speed of about 10 cm/s with
     0.3 s swings, and about 5 cm/s with 0.5 s swings; neighbours and
-    clustering make lifts wait earlier. `MaxTwist` is set to what the gait
+    clustering make lifts wait earlier. The twist cap is set to what the gait
     sustains (Open Questions).
 *   **Peak speed.** A minimum-jerk swing peaks at 15/8 of its average speed,
     so at about 4.7 times the drift speed.
@@ -858,7 +861,7 @@ moves faster than `JointSpeedHeadroom` of the limit between samples.
 *   **If a joint would exceed it,** the swing is lengthened (stage 6). A
     lift that fails at `MaxSwingDuration` waits, and the body slows through
     stage 7 as that foot's travel runs out.
-*   **Grounded feet** drift at most a few cm/s at `MaxTwist`, far below what
+*   **Grounded feet** drift at most a few cm/s at the twist cap, far below what
     the joint limit allows, so they are not checked.
 *   **The limit is the actuators' top speed**, not a tuning value: it was
     0.5 rev/s, a guess from when the motors reset on fast moves, and is
@@ -881,7 +884,7 @@ unless the operator keeps confirming it.
 *   When no goal has been set for the planner's goal timeout (a constructor
     argument, default 0.5 s), the shell passes a zero twist to the core: the
     twist ramps down and the feet settle home, as at any zero twist. From
-    `MaxTwist` the body stops within 0.85 s and 3.5 cm of the last renewal
+    the twist cap the body stops within 0.85 s and 3.5 cm of the last renewal
     (0.5 s at 5 cm/s, a 0.3 s ramp, one tick).
 *   **Only the twist expires.** The lean and the width are kept: holding a
     lean while standing is safe, and sway, which sets a goal every 2 s with
@@ -938,7 +941,7 @@ and its `Neighbour` and `Stability` values come with Step 6's checks.
 | `IsIdle` | `bool` | No goal, all feet down, the ramp at rest (its plan ended at a zero twist). Setting a goal clears it at once. |
 | `IsSeeding` | `bool` | Waiting for the commanded goals' arrival time. |
 | `CommandedTwist`, `AchievedTwist` | `Twist` | The goal's twist as set; the ramp's output this tick. |
-| `TwistClamped` | `bool` | Stage 1 clamped the commanded twist to `MaxTwist`. |
+| `TwistClamped` | `bool` | Stage 1 scaled the commanded twist down to `MaxSpeed` and `MaxTurnRate`. |
 | `TimedOut` | `bool` | The goal timeout zeroed a twist other than zero. |
 | `CommandedLean`, `AppliedLean` | `Transform` | The goal's lean after the reach clamp; the lean sent this tick. |
 | `LeanHeld` | `bool` | Stage 8 held the lean this tick. |
@@ -977,13 +980,14 @@ named in this document.
 | `AverageLinearAcceleration` | `Acceleration` | 20 cm/s² | Twist ramp. |
 | `AverageAngularAcceleration` | `RotationalAcceleration` | 0.2 rev/s² | Twist ramp. |
 | `MinRampDuration` | `TimeSpan` | 0.3 s | Twist ramp. |
-| `MaxTwist` | `Twist` | 5 cm/s, 0.03 rev/s | Cap on the ramp's target. |
+| `MaxSpeed` | `Speed` | 5 cm/s | Cap on the ramp's target's linear speed. |
+| `MaxTurnRate` | `RotationalSpeed` | 0.03 rev/s | Cap on the ramp's target's turn rate. |
 | `LeanShiftRate` | `Speed` | 2 cm/s | Lean rate limit. |
 | `LeanRotationRate` | `RotationalSpeed` | 0.05 rev/s | Lean rate limit. |
 | `JointSpeedHeadroom` | `Ratio` | 80% | Share of the joint speed limit planned. |
 
-**Braking allowance**, derived, not a member: half of `MaxTwist`'s linear
-speed times the ramp duration from `MaxTwist`, plus half its turn rate times
+**Braking allowance**, derived, not a member: half of `MaxSpeed` times the
+ramp duration from the twist cap, plus half of `MaxTurnRate` times
 that duration times the farthest footprint's distance. At the defaults:
 0.75 cm + 0.65 cm, rounded up to 1.5 cm.
 
@@ -1199,8 +1203,8 @@ held over that forecast.
     recovery), and each fix added machinery. Its ramp never came to rest.
 *   **Reason for Rejection**: Simplified (2026-12-17) under the root
     `CLAUDE.md`: the simplest solution that meets the need, no elaborate
-    safeguards for small, slow robots. A low `MaxTwist` bounds the braking,
-    and fixed margins absorb it. A later option if a faster `MaxTwist` makes
+    safeguards for small, slow robots. A low twist cap bounds the braking,
+    and fixed margins absorb it. A later option if a faster twist cap makes
     the margins too small.
 
 ### Prerequisites considered
@@ -1249,10 +1253,10 @@ held over that forecast.
 | Risk | Effect | Mitigation | Verified by |
 |---|---|---|---|
 | A bug sends a foot target outside its hard region | The map falls back for that leg; it lags or holds | Flagged per leg in the status and logged; no recovery machinery | Echo P5, P7 |
-| A twist change during a swing moves the centre of mass off the path stage 5 checked | Less margin than 3 cm while that swing lasts | The 3 cm margin; `MaxTwist` keeps the change small | Echo P3 (at least 1.5 cm at every tick, with direction changes) |
+| A twist change during a swing moves the centre of mass off the path stage 5 checked | Less margin than 3 cm while that swing lasts | The 3 cm margin; the twist cap keeps the change small | Echo P3 (at least 1.5 cm at every tick, with direction changes) |
 | Short swings fail the joint speed limit | Lifts wait; the gait slows | Swings lengthen up to `MaxSwingDuration`; measured in Step 4 | Echo P6, P8 |
 | The gait stalls: a needed lift is blocked and the body stops | No progress at a twist other than zero | The status names the leg; no recovery rule yet | Echo P8 |
-| `MaxTwist` is above what the gait sustains on the robot | The body moves slower than commanded | Stage 7 slows the body; the manual test tunes `MaxTwist` | Echo P8, manual test |
+| The twist cap is above what the gait sustains on the robot | The body moves slower than commanded | Stage 7 slows the body; the manual test tunes the twist cap | Echo P8, manual test |
 | A 50 ms tick overruns | Targets arrive late | Lookup budget test; status reports tick duration; `PeriodicScheduler` logs overruns | Echo P13 |
 | The leg configuration flips between samples | A joint jumps | Lookups start from the commanded posture (Step 5b), with the femur fallback | Echo P6 |
 | Grounded feet scrub up to about 1 cm as lookups cross map cells | Real support area slightly smaller; feet slide | The 3 cm margin | Echo P2 |
@@ -1275,7 +1279,7 @@ held over that forecast.
     that liveness (P8) fails on the robot (Alternative C).
 *   Swings along the arc of a turn, if tight turns are blocked
     (Alternative I).
-*   A braking forecast, if a faster `MaxTwist` makes the fixed margins too
+*   A braking forecast, if a faster twist cap makes the fixed margins too
     small (Alternative Q).
 
 --------------------------------------------------------------------------------
@@ -1371,7 +1375,7 @@ The mirror promotion is a refactoring commit before them.
 | File | Change | Why |
 |---|---|---|
 | `Mayday/Mayday/Domain/Internal/MirroredInYLegPostureByPositionMap.cs` → `Mayday/Mayday/Domain/MirroredInYLegPostureByPositionMap.cs`; delete `Mayday/Mayday/Domain/Internal/README.md` | Promoted to the `Mayday.Domain` root (owner, 2026-12-17) with a static `ForLeg(MaydayLegId, LegPostureByPositionMap)` holding the mirroring rule of [ADR 0013](../adr/0013-right-legs-reverse-coxa-and-mirrored-posture-lookup.md). `Mayday/Mayday/Domain/MaydayLegFactory.cs`, `Mayday/MaydayTests/Integration/Domain/MotionPlanning/Base/ReachSweep.cs` and `Mayday/MaydayTests/Integration/Domain/MotionPlanning/StepRoomTests.cs` call it instead of their own copies. `Mayday/MaydayTests/Unit/Domain/MirroredInYLegPostureByPositionMapTests.cs` moves to the root namespace and gains `ForLeg` cases (left leg unwrapped, right leg mirrored); `Mayday/MaydayTests/Unit/Domain/README.md` follows. | One mirroring rule, on a root type. Refactoring: existing tests prove it. |
-| `Mayday/Mayday/Domain/MotionPlanning/WalkingParameters.cs` (new, namespace root) | The record of [Parameters](#parameters), with `Default`, without `MaxTwist` (Step 6) and `StanceWidthRange` (Step 7), with validation. Tests: `Mayday/MaydayTests/Unit/Domain/MotionPlanning/WalkingParametersTests.cs`, one row per invalid value. | Validated parameters. |
+| `Mayday/Mayday/Domain/MotionPlanning/WalkingParameters.cs` (new, namespace root) | The record of [Parameters](#parameters), with `Default`, without `MaxSpeed` and `MaxTurnRate` (Step 6) and `StanceWidthRange` (Step 7), with validation. Tests: `Mayday/MaydayTests/Unit/Domain/MotionPlanning/WalkingParametersTests.cs`, one row per invalid value. | Validated parameters. |
 | `…/Internal/Gait/WalkingState.cs` | Immutable state: per leg, a grounded ground-frame position or a swing (its path, duration and progress), with the leg's last commanded posture; the ramp plan; the applied lean. | Every rule below reads it. |
 | `…/Internal/Gait/MinimumJerk.cs` | Quintic from a start position, velocity and acceleration to an end at rest over a duration; sample position, velocity and acceleration. Tests: rest at both ends; peak speed 15/8 of the average from rest; acceleration continuous when re-planned from a sampled state. | Swings and the ramp. |
 | `…/Internal/Gait/TwistRamp.cs` | A plan over x, y and yaw (each a `double` in SI units): `Start(state, target, parameters)` and `Sample(plan, time)`; `Next` re-plans only when the target changes. Tests: the 0.3 s floor; a fixed target is reached exactly, with zero derivatives; from 5 cm/s to 0 the twist is exactly at rest within 0.3 s plus one tick; from rest the ramp never passes its target; retargeting mid-ramp keeps acceleration continuous. | Stage 1. |
@@ -1462,16 +1466,35 @@ The commit that changes the tick states its timing and safety reasoning, as
 
 ### Step 6: The full lift checks and limits
 
+As built (2026-12-19):
+
+*   **Twist cap.** `MaxSpeed` and `MaxTurnRate` replace `MaxTwist`: a
+    `Twist` cannot say how a twist past both is scaled. The core scales it
+    down as a whole, so it keeps its direction and curvature. The 5 cm/s
+    default is measured: on echo, with the 1/128 m posture map and the
+    1 rev/s joint speed limit, the gait keeps full speed in 8 directions up
+    to 6 cm/s, and at 8 cm/s reaches 5.3 to 6.6 cm/s. A much higher cap
+    stalls the body, because the braking allowance grows with it until it
+    exceeds every foot's travel.
+*   **Stage 5.** The stability check holds the centre of mass at the lean,
+    the grounded feet riding the ground at the ramp's target twist,
+    `StabilityMargin` inside them at every 50 ms sample of the swing.
+*   **Stage 8.** The lean's check makes no posture lookups: every grounded
+    foot and every remaining swing sample in its hard region, and the
+    stability margin without the most urgent grounded leg. A lean already
+    short of the margin, as it can be once a leg has lifted, may still move
+    away from the edge.
+
 | File | Change | Why |
 |---|---|---|
-| `…/Internal/Gait/SupportArea.cs`, `…/Internal/Gait/Stability.cs` (new) | `SupportArea.Of(groundedFeet)`: the convex hull seen from above, `SignedDistance(point)` to its edge, positive inside. `Stability.CenterOfMass(lean, parameters)`; `Stability.MarginOverSwing(groundedFeet, swing, twist, lean)`. Tests: two feet; collinear feet; inside, on and outside the edge; a support that leaves 3.0 cm passes and 2.9 cm fails. | Stage 5's stability check. |
+| `…/Internal/Gait/SupportArea.cs`, `…/Internal/Gait/Stability.cs` (new) | `SupportArea.Of(groundedFeet)`: the convex hull seen from above, `SignedDistance(point)` to its edge, positive inside. `Stability.CenterOfMass(lean, parameters)`; `Stability.MarginOverSwing(groundedFeet, duration, twist, lean, parameters, sampleInterval)`. Tests: two feet; collinear feet; inside, on and outside the edge; the smallest margin along a walk; a lean shift toward an edge. | Stage 5's stability check. |
 | `…/Internal/Gait/BodySpeedLimit.cs` (new) | The stage 7 formula over the grounded legs, with the leg that set it, and the braking allowance from the parameters. Tests: no drifting leg gives 1; travel of the allowance gives 0; in between it is linear; the leg is named. | Stage 7. |
-| `…/Internal/Gait/LeanLimiter.cs` (new) | Stage 8: the straight path by the arrival time, the rate-limited step, the check with the most urgent grounded leg out of support, and the hold. Tests: no limit follows the path; a failing check holds; the thorax height is kept; arrival by the goal's arrival time when unlimited. | Stage 8. |
-| `Mayday/Mayday/Domain/MotionPlanning/Internal/Gait/WalkingCore.cs` | The full stage 5 (neighbour ring, `MaxLegsInAir` from the parameters, stability over the swing), stage 7 through `BodySpeedLimit`, stage 8 through `LeanLimiter`; clamp to `MaxTwist`; remove the foot-drift cap and the 5c lean. | The reactive gait. |
-| `Mayday/Mayday/Domain/MotionPlanning/WalkingParameters.cs` | Add `MaxTwist`. | Twist cap. |
+| `…/Internal/Gait/LeanLimiter.cs` (new) | Stage 8: the straight path by the arrival time, the rate-limited step, the check with the most urgent grounded leg out of support, and the hold. Tests: no limit follows the path; a reach or stability failure holds; a lean short of the margin may move away from the edge; arrival by the goal's arrival time when unlimited. | Stage 8. |
+| `Mayday/Mayday/Domain/MotionPlanning/Internal/Gait/WalkingCore.cs` | The full stage 5 (neighbour ring, `MaxLegsInAir` from the parameters, stability over the swing), stage 7 through `BodySpeedLimit`, stage 8 through `LeanLimiter`; clamp to `MaxSpeed` and `MaxTurnRate`; remove the foot-drift cap and the 5c lean. | The reactive gait. |
+| `Mayday/Mayday/Domain/MotionPlanning/WalkingParameters.cs` | Add `MaxSpeed` and `MaxTurnRate`. | Twist cap. |
 | `Mayday/Mayday/Domain/MotionPlanning/MaydayPlannerStatus.cs` | Add `LeanHeld`, `BodySpeedFactor`, `LimitedBy`, `LimitingLeg` and `BlockedBy = Stability`. | Report what slowed the body. |
 | `Mayday/MaydayTests/Unit/Domain/MotionPlanning/Internal/Gait/WalkingCoreTests.cs` | Lift checks and skipping a blocked leg; a lift refused on stability over the swing; the factor and its one-tick lag; the lean hold; the twist clamp. | Tests the rules. |
-| `Mayday/MaydayTests/Integration/Domain/MotionPlanning/WalkingPropertyTests.cs` | P1–P14 at twists up to `MaxTwist`, including a run that changes direction every second; a stop with a leg in the air (CUJ 4) lands before idle; a lean while walking (CUJ 5) keeps P1–P7. | The full tests. |
+| `Mayday/MaydayTests/Integration/Domain/MotionPlanning/WalkingPropertyTests.cs` | P1–P14 at twists up to the twist cap, including a run that changes direction every second; a stop with a leg in the air (CUJ 4) lands before idle; a lean while walking (CUJ 5) keeps P1–P7. | The full tests. |
 | `Mayday/Mayday/Domain/MotionPlanning/README.md`, `Mayday/MaydayTests/Unit/Domain/MotionPlanning/README.md`, `Mayday/MaydayTests/Integration/Domain/MotionPlanning/README.md` | The rules and their tests. | Behavior change. |
 
 ### Step 7: Stance width by stepping
@@ -1531,7 +1554,7 @@ status for the ground-frame feet:
 | P5 | Every sent foot target is in its hard region (`InHard`). |
 | P6 | No joint moves faster than the joint speed limit, or more than 0.05 rev (1 rev/s × 50 ms) between consecutive samples. |
 | P7 | No leg is flagged `OutsideHardRegion`. |
-| P8 | Liveness: at twists up to `MaxTwist`, the achieved twist averages at least 50% of the commanded twist over every 2 s window after the first second. |
+| P8 | Liveness: at twists up to the twist cap, the achieved twist averages at least 50% of the commanded twist over every 2 s window after the first second. |
 | P9 | At constant commanded twist, no leg lifts again within one swing duration of landing. |
 | P10 | At zero twist all feet end within `SettleTolerance` of home. |
 | P11 | After `Goal = None`, the planner is idle within 1 s. |
