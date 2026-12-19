@@ -136,8 +136,9 @@ Moving the leg:
 | Member | What it does |
 |---|---|
 | `SetPosture(posture)` | Sets the goal angle of each joint. Virtual. |
-| `SetTipPositionTo(tipPosition)`, `MoveTipPositionTo(tipPosition)` | Look up the posture for that tip position, closest to the current posture, and set it. |
-| `MoveTipPositionBy(tipOffset)` | The same, for the current tip position plus an offset. |
+| `MoveTipPositionTo(tipPosition)` | Looks up the posture for that tip position, closest to the commanded posture (`GetGoalPosture()`), and sets it. Lagging servos therefore cannot flip the leg's configuration between lookups. `MaydayStructure.MoveTipsTo` uses it. |
+| `SetTipPositionTo(tipPosition)` | The same, but closest to the measured posture. |
+| `MoveTipPositionBy(tipOffset)` | The same as `SetTipPositionTo`, for the measured tip position plus an offset. |
 
 Static helper:
 
@@ -225,7 +226,7 @@ File: `DefaultMaydayStructure.cs`.
 | `GetCommandedTipPositions()` | Puts an echo twin, built once on first use with `MaydayStructureFactory.CreateEcho()`, in the commanded postures and returns its tip positions, timed as `GetCommandedPostures()`. The twin has Mayday's geometry, whatever legs this structure was built with. |
 | `MoveTipsTo` | Takes positions in the thorax frame, converts each to its leg's frame and calls `MaydayLeg.MoveTipPositionTo`. |
 | `MoveTipsBy` | `MoveTipsTo` the current tip positions plus the offset. An extra overload takes one offset per leg. |
-| `SetStance` | Absolute: `MoveTipsTo` the positions from `Stance.GetTipPositionsInThoraxFrameFor`. Repeating the same motion asks for the same tip positions, so it cannot accumulate drift. Whether the legs then end in the same postures is not verified: the posture lookup depends on each leg's current posture. Ignores the twist. |
+| `SetStance` | Absolute: `MoveTipsTo` the positions from `Stance.GetTipPositionsInThoraxFrameFor`. Repeating the same motion asks for the same tip positions, so it cannot accumulate drift. Whether the legs then end in the same postures is not verified: the posture lookup depends on each leg's commanded posture. Ignores the twist. |
 | `MoveThoraxTo` | Incremental: moves the tips opposite to the difference between the requested lean's translation and that of `GetCurrentLean()`, and further down in Z by each tip's clearance from the estimated ground plane. Does not apply the lean's rotation. |
 | `GetCurrentLean()` | Translation: minus the mean tip X and Y, and the ground clearance in Z. Rotation: always `Q.Unit`. |
 
@@ -382,7 +383,9 @@ Do not infer physical orientation or safe angles from numeric IDs alone; test us
 
 - `LegPostureByPositionMapDictImpl.GetFor` does not throw for an unreachable
   tip position, despite the interface's documented exception: a cell without
-  postures yields the current posture.
+  postures yields the current posture it was given, which for
+  `MaydayLeg.MoveTipPositionTo` (and so `MoveTipsTo`) is the commanded
+  posture.
 - `JointLimits.Defaults` is a static readonly field, and its angle values are marked
   in code as ballpark estimates. Nothing in this project checks a posture
   against the angle limits; only `ApplyForJointAngleRanges` reads them.
