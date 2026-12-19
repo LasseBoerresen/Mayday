@@ -20,7 +20,7 @@ internal static class ReachSweep
     static readonly LegRegions Regions =
         LegRegions.For(new PostureMapLegReach(MaydayTestObjectMother.DefaultLegPostureByPositionMap));
 
-    /// <summary>The legs whose map does not cover their tip target for the motion, as <c>SetStance</c> computes it.</summary>
+    /// <summary>The legs whose map does not cover their tip target for the motion, as <see cref="Stance"/> places it.</summary>
     internal static IReadOnlyList<MaydayLegId> UncoveredLegs(Motion motion) =>
         MaydayLegId.AllLegIds
             .Where(legId => !MapFor(legId).Covers(
@@ -28,7 +28,7 @@ internal static class ReachSweep
             .ToList();
 
     /// <summary>
-    /// The legs whose tip target for the motion, as <c>SetStance</c> computes it, lies outside their hard region.
+    /// The legs whose tip target for the motion, as <see cref="Stance"/> places it, lies outside their hard region.
     /// </summary>
     internal static IReadOnlyList<MaydayLegId> LegsOutsideHardRegion(Motion motion) =>
         MaydayLegId.AllLegIds
