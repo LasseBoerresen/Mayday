@@ -299,7 +299,7 @@ Avoid constructing concrete actuator hardware inside controllers; `Mayday.Robots
 
 ## Related Findings
 
-[PeriodicScheduler constructed inside domain classes](../../../knowledge/findings/scheduler-constructed-inside-domain-classes.md) (`SwayBehaviorController` builds its own scheduler), [Lean reach budget](../../../knowledge/findings/lean-reach-budget.md) (the sway's targets lie within it).
+[PeriodicScheduler constructed inside domain classes](../../../knowledge/findings/scheduler-constructed-inside-domain-classes.md) (`SwayBehaviorController` builds its own scheduler), [Lean reach budget](../../../knowledge/findings/lean-reach-budget.md) (the sway's targets lie within it), [StandingWide outside the hard regions](../../../knowledge/findings/standing-wide-outside-hard-regions.md) (why the wake-up ends on the footprints), [Leg regions build time](../../../knowledge/findings/leg-regions-build-time.md) (why sway starts the planner before waking up).
 
 ## Related Root Causes
 

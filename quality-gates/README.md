@@ -42,7 +42,7 @@ PowerShell 5.1, the .NET SDK (CA1502 ships in its analyzers) and Pester 5+ for t
 
 ## Related Records
 
-[ADR 0008](../docs/adr/0008-cyclomatic-complexity-gate-with-ca1502.md), [ADR 0006](../docs/adr/0006-run-quality-gates-locally.md), [ADR 0018](../docs/adr/0018-coverage-ratchet-against-the-merge-base.md), [C# coverage ratchet against the merge-base](../knowledge/task-summaries/may-60-coverage-ratchet.md)
+[ADR 0008](../docs/adr/0008-cyclomatic-complexity-gate-with-ca1502.md), [ADR 0006](../docs/adr/0006-run-quality-gates-locally.md), [ADR 0018](../docs/adr/0018-coverage-ratchet-against-the-merge-base.md), [C# coverage ratchet against the merge-base](../knowledge/task-summaries/may-60-coverage-ratchet.md), [The coverage ratchet pairs lines by diff alignment](../knowledge/findings/coverage-ratchet-pairs-lines-by-diff-alignment.md)
 
 ## Baseline mode (existing violations)
 
