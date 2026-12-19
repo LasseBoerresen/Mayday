@@ -81,7 +81,7 @@ File: `WalkingParametersTests.cs`.
 |---|---|
 | `GivenDefault_WhenRead_ThenHoldsTheDesignsValues` | `Default` holds the values of the MAY-121 design's parameter table. |
 | `GivenThreeLegsInAirAndARatioJustAboveOne_WhenCreate_ThenIsValid` | With three legs in the air, a swing-to-drift ratio just above 6 / 3 − 1 is accepted. |
-| `GivenInvalidValue_WhenCreate_ThenThrows` (theory, 21 rows) | Each invalid value, one per row, throws `ArgumentOutOfRangeException` naming its parameter. |
+| `GivenInvalidValue_WhenCreate_ThenThrows` (theory, 23 rows) | Each invalid value, one per row, throws `ArgumentOutOfRangeException` naming its parameter. |
 
 The nested `Values` record holds the defaults as plain values, so a row
 changes one with `with` and builds through the validating constructor.

@@ -31,6 +31,11 @@ public sealed record WalkingParameters
         averageLinearAcceleration: Acceleration.FromCentimetersPerSecondSquared(20),
         averageAngularAcceleration: RotationalAcceleration.FromRevolutionsPerSecondSquared(0.2),
         minRampDuration: TimeSpan.FromSeconds(0.3),
+        // Within what the gait sustains, measured on echo with the 1/128 m map and the 1 rev/s joint speed limit over
+        // a minute in each of 8 directions (MAY-121 Step 6): full speed up to 6 cm/s, and about 0.043 rev/s of a
+        // commanded 0.05 rev/s turn. The braking allowance grows with both.
+        maxSpeed: Speed.FromCentimetersPerSecond(5),
+        maxTurnRate: RotationalSpeed.FromRevolutionsPerSecond(0.03),
         leanShiftRate: Speed.FromCentimetersPerSecond(2),
         leanRotationRate: RotationalSpeed.FromRevolutionsPerSecond(0.05),
         jointSpeedHeadroom: Ratio.FromPercent(80));
@@ -63,6 +68,8 @@ public sealed record WalkingParameters
         Acceleration averageLinearAcceleration,
         RotationalAcceleration averageAngularAcceleration,
         TimeSpan minRampDuration,
+        Speed maxSpeed,
+        RotationalSpeed maxTurnRate,
         Speed leanShiftRate,
         RotationalSpeed leanRotationRate,
         Ratio jointSpeedHeadroom)
@@ -79,6 +86,8 @@ public sealed record WalkingParameters
         RequirePositive(averageLinearAcceleration.MetersPerSecondSquared, nameof(averageLinearAcceleration));
         RequirePositive(averageAngularAcceleration.RadiansPerSecondSquared, nameof(averageAngularAcceleration));
         RequirePositive(minRampDuration.TotalSeconds, nameof(minRampDuration));
+        RequirePositive(maxSpeed.MetersPerSecond, nameof(maxSpeed));
+        RequirePositive(maxTurnRate.RadiansPerSecond, nameof(maxTurnRate));
         RequirePositive(leanShiftRate.MetersPerSecond, nameof(leanShiftRate));
         RequirePositive(leanRotationRate.RadiansPerSecond, nameof(leanRotationRate));
 
@@ -120,6 +129,8 @@ public sealed record WalkingParameters
         AverageLinearAcceleration = averageLinearAcceleration;
         AverageAngularAcceleration = averageAngularAcceleration;
         MinRampDuration = minRampDuration;
+        MaxSpeed = maxSpeed;
+        MaxTurnRate = maxTurnRate;
         LeanShiftRate = leanShiftRate;
         LeanRotationRate = leanRotationRate;
         JointSpeedHeadroom = jointSpeedHeadroom;
@@ -172,6 +183,12 @@ public sealed record WalkingParameters
 
     /// <summary>The shortest change of the twist.</summary>
     public TimeSpan MinRampDuration { get; }
+
+    /// <summary>The fastest the body walks: the goal's twist is scaled down to it, with its turn.</summary>
+    public Speed MaxSpeed { get; }
+
+    /// <summary>The fastest the body turns: the goal's twist is scaled down to it, with its walking speed.</summary>
+    public RotationalSpeed MaxTurnRate { get; }
 
     /// <summary>The fastest the lean shifts.</summary>
     public Speed LeanShiftRate { get; }
