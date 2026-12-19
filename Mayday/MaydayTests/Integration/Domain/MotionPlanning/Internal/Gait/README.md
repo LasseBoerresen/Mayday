@@ -19,10 +19,11 @@ on the robot's default posture map (namespace
 
 | Test | What it checks |
 |---|---|
-| `GivenFullStepAtEachFootprint_WhenSwungFor0_3To0_8Seconds_ThenTheLongestSwingTurnsSlowerThanTheShortest` | Swings each leg through a full step (`MaxStepLength` along x, centred on today's footprint, `LiftHeight` lift) in 0.3, 0.4, 0.5 and 0.8 s, looks the tips up every 50 ms through `PostureMapLegReach`, and prints each leg's fastest joint per duration beside the headroom of `JointLimits.Defaults.SpeedMax`, marking swings that leave coverage. Asserts only that the 0.8 s swing turns slower than the 0.3 s one: today's speed limit is a rough value to be re-set in physical testing, so it does not gate. |
+| `GivenFullStepAtEachFootprint_WhenSwungFor0_3To0_8Seconds_ThenTheLongestSwingTurnsSlowerThanTheShortest` | Swings each leg through a full step (`MaxStepLength` along x, centred on today's footprint, `LiftHeight` lift) in 0.3, 0.4, 0.5 and 0.8 s, looks the tips up every 50 ms through `PostureMapLegReach`, and prints each leg's fastest joint per duration beside the headroom of `JointLimits.Defaults.SpeedMax`, marking swings that leave coverage. Asserts only that the 0.8 s swing turns slower than the 0.3 s one. |
+| `GivenFullStepAtEachFootprint_WhenSwungForTheLongestSwing_ThenNoJointTurnsFasterThanTheHeadroomOfTheLimit` | The same full step of each leg, swung for `MaxSwingDuration`: no joint turns faster than `JointSpeedHeadroom` of `JointLimits.Defaults.SpeedMax` between samples, so a full step from today's footprint has a swing within the limit. |
 
-On the default map every 0.8 s swing peaks above that headroom (0.53 to
-0.62 rev/s against 0.40): lookups move the posture in small jumps between the
+On the default map the 0.8 s swings peak at about 0.47 rev/s, against a
+headroom of 0.8 rev/s: lookups move the posture in small jumps between the
 postures kept per cell, and front and rear swings rise past the top of their
 coverage (remarks in the class).
 

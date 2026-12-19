@@ -109,7 +109,7 @@ File: `JointLimits.cs`.
 
 | Member | What it does |
 |---|---|
-| `Defaults` | Coxa ±0.125 revolutions; femur and tibia ±0.4 revolutions; speed 0.5 rev/s. The robot factory passes `SpeedMax` to the Dynamixel driver, which writes it to every actuator. Faster or unlimited made the motors reset on big movements, probably from the power supply's voltage drop. |
+| `Defaults` | Coxa ±0.125 revolutions; femur and tibia ±0.4 revolutions; speed 1 rev/s, the actuators' own top speed. The robot factory passes `SpeedMax` to the Dynamixel driver, which writes it to every actuator, and to the motion planner, which plans swings within it. Unlimited, the motors reset on big movements, probably from the power supply's voltage drop; lower it if they do. |
 
 ### Legs
 
