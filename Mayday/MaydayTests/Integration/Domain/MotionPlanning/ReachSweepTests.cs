@@ -18,12 +18,12 @@ namespace MaydayTests.Integration.Domain.MotionPlanning;
 [TestSubject(typeof(ReachBudget))]
 public class ReachSweepTests(ITestOutputHelper output)
 {
-    // One map cell: the margin kept below the measured extremes.
-    static readonly Length Cell = Length.FromMeters(1.0 / 64.0);
+    // The margin kept below the measured extremes: 1/64 m, above the map's lookup error of about 1 cm.
+    static readonly Length ShiftMargin = Length.FromMeters(1.0 / 64.0);
 
-    // The rotation that moves the tip farthest from the thorax origin, at the standing-still stance, by one cell.
+    // The rotation that moves the tip farthest from the thorax origin, at the standing-still stance, by the shift margin.
     static readonly Angle RotationMargin = Angle.FromRadians(
-        Cell.Meters / MaydayLegId.AllLegIds
+        ShiftMargin.Meters / MaydayLegId.AllLegIds
             .Select(l => Stance.GetTipPositionInThoraxFrameFor(l, Motion.StandingStill).Length.Meters)
             .Max());
 
@@ -91,7 +91,7 @@ public class ReachSweepTests(ITestOutputHelper output)
         // Then
         output.WriteLine($"Largest rotation alone: smallest {smallestRotation:F4} rev, about axis {weakestAxis}.");
         output.WriteLine($"Largest shift alone: smallest {smallestShift * 100:F2} cm, in direction {weakestDirection}.");
-        output.WriteLine($"Rotation margin {RotationMargin.Revolutions:F4} rev, shift margin {Cell.Centimeters:F2} cm.");
+        output.WriteLine($"Rotation margin {RotationMargin.Revolutions:F4} rev, shift margin {ShiftMargin.Centimeters:F2} cm.");
         foreach (var (axis, angle) in largestRotations)
             output.WriteLine($"  rotation about {axis}: {angle:F4} rev");
         foreach (var (direction, meters) in largestShifts)
@@ -101,8 +101,8 @@ public class ReachSweepTests(ITestOutputHelper output)
             measured.MaxRotation.Revolutions <= smallestRotation - RotationMargin.Revolutions + 1e-9,
             $"R0 {measured.MaxRotation.Revolutions:F4} rev must be at most {smallestRotation - RotationMargin.Revolutions:F4} rev");
         Assert.True(
-            measured.MaxShift.Meters <= smallestShift - Cell.Meters + 1e-9,
-            $"T0 {measured.MaxShift.Centimeters:F2} cm must be at most {(smallestShift - Cell.Meters) * 100:F2} cm");
+            measured.MaxShift.Meters <= smallestShift - ShiftMargin.Meters + 1e-9,
+            $"T0 {measured.MaxShift.Centimeters:F2} cm must be at most {(smallestShift - ShiftMargin.Meters) * 100:F2} cm");
     }
 
     [Fact]

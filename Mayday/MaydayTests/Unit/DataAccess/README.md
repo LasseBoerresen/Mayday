@@ -28,7 +28,7 @@ postures (`CoxaAngle`, `FemurAngle`, `TibiaAngle`, revolutions).
 
 | File | What it holds |
 |---|---|
-| `TestData/SingleLegPostureByPositionMap.json` | Two cells: `0.0,0.0,0.0` with posture 0.1, 0.2, 0.3, and its neighbor `-0.015625,-0.015625,-0.015625` with 0.4, 0.5, 0.6. |
+| `TestData/SingleLegPostureByPositionMap.json` | Two cells: `0.0,0.0,0.0` with posture 0.1, 0.2, 0.3, and its neighbor `-0.0078125,-0.0078125,-0.0078125` with 0.4, 0.5, 0.6. |
 | `TestData/EmptyLegPostureByPositionMap.json` | An empty JSON object. |
 
 ## Invariants
@@ -37,7 +37,7 @@ postures (`CoxaAngle`, `FemurAngle`, `TibiaAngle`, revolutions).
   `AppContext.BaseDirectory/Unit/DataAccess/TestData`, not from the
   source tree. `MaydayTests.csproj` copies every `TestData/*.json` there
   (`CopyToOutputDirectory` `PreserveNewest`), so a new data file needs no entry of its own.
-- The second cell in the single-mapping file is one map cell (1/64 m,
+- The second cell in the single-mapping file is one map cell (1/128 m,
   `CellSize` in `LegPostureByPositionMapDictImpl`) away on each axis, the
   "neighbor" in the test name. The expected posture is the origin cell's.
 - `RebuildDictLegPostureByPositionMap` must keep its `Tier=Manual` trait while

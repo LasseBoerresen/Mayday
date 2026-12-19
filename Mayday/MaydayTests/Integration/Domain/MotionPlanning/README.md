@@ -31,7 +31,7 @@ budget leaves the feet the map's full coverage around them. File:
 | Test | What it checks |
 |---|---|
 | `GivenDefaultMap_WhenStandingStill_ThenEveryLegIsInItsHardRegion` | `Motion.StandingStill` itself puts all six tips in their hard regions. |
-| `GivenDefaultMap_WhenSearchingTheLargestRotationAndShiftAlone_ThenMeasuredBudgetKeepsAMarginBelowThem` | Scans outward along 26 rotation axes (steps of 0.0003 rev) and 26 shift directions (steps of 0.5 mm) to the first lean that puts a tip outside its hard region, prints every result, and asserts R0 and T0 are at most the smallest found less one map cell (1/64 m, or about 0.0089 rev at the farthest tip). |
+| `GivenDefaultMap_WhenSearchingTheLargestRotationAndShiftAlone_ThenMeasuredBudgetKeepsAMarginBelowThem` | Scans outward along 26 rotation axes (steps of 0.0003 rev) and 26 shift directions (steps of 0.5 mm) to the first lean that puts a tip outside its hard region, prints every result, and asserts R0 and T0 are at most the smallest found less 1/64 m, above the map's lookup error (or about 0.0089 rev at the farthest tip). |
 | `GivenMeasuredBudget_WhenLeaningAnywhereWithinIt_ThenEveryLegIsInItsHardRegion` | Every rotation axis paired with every shift direction at five splits of the whole budget (3,380 leans on its edge), and 500 seeded random leans on and inside it, leave every tip in its hard region. Names the legs, rotation and shift of the first failures, and prints the lowest leg mount height. |
 
 The 26 directions run from the centre of a 3×3×3 grid to its other cells: the
@@ -47,7 +47,7 @@ File: `StepRoomTests.cs`.
 
 | Test | What it checks |
 |---|---|
-| `GivenDefaultMap_WhenStandingStill_ThenEveryLegsShareHoldsA6CmStep` | On a 5 mm ground-plane grid, finds each leg's coverage as [`LegRegions`](../../../../Mayday/Domain/MotionPlanning/Internal/Gait/README.md) filters it: tips the map covers, at least 6 cm beyond the coxa mount along the leg's outward direction, with the femur at −0.25 rev or above, and overlaps between legs split by the nearer mount. Prints each leg's area, its largest disc and a coverage map, and asserts every leg's largest disc has a radius of at least 3 cm plus one map cell (a 6 cm step in any direction, with margin). |
+| `GivenDefaultMap_WhenStandingStill_ThenEveryLegsShareHoldsA6CmStep` | On a 5 mm ground-plane grid, finds each leg's coverage as [`LegRegions`](../../../../Mayday/Domain/MotionPlanning/Internal/Gait/README.md) filters it: tips the map covers, at least 6 cm beyond the coxa mount along the leg's outward direction, with the femur at −0.25 rev or above, and overlaps between legs split by the nearer mount. Prints each leg's area, its largest disc and a coverage map, and asserts every leg's largest disc has a radius of at least 3 cm plus 1/64 m (a 6 cm step in any direction, with margin). |
 
 ### `TrackingMaydayMotionPlannerTests`
 
@@ -168,7 +168,7 @@ Helper: [Base](./Base/README.md).
   cancels the joints' token; `using` disposes the `DynamixelJointFactory`.
 - The run at the coverage-centred footprints (2026-12-19) gave the values
   `ReachBudget.Measured` holds: smallest rotation 0.0426 rev about the yaw
-  axis, smallest shift 4.70 cm along (±1, ±1, −1)/√3, each less one map cell;
+  axis, smallest shift 4.70 cm along (±1, ±1, −1)/√3, each less 1/64 m;
   lowest mount 4.90 cm above the ground. When the map, leg geometry or default
   stance changes, rerun with detailed console output and lower R0 and T0 to
   what it prints. If the hard-region test still fails, shrink both by a common

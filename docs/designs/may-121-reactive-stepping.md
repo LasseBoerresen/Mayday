@@ -53,13 +53,14 @@ stands still.
     with no tilt or shift (`ReachBudget.Center`). Lean offsets are measured
     from it.
 *   **Posture map**: a lookup from a leg-frame tip position to a joint
-    posture, on a grid of 1/64 m (about 1.6 cm) cells, accurate to about 1 cm
+    posture, on a grid of 1/128 m (about 0.8 cm) cells, accurate to about 3 mm where the feet walk
     ([posture-map accuracy](../../knowledge/findings/posture-map-accuracy.md)).
     **`Covers`** says whether the map holds postures for a tip position.
 *   **Coverage**: per leg, the 3D set of leg-frame tip positions the posture
     map holds, kept clear of the body and of the other legs by three filters
     (see "Leg regions").
-*   **Hard region**: a leg's coverage eroded by one map cell in all three
+*   **Hard region**: a leg's coverage eroded by one region cell (1/64 m, two
+    map cells) in all three
     axes; no foot leaves it in normal operation. **Soft region**: the part of the hard region at least 1 cm from
     its edge; where feet stay in steady walking.
 *   **Remaining travel**: how far a grounded foot can still drift along its
@@ -299,7 +300,7 @@ None that block the design. Tuning values to confirm on the robot:
 *   **When**: The gate runs.
 *   **Then**:
     *   `StepRoomTests` fails if any leg's largest step disc at the default
-        width drops below 3 cm plus one map cell in radius, which is room for
+        width drops below 3 cm plus 1/64 m in radius, which is room for
         a full 6 cm step inside its hard region.
     *   The echo walking tests fail if a sent foot target leaves its hard
         region.
@@ -754,8 +755,8 @@ A ground point is converted to the thorax frame with the applied lean, then
 to the leg's frame, before lookup.
 
 *   **Grid.** Per leg, a box 50 cm on a side in x and y and 25 cm in z
-    (from 20 cm below the mount to 5 cm above it), at the map's 1/64 m cell
-    size, aligned to the map's cell centres: about 100,000 cells per leg. A
+    (from 20 cm below the mount to 5 cm above it), at 1/64 m, twice the
+    map's cell size, aligned to the map's cell centres: about 100,000 cells per leg. A
     point is looked up at its nearest cell centre; a point outside the box
     is not covered.
 *   **Coverage**: the cells for which `LegReach.Covers` holds and that pass
@@ -824,9 +825,9 @@ needs no rule of its own:
         disc centred at its scaled footprint, in coverage at the standing
         lean, for stance widths from 0.8 to 1.2 times the default.
     *   **Range.** The safe range is where every disc radius is at least half
-        the minimum step, plus the soft-region margin, plus one map cell
-        (3.6 cm). This is less room than CUJ 7 guards at the default width
-        (3 cm plus one cell, for a full 6 cm step), because `L_max` shrinks
+        the minimum step, plus the soft-region margin, plus 1/64 m (3.6 cm).
+        This is less room than CUJ 7 guards at the default width (3 cm plus
+        1/64 m, for a full 6 cm step), because `L_max` shrinks
         with the room, and a step of at least the minimum still fits.
     *   **Clamp.** A goal width outside the range is clamped to it, and the
         status says so.

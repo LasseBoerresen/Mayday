@@ -30,12 +30,13 @@ public record ReachBudget
     /// The budget measured for Mayday's default posture map, centred on <see cref="Motion.StandingStill"/>'s lean
     /// at its stance width: within it, every leg's tip stays in its hard region of the map.
     /// </summary>
-    // Measured 2026-12-19 on echo with the default posture map (1/192 rev joint steps), by ReachSweepTests in
+    // Measured 2026-12-19 on echo with the default posture map (1/128 m cells, 1/384 rev joint steps; the 1/64 m map
+    // gave the same), by ReachSweepTests in
     // MaydayTests: scans outward along 26 rotation axes and 26 shift directions (the directions to the cells around
     // the centre of a 3×3×3 grid), in steps of 0.0003 rev and 0.5 mm, to the first lean, rotation or shift alone,
     // that puts some leg's tip outside its LegRegions hard region. Footprints at each leg's coverage centre (Stance).
     // Smallest rotation: 0.0426 rev, about the yaw axis. Smallest shift: 4.70 cm, along (±1, ±1, -1)/√3. Each less
-    // one map cell (1/64 m, or 0.0089 rev at the farthest tip), rounded down. No shrink factor was needed for the
+    // 1/64 m, above the map's lookup error (or 0.0089 rev at the farthest tip), rounded down. No shrink factor was needed for the
     // hard-region test inside the budget.
     public static ReachBudget Measured { get; } = new(
         maxRotation: Angle.FromRevolutions(0.033),

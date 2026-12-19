@@ -323,7 +323,7 @@ directions (20 directions). Each sample computes the target tips with
 (`Covers`). No joints move, so the result does not depend on where the legs
 were before.
 
-Margin: one map cell. For translation that is 1/64 m off T0. For rotation it is
+Margin: 1/64 m, one map cell when this was designed. For translation that is 1/64 m off T0. For rotation it is
 the angle that moves the farthest tip by 1/64 m, about 0.011 rev at the
 default stance, a large share of a limit in the 0.03–0.06 rev range.
 

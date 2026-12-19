@@ -46,6 +46,7 @@ Guards the robot's posture map against holes. File:
 | Test | What it checks |
 |---|---|
 | `GivenDefaultMap_WhenLookingForMissingCells_ThenNoneHasAllSixFaceNeighboursInTheMap` | No cell is missing whose six face neighbours are all in the map. The map built at 1/64 rev had 37 such holes. |
+| `GivenEachLegsFootprint_WhenMovingItsTipWithin3CmOfIt_ThenTheTipLandsWithin4MmOfTheTarget` | From each leg's footprint at the standing lean, moves an echo leg's tip to every target in a cube 3 cm to each side (3 mm apart) and checks it lands within 4 mm. The 1/64 m map missed by up to 6 mm; the 1/128 m map by at most about 3.4 mm. Prints the worst target. |
 
 ### `MaydayStructureManualTests`
 

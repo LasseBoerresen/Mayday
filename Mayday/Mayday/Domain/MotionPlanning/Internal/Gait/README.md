@@ -175,9 +175,9 @@ below `LowestSafeFemurAngle` is replaced by the one looked up from
 
 ### `LegRegions`
 
-Where each leg can put its foot, per leg on a grid of 1/64 m cells in the
+Where each leg can put its foot, per leg on a grid of 1/64 m cells (twice the posture map's) in the
 leg's own frame, built once from a `LegReach` (`Build`) or taken from a cache
-per posture map (`For`). Building the default map's regions takes about 9 s.
+per posture map (`For`). Building the default map's regions takes about 12 s.
 File: `LegRegions.cs`.
 
 A posture map covers a point when it holds the point's cell and the neighbour
@@ -190,8 +190,9 @@ which of its 26 neighbours it is covered.
   with a femur at `LowestSafeFemurAngle` or above at the centre, and that no
   leg whose mount is nearer (seen from above in the thorax frame) also
   reaches. `InCoverage` of a point also needs the point itself 6 cm beyond
-  the mount and the reach covering it toward its nearest neighbour, so it
-  answers as the reach would at that point.
+  the mount and the reach covering it toward its nearest neighbour. Since a
+  region cell spans two map cells, it answers as the reach would at that
+  point only to within one map cell (about 0.8 cm) at the edge of the reach.
 - **Hard region**: coverage cells covered toward all 26 neighbours, so every
   point in them is covered, whose six face neighbours are in coverage.
 - **Clearance**: from a hard cell's centre to the nearest edge of a non-hard
