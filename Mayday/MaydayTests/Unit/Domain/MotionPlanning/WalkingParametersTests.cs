@@ -29,6 +29,7 @@ public class WalkingParametersTests
             parameters.CenterOfMassOffset, parameters.SoftRegionMargin.Centimeters,
             parameters.AverageLinearAcceleration.CentimetersPerSecondSquared,
             parameters.AverageAngularAcceleration.RevolutionsPerSecondSquared, parameters.MinRampDuration.TotalSeconds,
+            parameters.MaxSpeed.CentimetersPerSecond, parameters.MaxTurnRate.RevolutionsPerSecond,
             parameters.LeanShiftRate.CentimetersPerSecond, parameters.LeanRotationRate.RevolutionsPerSecond,
             parameters.JointSpeedHeadroom.Percent,
         };
@@ -37,7 +38,8 @@ public class WalkingParametersTests
         Assert.Equal(
             new object[]
             {
-                3.0, 3.0, 2.0, 8.0, 1.0, 2.5, 10.0, 0.3, 0.8, 2, 3.0, Xyz.Zero, 1.0, 20.0, 0.2, 0.3, 2.0, 0.05, 80.0,
+                3.0, 3.0, 2.0, 8.0, 1.0, 2.5, 10.0, 0.3, 0.8, 2, 3.0, Xyz.Zero, 1.0, 20.0, 0.2, 0.3, 5.0, 0.03, 2.0, 0.05,
+                80.0,
             },
             values);
     }
@@ -109,6 +111,11 @@ public class WalkingParametersTests
             "zero min ramp duration",
             () => Changed(v => v with { MinRampDuration = TimeSpan.Zero }),
             "minRampDuration"),
+        new("zero max speed", () => Changed(v => v with { MaxSpeed = Speed.Zero }), "maxSpeed"),
+        new(
+            "zero max turn rate",
+            () => Changed(v => v with { MaxTurnRate = RotationalSpeed.Zero }),
+            "maxTurnRate"),
         new("zero lean shift rate", () => Changed(v => v with { LeanShiftRate = Speed.Zero }), "leanShiftRate"),
         new(
             "zero lean rotation rate",
@@ -159,6 +166,8 @@ public class WalkingParametersTests
         Acceleration AverageLinearAcceleration,
         RotationalAcceleration AverageAngularAcceleration,
         TimeSpan MinRampDuration,
+        Speed MaxSpeed,
+        RotationalSpeed MaxTurnRate,
         Speed LeanShiftRate,
         RotationalSpeed LeanRotationRate,
         Ratio JointSpeedHeadroom)
@@ -167,12 +176,12 @@ public class WalkingParametersTests
             D.LiftHeight, D.VHalf, D.MinimumStep, D.MaxStepLength, D.SettleTolerance, D.SwingToDriftRatio,
             D.SettleSpeed, D.MinSwingDuration, D.MaxSwingDuration, D.MaxLegsInAir, D.StabilityMargin,
             D.SoftRegionMargin, D.AverageLinearAcceleration, D.AverageAngularAcceleration, D.MinRampDuration,
-            D.LeanShiftRate, D.LeanRotationRate, D.JointSpeedHeadroom);
+            D.MaxSpeed, D.MaxTurnRate, D.LeanShiftRate, D.LeanRotationRate, D.JointSpeedHeadroom);
 
         public WalkingParameters Create() => new(
             LiftHeight, VHalf, MinimumStep, MaxStepLength, SettleTolerance, SwingToDriftRatio, SettleSpeed,
             MinSwingDuration, MaxSwingDuration, MaxLegsInAir, StabilityMargin, D.CenterOfMassOffset, SoftRegionMargin,
-            AverageLinearAcceleration, AverageAngularAcceleration, MinRampDuration, LeanShiftRate, LeanRotationRate,
-            JointSpeedHeadroom);
+            AverageLinearAcceleration, AverageAngularAcceleration, MinRampDuration, MaxSpeed, MaxTurnRate, LeanShiftRate,
+            LeanRotationRate, JointSpeedHeadroom);
     }
 }

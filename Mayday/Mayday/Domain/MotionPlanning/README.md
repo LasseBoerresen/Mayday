@@ -130,6 +130,7 @@ File: `WalkingParameters.cs`.
 | `SoftRegionMargin` | 1 cm | Clearance that defines a leg's soft region. |
 | `AverageLinearAcceleration`, `AverageAngularAcceleration` | 20 cm/s², 0.2 rev/s² | Average accelerations of a twist change. |
 | `MinRampDuration` | 0.3 s | Shortest twist change. |
+| `MaxSpeed`, `MaxTurnRate` | 5 cm/s, 0.03 rev/s | Fastest walk and turn; a faster goal is scaled down as a whole, keeping its direction and curvature. |
 | `LeanShiftRate`, `LeanRotationRate` | 2 cm/s, 0.05 rev/s | Lean rate limits. |
 | `JointSpeedHeadroom` | 80% | Share of the joint speed limit a planned swing may use. |
 | `Default` | | The values above. |
