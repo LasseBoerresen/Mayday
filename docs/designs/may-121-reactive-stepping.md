@@ -393,8 +393,9 @@ that never walk never build its leg regions.
 *   **Sway, the behavior that walks:**
     1.  under the lock its periodic callback takes to check a stop flag and
         set a goal, raises the flag and sets the planner's goal to `None`;
-    2.  (from Step 5c) polls every 50 ms until `Status.IsIdle`;
-    3.  cancels its own linked token and completes, without waiting for its
+    2.  cancels its own linked token;
+    3.  (from Step 5c) polls every 50 ms until `Status.IsIdle`, and completes,
+        without waiting for its
         `PeriodicScheduler` loop, which only notices the token at the end of
         its 2 s period
         ([finding](../../knowledge/findings/periodic-scheduler-wait-ignores-cancellation.md)).
@@ -859,9 +860,14 @@ moves faster than `JointSpeedHeadroom` of the limit between samples.
 *   **Grounded feet** drift at most a few cm/s at `MaxTwist`, far below what
     the joint limit allows, so they are not checked.
 *   **No raised limit**: the limit is not raised to fit the gait.
-*   **How short a swing can be** at a 3 cm lift is measured on echo in
-    Step 4. A review estimated that a 3 cm lift in 0.3 s peaks near
-    0.66 rev/s at the femur; the measurement decides.
+*   **How short a swing can be** at a 3 cm lift, measured on echo with the
+    default map in Step 5c, as the fastest joint turn between 50 ms samples:
+    a 2 cm step peaks at 0.55 rev/s (coxa) in 0.3 s, 0.48 rev/s (femur) in
+    0.5 s and 0.32 rev/s in 0.8 s; a 4 cm step at 0.44 rev/s and an 8 cm step
+    at 0.47 rev/s in 0.8 s. Within 80% of 0.5 rev/s, only steps of about
+    2 cm fit, at swings of 0.6 to 0.8 s: enough for Step 5c's 1 cm/s cap.
+    Step 6's longer steps need a higher limit, which is provisional until
+    the new power supply, or slow the body through stage 7.
 
 ### Goal timeout
 
@@ -903,14 +909,28 @@ core's state from the latest commanded joint goals
     always made, and seeding is never refused.
 
 Feet away from their footprints are then brought home by the normal lift
-rule at zero twist, and the lean waits for them (stage 8). Wake-up needs no
-special hand-over.
+rule at zero twist, and the lean waits for them (stage 8).
+
+*   **Wake-up's hand-over** (found in Step 5c). `StandingWide` puts the
+    tips 7.5 to 8.4 cm inside their footprints, in coverage but outside
+    every leg's hard region, where no swing may start. So sway's wake-up
+    ends by sliding every tip onto its footprint through the direct
+    commander (`Stance.GetTipPositionsInThoraxFrameFor`, kept for it), and
+    takes 3 s instead of 2 s.
+*   **Clearing the goal before take-over.** Setting `Goal = None` while the
+    planner is idle or seeding makes it idle at once, so a stop during
+    seeding does not wait for a tick that will never come.
 
 ### Status
 
 `MaydayPlannerStatus`, one immutable record per tick, swapped by reference.
 It starts idle, before the first tick. `LegStatus`, `Phase`, `Limit` and
 `BlockedBy` are nested in it.
+
+As built in Step 5c: the commanded values are `Option`s, `None` without a
+goal, and `AppliedLean` and `Legs` are `None` before the first tick, since
+there is nothing to report then; the enum of `BlockedBy` is named `Block`,
+and its `Neighbour` and `Stability` values come with Step 6's checks.
 
 | Member | Type | Meaning |
 |---|---|---|
@@ -1419,21 +1439,21 @@ use the standing lean.
 
 | File | Change | Why |
 |---|---|---|
-| `Mayday/Mayday/Domain/MotionPlanning/Internal/Gait/WalkingGoal.cs`, `…/Internal/Gait/CoreStatus.cs`, `…/Internal/Gait/WalkingTickResult.cs`, `…/Internal/Gait/WalkingCore.cs` (new) | `WalkingGoal`: twist, lean, lean arrival time, stance width. `CoreStatus`: every `MaydayPlannerStatus` member except `IsSeeding`, `TimedOut`, `Pose` and `TickDuration`, which the shell adds. `WalkingCore.Next(WalkingState, Option<WalkingGoal>, TimeSpan dt, WalkingParameters, LegRegions, LegReach, RotationalSpeed jointSpeedLimit)` returns `WalkingTickResult(WalkingState State, MaydayStructureSet<Xyz> ThoraxFrameTargets, CoreStatus Status)`. In this Step it runs stages 1–6 and 9 with `MaxLegsInAir = 1`, the foot-drift cap as a `WalkingCore` constant in place of stage 7, the 5c lean, and in stage 5 only the legs-in-air and swing checks. | The pure core. |
+| `Mayday/Mayday/Domain/MotionPlanning/Internal/Gait/WalkingGoal.cs`, `…/Internal/Gait/CoreStatus.cs`, `…/Internal/Gait/WalkingTickResult.cs`, `…/Internal/Gait/WalkingCore.cs` (new) | `WalkingGoal`: twist, lean, how long until the lean arrives (`LeanArrivesIn`, since the core has no clock), stance width. `CoreStatus`: `IsIdle`, `AchievedTwist`, `TwistClamped`, `AppliedLean`, `Legs` and `PostureLookups`; the shell adds the rest, including the commanded values it holds. `WalkingCore.Next(WalkingState, Option<WalkingGoal>, TimeSpan dt, WalkingParameters, LegRegions, LegReach, RotationalSpeed jointSpeedLimit)` returns `WalkingTickResult(WalkingState State, MaydayStructureSet<Xyz> ThoraxFrameTargets, CoreStatus Status)`. In this Step it runs stages 1–6 and 9 with `MaxLegsInAir = 1`, the foot-drift cap as a `WalkingCore` constant in place of stage 7, the 5c lean, and in stage 5 only the legs-in-air and swing checks. | The pure core. |
 | `Mayday/Mayday/Domain/MotionPlanning/MaydayPlannerStatus.cs` (new, namespace root) | The record of [Status](#status), with its nested types, without `LeanHeld`, `BodySpeedFactor`, `LimitedBy`, `LimitingLeg` and `LegStatus.BlockedBy = Stability` (Step 6), and without `AppliedStanceWidth` and `WidthClamped` (Step 7). | Read-only report. |
 | `Mayday/Mayday/Domain/MotionPlanning/MaydayMotionPlanner.cs` | Add `MaydayPlannerStatus Status { get; }`. | Callers can see idle. |
-| `Mayday/Mayday/Domain/MotionPlanning/TrackingMaydayMotionPlanner.cs` | Constructor `(MaydayStructure, TimeProvider, FatalErrorHandler, ReachBudget, WalkingParameters, LegPostureByPositionMap, RotationalSpeed jointSpeedLimit, TimeSpan goalTimeout)`; it builds `PostureMapLegReach` itself and `LegRegions` on the first `Start`. 50 ms tick; a public `TickOnce()` under a lock (owner, 2026-12-17), which the `Goal` setter also takes. The `Goal` setter records the planner's clock, clears `IsIdle` at once and keeps the reach clamp; `Plan` is unchanged. Each tick: seed if starting from idle, apply the goal timeout, call the core with the measured time since the previous tick (capped at two ticks; one tick after seeding), send targets with `MoveTipsTo` timed one tick ahead, log any `OutsideHardRegion` leg, add the achieved twist to the pose, swap in the status. Class XML docs rewritten for stepping. | The planner walks. |
-| `Mayday/Mayday/Domain/MaydayStructure.cs`, `Mayday/Mayday/Domain/DefaultMaydayStructure.cs`, `Mayday/Mayday/Domain/MotionPlanning/Stance.cs` | Delete `SetStance`, `Stance.GetTipPositionsInThoraxFrameFor`, and the lean estimate `LeanFit` replaces (`GetCurrentLean`, `CalculateGroundPlane`) together with `MoveThoraxTo`, which nothing calls; delete their tests in `Mayday/MaydayTests/Unit/Domain/DefaultMaydayStructureTests.cs` and `Mayday/MaydayTests/Unit/Domain/MotionPlanning/StanceTests.cs`. | The planner sends tips through `MoveTipsTo`; one lean estimate (owner, 2026-12-17). Tests removed with the behavior they cover. |
+| `Mayday/Mayday/Domain/MotionPlanning/TrackingMaydayMotionPlanner.cs` | Constructor `(MaydayStructure, TimeProvider, FatalErrorHandler, ReachBudget, WalkingParameters, LegPostureByPositionMap, RotationalSpeed jointSpeedLimit, TimeSpan goalTimeout)`; it builds `PostureMapLegReach` itself, and `LegRegions` in the background from `Start` (or the first tick with a goal), since they take about 12 s; a tick waits for them outside its lock, and sway starts the planner before its wake-up so the build overlaps it. 50 ms tick; a public `TickOnce()` under a lock (owner, 2026-12-17), which the `Goal` setter also takes. The `Goal` setter records the planner's clock, clears `IsIdle` at once and keeps the reach clamp; `Plan` is unchanged. Each tick: seed if starting from idle, apply the goal timeout, call the core with the measured time since the previous tick (capped at two ticks; one tick after seeding), send targets with `MoveTipsTo` timed one tick ahead, log any `OutsideHardRegion` leg, add the achieved twist to the pose, swap in the status. Class XML docs rewritten for stepping. | The planner walks. |
+| `Mayday/Mayday/Domain/MaydayStructure.cs`, `Mayday/Mayday/Domain/DefaultMaydayStructure.cs` | Delete `SetStance`, and the lean estimate `LeanFit` replaces (`GetCurrentLean`, `CalculateGroundPlane`) together with `MoveThoraxTo`, which nothing calls; delete their tests in `Mayday/MaydayTests/Unit/Domain/DefaultMaydayStructureTests.cs` and `Mayday/MaydayTests/Integration/Domain/DefaultMaydayStructureTests.cs`. `Stance.GetTipPositionsInThoraxFrameFor` stays, for wake-up's hand-over (see "Seeding and settling"). | The planner sends tips through `MoveTipsTo`; one lean estimate (owner, 2026-12-17). Tests removed with the behavior they cover. |
 | `Mayday/Mayday/Domain/MotionPlanning/DefaultMaydayDirectMotionCommander.cs`, `Mayday/Mayday/Domain/MotionPlanning/StepByStepLearningMaydayDirectMotionCommander.cs` | Constructor gains the `MaydayMotionPlanner`; refuse every command with `InvalidOperationException` unless `planner.Status.IsIdle`. | The idle guard. |
-| `Mayday/Mayday/Behaviors/SwayBehaviorController.cs` | `StopAsync` waits for `Status.IsIdle` after setting `Goal = None`, polling every 50 ms with `Task.Delay(TimeSpan, timeProvider, deadline)`. | The graceful stop now covers swings. |
+| `Mayday/Mayday/Behaviors/SwayBehaviorController.cs` | `StopAsync` waits for `Status.IsIdle` after setting `Goal = None`, polling every 50 ms with `Task.Delay(TimeSpan, timeProvider, deadline)`. `Start` starts the planner before wake-up, which ends on the footprints. | The graceful stop now covers swings. |
 | `Mayday/Mayday/Robots/MaydayRobotFactory.cs` | Pass `WalkingParameters.Default`, the posture map, `JointLimits.Defaults.SpeedMax` and a 0.5 s goal timeout to the planner; give every commander the robot's planner. | Wiring. |
 | `Mayday/MaydayTests/Integration/Behaviors/SwayBehaviorManualTests.cs`, `Mayday/MaydayTests/Integration/Domain/MotionPlanning/LeanManualTests.cs` | Drive the planner through `TickOnce()` under a `FakeTimeProvider` instead of calling `SetStance`; assertions unchanged. | They now test the path sway runs. |
 | `Mayday/MaydayTests/Integration/MaydayLegTests.cs`, `Mayday/MaydayTests/Integration/MaydayRobotTests.cs` | Construct the planner with the new arguments and every commander with its planner; assertions unchanged. | Compile. |
 | `Mayday/MaydayTests/Integration/Domain/MotionPlanning/TrackingMaydayMotionPlannerTests.cs` | Existing assertions unchanged. New cases: the goal's set time is recorded; the twist is zeroed after 0.5 s and the lean kept; the status is idle before `Start` and not idle right after a goal is set; seeding waits for the arrival time; seeding fits the plane of the commanded tips. | Tests the shell. |
 | `Mayday/MaydayTests/Unit/Domain/MotionPlanning/Internal/Gait/WalkingCoreTests.cs` (new) | Lifts by urgency and tie-break with one leg in the air; the foot-drift cap; swing lengthening for joint speed and the waiting lift; re-aim; settling at zero twist; `Goal = None`; the `OutsideHardRegion` flag; status contents. | Tests the core. |
 | `Mayday/MaydayTests/Integration/Domain/MotionPlanning/Base/RecordingMaydayStructure.cs`, `Mayday/MaydayTests/Integration/Domain/MotionPlanning/Base/WalkingGoalRenewer.cs` (new) | A decorator that records the targets sent to `MoveTipsTo`; a helper that re-sets the goal between ticks. | The property tests observe what was sent, and renew within the timeout. |
-| `Mayday/MaydayTests/Integration/Domain/MotionPlanning/WalkingPropertyTests.cs` (new) | On echo under `FakeTimeProvider`, `TickOnce()` between `Advance(50 ms)` calls. A simulated minute each of forward, backward, sideways, turn in place and a mix, at the cap: P1, P2, P4–P7, P9–P14. Sway's sequence: Sitting, then `StandingWide` through the commander, then a random `SwayStep` lean every 2 s at zero twist for a simulated minute: P1, P2, P4–P7, P10. | The first walking tests, and the gated guard of sway. |
-| `docs/adr/0020-mayday-walks-by-reactive-stepping.md` (new), `docs/adr/README.md`, `knowledge/INDEX.md` | The twist-only contract, the planner owning the feet, the reactive gait with its lift checks, the body-speed formula and the braking allowance instead of a forecast, hard and soft regions, the ground frame, the goal timeout, where the walking geometry lives, `Plan` kept for the `MotionPlanner<T>` contract, and this design's alternatives. | The behavior change ships with its ADR. |
+| `Mayday/MaydayTests/Integration/Domain/MotionPlanning/WalkingPropertyTests.cs` (new) | On echo under `FakeTimeProvider`, `TickOnce()` between `Advance(50 ms)` calls. A simulated minute each of forward, backward, sideways, turn in place and a mix, at the cap: P1, P2, P4–P7, P9–P14. Sway's sequence: Sitting, then `StandingWide` and the footprints through the commander, then a random `SwayStep` lean every 2 s at zero twist for a simulated minute: P1, P2, P4–P7, P10. | The first walking tests, and the gated guard of sway. |
+| `docs/adr/0022-mayday-walks-by-reactive-stepping.md` (new; 0020 and 0021 were taken meanwhile), `docs/adr/README.md`, `knowledge/INDEX.md` | The twist-only contract, the planner owning the feet, the reactive gait with its lift checks, the body-speed formula and the braking allowance instead of a forecast, hard and soft regions, the ground frame, the goal timeout, where the walking geometry lives, `Plan` kept for the `MotionPlanner<T>` contract, and this design's alternatives. | The behavior change ships with its ADR. |
 | `Mayday/Mayday/Domain/MotionPlanning/README.md`, `Mayday/Mayday/Domain/README.md`, `Mayday/Mayday/Behaviors/README.md`, `Mayday/MaydayTests/Unit/Domain/MotionPlanning/README.md`, `Mayday/MaydayTests/Integration/Domain/MotionPlanning/README.md`, `Mayday/MaydayTests/Integration/Domain/MotionPlanning/Base/README.md` | The planner steps; status; timeout; deleted members; new tests. | Behavior change. |
 
 The commit that changes the tick states its timing and safety reasoning, as
@@ -1519,7 +1539,8 @@ status for the ground-frame feet:
 | P14 | After 10 s at a constant forward twist, `Pose.X` equals the summed achieved twist within 1%, and its yaw stays zero. |
 
 Step 5c, without the stability check, asserts every property except P3 and
-P8; Step 6 adds them.
+P8; Step 6 adds them. P10 is asserted at the end of the walks' settling and
+of sway's minute, P9 only while walking at a constant twist.
 
 **Map guards.** `StepRoomTests` keeps guarding the map's room through
 `LegRegions`, at the default width (CUJ 7) and across the safe width range;
