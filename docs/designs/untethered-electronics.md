@@ -88,7 +88,7 @@ Also: `bool` returns from the C SDK need one-byte marshalling, and the 2 ms pack
 * **Out-of-Scope Non-Goals:**
   * Walking itself (its own project, run in parallel).
   * Autonomous docking, sparse hierarchical SLAM, speech, speaker, foot and belly pressure sensors: later projects.
-  * Raising the 0.5 rev/s velocity limit: its own Critical PR with the measured evidence.
+  * Tuning the joint velocity limit: it is the actuators' own top speed (1 rev/s), lowered only if resets return.
   * Ellie.
   * A custom power PCB in the first pass, unless no usable BQ25798 board exists.
 

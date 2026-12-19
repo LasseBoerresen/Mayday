@@ -21,7 +21,8 @@ public record JointLimits(
         FemurMax: Angle.FromRevolutions(0.4),
         TibiaMin: Angle.FromRevolutions(-0.4),
         TibiaMax: Angle.FromRevolutions(0.4),
-        // The speed limit cannot be high or infinite, otherwise the motors reset on big movements, perhaps because
-        // of the power supply's voltage drop. 0.5 rev/s seems to work; a stronger supply may allow more.
-        SpeedMax: RotationalSpeed.FromRevolutionsPerSecond(0.5));
+        // The actuators' own top speed: an XL430's no-load speed at the 12 V supply (61 rev/min) and its default
+        // Velocity Limit (265 × 0.229 rev/min). Unlimited, the motors reset on big, fast moves, perhaps because the
+        // supply's voltage drops; lower this again if they do.
+        SpeedMax: RotationalSpeed.FromRevolutionsPerSecond(1));
 }

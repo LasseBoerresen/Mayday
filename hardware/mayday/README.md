@@ -43,7 +43,7 @@ flowchart LR
 | 18 XL430 at standby, torque off | ~0.94 A (~11 W) | 18 × 52 mA |
 | Average while walking | Not measured | Planned: [MAY-125](https://linear.app/mayday-robot/issue/MAY-125) |
 
-Revision A's 5 A supply is far below the stall total. Servos reset on large, fast moves, which is why [`JointLimits`](../../Mayday/Mayday/Domain/JointLimits.cs) limits Mayday's joint speed to 0.5 rev/s; a voltage drop is the suspected cause, not yet measured. XL430s report `PresentInputVoltage` but no current, so the current is measured outside them.
+Revision A's 5 A supply is far below the stall total. Servos reset on large, fast moves when their speed was not limited; a voltage drop is the suspected cause, not yet measured. [`JointLimits`](../../Mayday/Mayday/Domain/JointLimits.cs) limits Mayday's joint speed to 1 rev/s, the actuators' own top speed, to be lowered if resets return. XL430s report `PresentInputVoltage` but no current, so the current is measured outside them.
 
 ## Invariants
 

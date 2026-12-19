@@ -14,8 +14,8 @@ namespace MaydayTests.Integration.Domain.MotionPlanning.Internal.Gait;
 /// <summary>
 /// Measures how fast the joints turn when a leg swings a full step, looked up in the robot's default posture map
 /// at the tick resolution the planner commands, to find how short a swing can be. It prints the peaks beside the
-/// headroom of today's joint speed limit and does not assert against it: that limit is a rough, early value to be
-/// re-set during physical testing (owner, 2026-12-18).
+/// headroom of the joint speed limit, and asserts that the longest swing stays within it, since the walking core
+/// refuses a lift whose longest swing does not.
 /// </summary>
 /// <remarks>
 /// On the default map a lookup snaps to the postures kept per cell and blends toward one neighbour, so the posture
@@ -48,6 +48,25 @@ public class SwingJointSpeedTests(ITestOutputHelper output)
             notSlower.Count == 0,
             "0.8 s swings no slower than 0.3 s ones: "
             + string.Join(", ", notSlower.Select(p => $"{p.Key} {p.Value[0.8].Speed.RevolutionsPerSecond:F3} rev/s")));
+    }
+
+    [Fact]
+    public void GivenFullStepAtEachFootprint_WhenSwungForTheLongestSwing_ThenNoJointTurnsFasterThanTheHeadroomOfTheLimit()
+    {
+        // Given
+        var reach = new PostureMapLegReach(MaydayTestObjectMother.DefaultLegPostureByPositionMap);
+        var limit = JointLimits.Defaults.SpeedMax * Parameters.JointSpeedHeadroom.DecimalFractions;
+
+        // When
+        var peaks = MaydayLegId.AllLegIds.ToDictionary(
+            l => l, l => PeakJointSpeed(reach, l, Parameters.MaxSwingDuration));
+
+        // Then
+        var tooFast = peaks.Where(p => p.Value.Speed > limit).ToList();
+        Assert.True(
+            tooFast.Count == 0,
+            $"Over {limit.RevolutionsPerSecond:F3} rev/s: "
+            + string.Join(", ", tooFast.Select(p => $"{p.Key} {p.Value.Speed.RevolutionsPerSecond:F3} rev/s")));
     }
 
     // A full step forward, centred on the leg's footprint at the standing lean, sampled every tick; the joint that
@@ -97,7 +116,7 @@ public class SwingJointSpeedTests(ITestOutputHelper output)
         output.WriteLine(
             $"Peak joint speed of a {Parameters.MaxStepLength.Centimeters} cm step forward, "
             + $"{Parameters.LiftHeight.Centimeters} cm lift, sampled every {Tick.TotalMilliseconds} ms; "
-            + $"headroom {limit.RevolutionsPerSecond:F3} rev/s of today's rough limit "
+            + $"headroom {limit.RevolutionsPerSecond:F3} rev/s of the joint speed limit "
             + $"{JointLimits.Defaults.SpeedMax.RevolutionsPerSecond} rev/s.");
         output.WriteLine("Leg         " + string.Join("", DurationsSeconds.Select(d => $"{d,8:F1} s{"",12}")));
         foreach (var (legId, byDuration) in peaks)

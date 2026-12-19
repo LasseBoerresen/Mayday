@@ -845,10 +845,10 @@ needs no rule of its own:
 
 ### Joint speed
 
-The joint speed limit is `JointLimits.Defaults.SpeedMax` (0.5 rev/s), in
-`Mayday.Domain` beside the joint angle limits, because it is a fact about
-Mayday (its power supply sags on fast moves), not about the actuator model
-(owner, 2026-12-18). The composition root passes the same value to the
+The joint speed limit is `JointLimits.Defaults.SpeedMax` (1 rev/s, the
+actuators' own top speed; owner, 2026-12-19), in `Mayday.Domain` beside the
+joint angle limits, because it is a fact about Mayday (its power supply may
+sag on fast moves), not about the actuator model (owner, 2026-12-18). The composition root passes the same value to the
 Dynamixel driver, which writes it as `ProfileVelocity`, and to the planner.
 Before allowing a lift, the core samples the planned
 swing at tick resolution, looks up the postures, and checks that no joint
@@ -859,15 +859,15 @@ moves faster than `JointSpeedHeadroom` of the limit between samples.
     stage 7 as that foot's travel runs out.
 *   **Grounded feet** drift at most a few cm/s at `MaxTwist`, far below what
     the joint limit allows, so they are not checked.
-*   **No raised limit**: the limit is not raised to fit the gait.
+*   **The limit is the actuators' top speed**, not a tuning value: it was
+    0.5 rev/s, a guess from when the motors reset on fast moves, and is
+    lowered again only if resets return on the robot.
 *   **How short a swing can be** at a 3 cm lift, measured on echo with the
     default map in Step 5c, as the fastest joint turn between 50 ms samples:
     a 2 cm step peaks at 0.55 rev/s (coxa) in 0.3 s, 0.48 rev/s (femur) in
     0.5 s and 0.32 rev/s in 0.8 s; a 4 cm step at 0.44 rev/s and an 8 cm step
-    at 0.47 rev/s in 0.8 s. Within 80% of 0.5 rev/s, only steps of about
-    2 cm fit, at swings of 0.6 to 0.8 s: enough for Step 5c's 1 cm/s cap.
-    Step 6's longer steps need a higher limit, which is provisional until
-    the new power supply, or slow the body through stage 7.
+    at 0.47 rev/s in 0.8 s. Every one of these fits within 80% of 1 rev/s,
+    the 2 cm step at 0.3 s.
 
 ### Goal timeout
 
@@ -999,7 +999,7 @@ Invalid values fail at construction with `ArgumentOutOfRangeException`:
 
 Four values live elsewhere, with the component that owns each:
 
-*   **Joint speed limit** (0.5 rev/s): `JointLimits.Defaults.SpeedMax`; the
+*   **Joint speed limit** (1 rev/s): `JointLimits.Defaults.SpeedMax`; the
     composition root passes it to the driver and to the planner's
     constructor.
 *   **Tick** (50 ms): the planner shell's.
@@ -1350,7 +1350,7 @@ the planner later. The robots drive as before.
 
 | File | Change | Why |
 |---|---|---|
-| `Mayday/Mayday/Domain/JointLimits.cs` | Gains `RotationalSpeed SpeedMax`; `Defaults` sets 0.5 rev/s, with the comment on why (the motors reset on big movements with a faster or infinite limit, probably from the power supply's voltage drop). | The limit is a property of Mayday, beside its angle limits (owner, 2026-12-18). |
+| `Mayday/Mayday/Domain/JointLimits.cs` | Gains `RotationalSpeed SpeedMax`; `Defaults` sets 1 rev/s, the actuators' top speed, with the comment on why (the motors reset on big movements with an infinite limit, probably from the power supply's voltage drop). | The limit is a property of Mayday, beside its angle limits (owner, 2026-12-18). |
 | `Dynamixel/Driver.cs` | The private static `VelocityLimitSlow` goes; `Driver` takes the limit as a constructor argument, writes it as `ProfileVelocity`, and rejects a limit that is not positive, which the actuator would read as no limit. `DynamixelRotationalSpeed.Infinite` goes with the fallback that used it. | The driver applies the robot's limit instead of owning it. |
 | `Dynamixel/DynamixelJointFactory.cs` | `Create` takes the limit and passes it to the `Driver`. | Wiring. |
 | `Mayday/Mayday/Robots/MaydayRobotFactory.cs`, the manual tests that call `DynamixelJointFactory.Create` | Pass `JointLimits.Defaults.SpeedMax`. | Wiring. |
@@ -1528,7 +1528,7 @@ status for the ground-frame feet:
 | P3 | The centre of mass stays at least 1.5 cm inside the support area of the grounded feet at every tick: the 3 cm checked at lift, less what a twist change mid-swing can take. |
 | P4 | No two neighbours swing at once. |
 | P5 | Every sent foot target is in its hard region (`InHard`). |
-| P6 | No joint moves faster than the joint speed limit, or more than 0.025 rev (0.5 rev/s × 50 ms) between consecutive samples. |
+| P6 | No joint moves faster than the joint speed limit, or more than 0.05 rev (1 rev/s × 50 ms) between consecutive samples. |
 | P7 | No leg is flagged `OutsideHardRegion`. |
 | P8 | Liveness: at twists up to `MaxTwist`, the achieved twist averages at least 50% of the commanded twist over every 2 s window after the first second. |
 | P9 | At constant commanded twist, no leg lifts again within one swing duration of landing. |
