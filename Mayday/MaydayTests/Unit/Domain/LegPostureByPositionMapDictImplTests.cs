@@ -38,8 +38,8 @@ public class LegPostureByPositionMapDictImplTests
         posture.Should().Be(currentPosture);
     }
 
-    // The map's cell size: cells are centred on multiples of 1/64 m.
-    static readonly double Cell = 1.0 / 64.0;
+    // The map's cell size: cells are centred on its multiples.
+    static readonly double Cell = LegPostureByPositionMapDictImpl.CellSize.Meters;
 
     // 0.3 cells along +x from the origin cell's centre: its cell is the origin and the cell it blends with is +x.
     static readonly Xyz TipBetweenOriginAndPlusXCell = new(0.3 * Cell, 0, 0);
@@ -89,7 +89,7 @@ public class LegPostureByPositionMapDictImplTests
         covered.Should().Be(input.CoveredExpected, input.Id);
     }
 
-    // Coarse steps keep these builds fast; the robot's map is built the same way at 1/192 rev.
+    // Coarse steps keep these builds fast; the robot's map is built the same way at 1/384 rev.
     static readonly Angle CoarseStep = Angle.FromRevolutions(1.0 / 16);
 
     [Fact]

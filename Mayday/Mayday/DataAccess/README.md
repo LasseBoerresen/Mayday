@@ -58,8 +58,8 @@ put the tip there, with angles in revolutions:
 
 ### Non-code assets
 
-`DefaultLegPostureByPositionMap.json` (about 2.6 MB: 8605 cells, 16,113
-postures), built by `LegPostureByPositionMapDictImpl.BuildNew(BuildAngleStep)`. `Mayday.csproj` copies it to the
+`DefaultLegPostureByPositionMap.json` (about 15 MB: 61,159 cells of 1/128 m,
+87,469 postures), built by `LegPostureByPositionMapDictImpl.BuildNew(BuildAngleStep)`. `Mayday.csproj` copies it to the
 root of the output directory (`PreserveNewest`, linked as
 `DefaultLegPostureByPositionMap.json`), so it also lands beside the binaries of
 every project that references `Mayday/Mayday`.
@@ -103,7 +103,7 @@ Loading requires a readable, valid map; storing orders coordinates for stable ou
 | A posture missing an angle, or naming it in another case (`coxaAngle`) | That angle as 0 revolutions: property names are case-sensitive. |
 | The same key text twice | The last entry only. |
 | An empty posture list (`[]`) | The cell; `LegPostureByPositionMapDictImpl.GetFor` throws `NotSupportedException` when it looks that cell up. |
-| A key off the 1/64 m cell grid, including an infinite coordinate (`"Infinity,0,0"`) | The entry, but `GetFor` looks up cell centers only, so it is never found and the lookup keeps the current posture. |
+| A key off the 1/128 m cell grid, including an infinite coordinate (`"Infinity,0,0"`) | The entry, but `GetFor` looks up cell centers only, so it is never found and the lookup keeps the current posture. |
 
 `Store` sorts entries by X, then Y, then Z, in meters, so the same map always
 gives the same file. A map written by `Store` loads back to the same positions

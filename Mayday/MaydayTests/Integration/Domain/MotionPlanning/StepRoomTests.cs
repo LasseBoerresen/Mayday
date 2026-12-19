@@ -23,7 +23,7 @@ public class StepRoomTests(ITestOutputHelper output)
     static readonly LegRegions Regions =
         LegRegions.For(new PostureMapLegReach(MaydayTestObjectMother.DefaultLegPostureByPositionMap));
 
-    // A 6 cm step in any direction needs a disc of half that, plus one map cell (1/64 m) of margin.
+    // A 6 cm step in any direction needs a disc of half that, plus 1/64 m of margin for the map's lookup error.
     static readonly Length LeastStepRoomRadius = Length.FromCentimeters(3) + Length.FromMeters(1.0 / 64.0);
 
     static readonly Grid TheGrid = new(Length.FromMillimeters(5), Length.FromMeters(0.45));

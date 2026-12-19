@@ -20,7 +20,8 @@ public record LegPostureByPositionMapDictImpl : LegPostureByPositionMap
     public class EmptyMapException : Exception;
 
     // TODO handle that loaded map could be different cellSize, which would mess everything up
-    static readonly Length CellSize = Length.FromMeters(1.0 / 64.0); // binary number for 100% float accuracy
+    /// <summary>The side of a cell: cells are centred on its multiples, and the map holds postures per cell.</summary>
+    public static readonly Length CellSize = Length.FromMeters(1.0 / 128.0); // binary number for 100% float accuracy
 
     public IReadOnlyDictionary<Xyz, List<MaydayLegPosture>> Map 
     { 
@@ -125,10 +126,11 @@ public record LegPostureByPositionMapDictImpl : LegPostureByPositionMap
         }
     }
 
-    // A third of the 1/64 rev step the map was first built with. At that step a joint turn moved a tip at full reach
-    // about 2 cm, more than a cell, so far cells were missed and the map had holes; at a third, about 0.7 cm.
+    // At this step a joint turn moves a tip at full reach about 0.33 cm, under half a 0.78 cm cell, so no cell is
+    // missed. The cell count saturates here: 1/512 rev adds 0.2% more cells. At 1/64 rev, a turn moved the tip about
+    // 2 cm, more than the 1.56 cm cells the map then had, and the map had holes.
     /// <summary>The joint step the robot's map is built with: fine enough that the map has no holes.</summary>
-    public static readonly Angle BuildAngleStep = Angle.FromRevolutions(1.0 / 192);
+    public static readonly Angle BuildAngleStep = Angle.FromRevolutions(1.0 / 384);
 
     // Postures in a cell closer than this in every joint are the same way of reaching it. The two ways a leg reaches
     // a point (femur up or down) differ by far more.

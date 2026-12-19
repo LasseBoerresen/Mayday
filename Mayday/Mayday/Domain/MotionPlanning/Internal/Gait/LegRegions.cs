@@ -22,7 +22,9 @@ namespace Mayday.Domain.MotionPlanning.Internal.Gait;
 /// </remarks>
 public sealed class LegRegions
 {
-    /// <summary>The side of one grid cell: the posture map's cell size.</summary>
+    // Twice the posture map's 1/128 m cell, so every cell centre is a map cell centre. A grid as fine as the map
+    // would make the build, already about 12 s, eight times slower.
+    /// <summary>The side of one grid cell.</summary>
     public static readonly Length CellSize = Length.FromMeters(1.0 / 64.0);
 
     /// <summary>How far a foot is marched along its drift path between region checks.</summary>
@@ -68,8 +70,9 @@ public sealed class LegRegions
     /// <remarks>
     /// A posture map covers a point when it holds the point's cell and the neighbour cell nearest the point, so the
     /// reach is asked once per cell and neighbour, at a point inside the cell toward that neighbour.
-    /// <see cref="InCoverage"/> then answers as the reach would at the point itself, and a hard cell is covered at
-    /// every point toward every neighbour.
+    /// <see cref="InCoverage"/> then answers as the reach would at the point itself, to within one posture map cell
+    /// at the edge of the reach where a grid cell spans more than one map cell; a hard cell is covered at every point
+    /// toward every neighbour.
     /// </remarks>
     public static LegRegions Build(LegReach reach)
     {
@@ -193,11 +196,11 @@ public sealed class LegRegions
         static (int I, int J, int K) CellOf(Xyz point) =>
             (Nearest(point.X), Nearest(point.Y), Nearest(point.Z));
 
-        // Round half up, as the posture map finds its cells.
+        // Round half up, as the posture map finds its cells on its own, finer grid.
         static int Nearest(Length coordinate) => (int)Math.Floor(coordinate / CellSize + 0.5);
 
         // The index of the neighbour offset whose segment from the cell's centre passes nearest the point, as the
-        // posture map picks the cell it blends with.
+        // posture map picks the cell it blends with on its own, finer grid.
         static int NearestNeighbour(Xyz point, (int I, int J, int K) cell)
         {
             var d = (X: point.X.Meters / CellSize.Meters - cell.I, Y: point.Y.Meters / CellSize.Meters - cell.J,

@@ -243,7 +243,7 @@ The interface for inverse kinematics by lookup. File:
 
 #### `LegPostureByPositionMapDictImpl`
 
-The lookup as a grid: space is cut into cells of 1/64 m, and each cell lists
+The lookup as a grid: space is cut into cells of 1/128 m (`CellSize`), and each cell lists
 the postures whose tip lands in it. Record. File:
 `LegPostureByPositionMapDictImpl.cs`.
 
@@ -252,7 +252,7 @@ the postures whose tip lands in it. Record. File:
 | `Map` | The cells. Setting an empty dictionary throws `EmptyMapException` (a nested class). |
 | `GetFor(tipPosition, currentPosture)` | Finds the cell of the tip position and its closest neighbor cell, takes from each the posture closest to `currentPosture`, and interpolates between the two. |
 | `Covers(tipPosition)` | True when both of those cells hold postures, even when the tip sits on its cell's centre and the neighbor would get no weight. |
-| `BuildNew(angleStep)`, `BuildAngleStep` | Computes a full map: sets every posture from `MaydayLeg.ApplyForJointAngleRanges` (step `angleStep`; the robot's map uses `BuildAngleStep`, 1/192 revolution) on an echo `LeftBack` leg and keys it by the cell its tip ends up in. Per cell it keeps, for each distinct way the leg reaches it (postures within 0.05 rev in every joint count as one), the posture whose tip is nearest the cell's centre. At 1/64 rev a joint step moved a tip at full reach more than a cell, which left holes; at 1/192 rev the map has none. |
+| `BuildNew(angleStep)`, `BuildAngleStep` | Computes a full map: sets every posture from `MaydayLeg.ApplyForJointAngleRanges` (step `angleStep`; the robot's map uses `BuildAngleStep`, 1/384 revolution) on an echo `LeftBack` leg and keys it by the cell its tip ends up in. Per cell it keeps, for each distinct way the leg reaches it (postures within 0.05 rev in every joint count as one), the posture whose tip is nearest the cell's centre. At 1/384 rev a joint step moves a tip at full reach under half a cell, so the map has no holes; a finer step adds almost no cells. The build takes about 2 minutes. |
 | `CreateNeutral()` | A map with one entry, the origin to `MaydayLegPosture.Neutral`, for legs that need no real lookups. |
 
 #### `MirroredInYLegPostureByPositionMap`
