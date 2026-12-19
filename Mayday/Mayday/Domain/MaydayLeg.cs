@@ -40,10 +40,25 @@ public class MaydayLeg
 
     public const int JointCount = 3;
 
+    /// <summary>The measured angle of the three joints.</summary>
     public MaydayLegPosture GetPosture()
     {
         MaydayLegPosture maydayLegPosture = new(_joints.Select(j => j.State.Angle));
         return maydayLegPosture;
+    }
+
+    /// <summary>
+    /// The posture last commanded: the goal angle of each joint, whether or not the joints have reached it. Arrives
+    /// and was issued when the latest of the three joint goals arrives and was issued. Reads the joints' state only.
+    /// </summary>
+    public Timed<MaydayLegPosture> GetGoalPosture()
+    {
+        var goals = _joints.Select(j => j.State.AngleGoal).ToList();
+
+        return new(
+            ArrivalTime: goals.Max(g => g.ArrivalTime),
+            IssueTime: goals.Max(g => g.IssueTime),
+            Target: new(goals.Select(g => g.Target)));
     }
 
     public virtual void SetPosture(Timed<MaydayLegPosture> posture)

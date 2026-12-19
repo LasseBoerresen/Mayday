@@ -5,6 +5,7 @@ using Generic;
 using Mayday.Domain;
 using Mayday.Domain.Components;
 using Mayday.Domain.MotionPlanning;
+using MaydayTests.Unit.Base;
 using Moq;
 using RobotDomain.Geometry;
 using RobotDomain.Structures;
@@ -148,6 +149,93 @@ public class DefaultMaydayStructureTests
 
         // Then
         Assert.Equal(firstRound, recordingMap.RequestedTipPositions);
+    }
+
+    static readonly DateTimeOffset T0 = new(2026, 12, 19, 12, 0, 0, TimeSpan.Zero);
+
+    [Fact]
+    public void GivenLegsLaggingBehindTheirGoals_WhenGetCommandedPostures_ThenAreTheGoalsTimedByTheLatestGoal()
+    {
+        // Given
+        var structure = CreateStructureOfLegsLaggingAtSittingBehindGoals(LaggingLegGoals);
+
+        // When
+        var actual = structure.GetCommandedPostures();
+
+        // Then
+        Timed<MaydayStructureSet<MaydayLegPosture>> expected = new(
+            ArrivalTime: T0.AddSeconds(6), IssueTime: T0.AddSeconds(5), LaggingLegGoals.Map(g => g.Target));
+        Assert.Equal(expected, actual);
+    }
+
+    [Fact]
+    public void GivenLegsLaggingBehindTheirGoals_WhenGetCommandedTipPositions_ThenAreTheTipsOfTheGoalPostures()
+    {
+        // Given
+        var structure = CreateStructureOfLegsLaggingAtSittingBehindGoals(LaggingLegGoals);
+
+        // When
+        var actual = structure.GetCommandedTipPositions();
+
+        // Then
+        var expectedTips = TipPositionsOfEchoStructureIn(LaggingLegGoals.Map(g => g.Target));
+        var measuredTips = TipPositionsOfEchoStructureIn(MaydayStructureSet<MaydayLegPosture>.FromSingle(
+            MaydayLegPosture.Sitting));
+
+        Assert.Equal(T0.AddSeconds(6), actual.ArrivalTime);
+        Assert.Equal(T0.AddSeconds(5), actual.IssueTime);
+        foreach (var legId in AllLegIds)
+        {
+            TestObjectFactory.AssertXyzEqual(
+                legId.ToString(), expectedTips[legId], actual.Target[legId], Length.FromMicrometers(1));
+            Assert.True(
+                (actual.Target[legId] - measuredTips[legId]).Length > Length.FromCentimeters(1),
+                $"{legId}: the goal tip should be far from the measured one, or the test tells them apart by luck");
+        }
+    }
+
+    // Each leg's goal differs in its coxa angle, and the latest arrival and issue times are neither the first leg's
+    // nor the last leg's.
+    static readonly MaydayStructureSet<Timed<MaydayLegPosture>> LaggingLegGoals = new(
+        RF: GoalFor(Angle.FromRevolutions(0.00), arrivalAfterT0: TimeSpan.FromSeconds(3)),
+        RC: GoalFor(Angle.FromRevolutions(0.02), arrivalAfterT0: TimeSpan.FromSeconds(6)),
+        RB: GoalFor(Angle.FromRevolutions(0.04), arrivalAfterT0: TimeSpan.FromSeconds(1)),
+        LF: GoalFor(Angle.FromRevolutions(-0.02), arrivalAfterT0: TimeSpan.FromSeconds(4)),
+        LC: GoalFor(Angle.FromRevolutions(-0.04), arrivalAfterT0: TimeSpan.FromSeconds(2)),
+        LB: GoalFor(Angle.FromRevolutions(0.06), arrivalAfterT0: TimeSpan.FromSeconds(5)));
+
+    // Issued one second before it arrives.
+    static Timed<MaydayLegPosture> GoalFor(Angle coxaAngle, TimeSpan arrivalAfterT0) => new(
+        ArrivalTime: T0 + arrivalAfterT0,
+        IssueTime: T0 + arrivalAfterT0 - TimeSpan.FromSeconds(1),
+        new MaydayLegPosture(
+            coxaAngle, FemurAngle: Angle.FromRevolutions(-0.2), TibiaAngle: Angle.FromRevolutions(-0.2)));
+
+    /// <summary>
+    /// A structure whose legs measure <see cref="MaydayLegPosture.Sitting"/> whatever they are told, like servos that
+    /// lag forever, after each leg was given its goal.
+    /// </summary>
+    static DefaultMaydayStructure CreateStructureOfLegsLaggingAtSittingBehindGoals(
+        MaydayStructureSet<Timed<MaydayLegPosture>> goals)
+    {
+        var legs = AllLegIds.ToDictionary(
+            legId => legId,
+            _ => new MaydayLeg(
+                MaydayLegPosture.Sitting.AsListOfGoalAngles().Select(Connection (a) => new FakeJoint(a)).ToList(),
+                [],
+                MaydayTestObjectMother.LegPostureByPositionMap));
+
+        legs.ForEach(kvp => kvp.Value.SetPosture(goals[kvp.Key]));
+
+        return new(Link.CreateThorax, legs);
+    }
+
+    static MaydayStructureSet<Xyz> TipPositionsOfEchoStructureIn(MaydayStructureSet<MaydayLegPosture> postures)
+    {
+        var echo = MaydayStructureFactory.CreateEcho();
+        echo.SetPosture(Timed<MaydayStructurePosture>.Passed(MaydayStructurePosture.FromSet(postures)));
+
+        return echo.GetPositionsOf(LinkName.Tip);
     }
 
     /// <summary>
