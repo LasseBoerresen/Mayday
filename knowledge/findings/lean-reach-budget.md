@@ -1,20 +1,37 @@
-# Finding: Mayday's lean reach budget is 0.033 rev and 3.1 cm, set by the posture map
+# Finding: Mayday's lean reach budget is 0.025 rev and 0.016 m, set by the posture map
 
 ## Description
+
+At the narrower default stance of MAY-167 (0.215 m wide, the thorax 0.12 m
+above the ground), on the same map and criterion, measured 2026-12-20:
+
+| Limit | Smallest found | Direction | Budget (less 1/64 m, rounded down) |
+|---|---|---|---|
+| Rotation | 0.0360 rev | about (±1, ±1, 0)/√2 | R0 = 0.025 rev |
+| Shift | 0.032 m | along (±1, ±1, 0)/√2 | T0 = 0.016 m |
+
+The 1/64 m margin is about 0.0101 rev at the farthest tip. The lowest leg
+mount sits 0.102 m above the ground within the budget. Narrowing the stance
+moves the feet toward the inner edge of their hard regions, and a level
+diagonal move reaches that edge first; the budget is about half the wider
+stance's. Raising the body moves the feet away from that edge (at 0.2 m wide:
+0.0015 m of shift with the thorax 0.08 m up, 0.017 m at 0.10 m up).
+
+The rest of this section describes earlier measurements, at wider stances.
 
 On the hole-free map (1/192 rev joint steps; the 1/128 m, 1/384 rev map gives
 the same values), with the feet at each leg's
 coverage centre (`Stance`, 26.75 cm stance width) and the tips required to
 stay in their `LegRegions` hard region (coverage less its outer layer of
-cells), measured 2026-12-19:
+cells), measured 2026-12-19, budget R0 = 0.033 rev and T0 = 0.031 m:
 
 | Limit | Smallest found | Direction | Budget (less 1/64 m, rounded down) |
 |---|---|---|---|
 | Rotation | 0.0426 rev | about the yaw axis | R0 = 0.033 rev |
 | Shift | 4.70 cm | along (±1, ±1, −1)/√3 | T0 = 3.1 cm |
 
-The 1/64 m margin is about 0.0089 rev at the farthest tip now. The lowest leg mount
-sits 4.90 cm above the ground within the budget. On the same map
+The 1/64 m margin was about 0.0089 rev at the farthest tip. The lowest leg mount
+sat 4.90 cm above the ground within the budget. On the same map
 with the old 22 cm circle, the hard-region criterion left only 1.35 cm of
 shift (along (±1, 0, −1)/√2, the back legs first), less than one cell of
 margin: moving the feet out is what makes room to lean.
@@ -55,13 +72,17 @@ over such a hole, so the measurement scans outward in steps of 0.0003 rev and
 - The budget belongs to the map, the leg geometry and the default stance:
   changing any of them can shrink it. `ReachSweepTests` fails when the
   measured budget is no longer covered.
-- Rotation is limited about the yaw axis and shift along (±1, ±1, −1)/√3
-  (down and toward a corner leg), where a hard region ends first; that is
-  where more reach would help. On the 1/64 rev map with the 22 cm circle both
-  limits were set along (0, −1, −1)/√2.
+- At the 0.215 m stance, rotation and shift are both limited along
+  (±1, ±1, 0)/√2, level and toward a corner leg, where a foot first meets the
+  inner edge of its hard region; that is where more reach would help. At the
+  0.2675 m stance rotation was limited about the yaw axis and shift along
+  (±1, ±1, −1)/√3; on the 1/64 rev map with the 22 cm circle both along
+  (0, −1, −1)/√2.
 
 ## Evidence
 
+- Re-measured 2026-12-20 by the same test at the 0.215 m stance, thorax
+  0.12 m up (MAY-167); values in `ReachBudget.Measured`'s comment.
 - Re-measured 2026-12-19 by the same test, its criterion changed to the hard
   region (MAY-121 Step 5a); values in `ReachBudget.Measured`'s comment.
 - Measured 2026-12-01 by
