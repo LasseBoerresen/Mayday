@@ -55,6 +55,12 @@ public record LegPostureByPositionMapDictImpl : LegPostureByPositionMap
         var fractionOfProgressBetweenCells = tipPosition.GetFractionOfProgressBetween(cellPosition, cellPositionNeighbor);
      
         var posture = GetClosestFor(cellPosition, currentPosture);
+
+        // On the cell's centre the neighbour gets no weight, so it is not looked up: the neighbour is then only the
+        // first of 26 equally near, and need not be mapped.
+        if (IsOnCellCentre(fractionOfProgressBetweenCells))
+            return posture;
+
         var postureNeighbor = GetClosestFor(cellPositionNeighbor, currentPosture);
         var postureInterpolated = MaydayLegPosture.InterpolateBetween(posture, postureNeighbor, fractionOfProgressBetweenCells);
 
@@ -64,13 +70,19 @@ public record LegPostureByPositionMapDictImpl : LegPostureByPositionMap
     /// <Inheritdoc />
     public bool Covers(Xyz tipPosition)
     {
-        // The same two cells GetFor looks up. Requiring the neighbour even when the tip sits on its cell's centre,
-        // where GetFor's blend gives the neighbour no weight, keeps the answer simple and on the safe side.
+        // The cells GetFor looks up: the tip's cell, and the neighbour it blends with unless the tip is on the centre.
         var cellPosition = GetCellCenterPositionFor(tipPosition);
         var cellPositionNeighbor = GetNeighborCellCenterPositionFor(tipPosition);
+        var fractionOfProgressBetweenCells = tipPosition.GetFractionOfProgressBetween(cellPosition, cellPositionNeighbor);
 
-        return Map.ContainsKey(cellPosition) && Map.ContainsKey(cellPositionNeighbor);
+        return Map.ContainsKey(cellPosition)
+            && (IsOnCellCentre(fractionOfProgressBetweenCells) || Map.ContainsKey(cellPositionNeighbor));
     }
+
+    // The neighbour's weight is zero only on the cell's centre: anywhere else the nearest neighbour lies ahead of the
+    // tip along its segment.
+    static bool IsOnCellCentre(Ratio fractionOfProgressBetweenCells) =>
+        fractionOfProgressBetweenCells.DecimalFractions == 0.0;
 
     MaydayLegPosture GetClosestFor(Xyz cellPosition, MaydayLegPosture posture)
     {

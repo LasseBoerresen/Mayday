@@ -72,6 +72,16 @@ public class LegPostureByPositionMapDictImplTests
                 MappedCells: [Xyz.Zero, new Xyz(-Cell, 0, 0)],
                 TipPosition: TipBetweenOriginAndPlusXCell,
                 CoveredExpected: false),
+            new(
+                Id: "on the cell's centre, no neighbour mapped",
+                MappedCells: [Xyz.Zero],
+                TipPosition: Xyz.Zero,
+                CoveredExpected: true),
+            new(
+                Id: "on the centre of an unmapped cell",
+                MappedCells: [new Xyz(-Cell, -Cell, -Cell), new Xyz(Cell, 0, 0)],
+                TipPosition: Xyz.Zero,
+                CoveredExpected: false),
         };
 
     [Theory]
