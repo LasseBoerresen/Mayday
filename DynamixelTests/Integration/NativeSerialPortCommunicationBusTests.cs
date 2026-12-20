@@ -2,6 +2,7 @@
 using JetBrains.Annotations;
 using LanguageExt;
 using TestSupport;
+using UnitsNet;
 using Xunit;
 
 namespace DynamixelTests.Integration;
@@ -24,20 +25,33 @@ public class NativeSerialPortCommunicationBusTests
             _nativeSerialPortCommunicationBus.Write(_id, ControlRegister.TorqueEnable, Convert.ToByte(true));
             
             // When
-            var goal = StepAngle.StepCenter - 100;
+            var goal = StepAngle.ToSteps(SittingTallAngleOf(i) + FirstGoalOffset);
             SetAndWaitForGoal(goal);
 
             // Then
             AssertGoalReached(goal);
 
             // When Again
-            goal = StepAngle.StepCenter;
+            goal = StepAngle.ToSteps(SittingTallAngleOf(i));
             SetAndWaitForGoal(goal);
-            
+
             // Then again
             AssertGoalReached(goal);
         }
     }
+
+    static readonly Angle FirstGoalOffset = Angle.FromRevolutions(0.025);
+
+    // Mayday's sitting-tall leg posture, so the robot ends the test resting on its body with its legs folded.
+    // This project does not reference Mayday, so the posture and the servo numbering are repeated here: each leg
+    // has three consecutive ids, coxa, femur, tibia. The femur and tibia angles assume the servos' stored drive
+    // mode is forward, as Mayday's driver leaves it.
+    static Angle SittingTallAngleOf(int servoId) => (servoId % 3) switch
+    {
+        1 => Angle.FromRevolutions(0.0),
+        2 => Angle.FromRevolutions(-0.25),
+        _ => Angle.FromRevolutions(-0.11),
+    };
 
     void SetAndWaitForGoal(uint goal)
     {
