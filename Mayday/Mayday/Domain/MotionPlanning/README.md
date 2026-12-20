@@ -155,7 +155,8 @@ adds a read-only `Status`, a `MaydayPlannerStatus`. Direct posture and tip comma
 #### `TrackingMaydayMotionPlanner`
 
 The working planner: it walks Mayday at the goal's twist, by stepping, and
-holds the goal's lean, within a `ReachBudget`, and stance width. The planner
+holds the goal's lean, within a `ReachBudget`, and stance width, within
+`WalkingParameters.StanceWidthRange`. The planner
 owns the feet: every 50 ms it moves the grounded feet with the ground, lifts a
 leg whose foot has drifted a whole step or runs short of room, swings it along
 a smooth path, and sends every tip's target to the structure with `MoveTipsTo`,
@@ -188,6 +189,7 @@ wait for `IsIdle`. File: `MaydayPlannerStatus.cs`.
 | `IsIdle` | No goal, every foot down and the body at rest: the planner sends nothing. |
 | `IsSeeding` | A goal is set, and the planner waits for the legs' commanded goals to arrive before it takes over. |
 | `CommandedTwist`, `CommandedLean`, `CommandedStanceWidth` | The goal's values, the lean after the reach clamp; `None` without a goal. |
+| `AppliedStanceWidth`, `WidthClamped` | The stance width the feet step to, the goal's clamped to `WalkingParameters.StanceWidthRange`, `None` without a goal; whether the goal's width lay outside the range. |
 | `AchievedTwist`, `TwistClamped` | How fast the body moved this tick; whether the goal's twist was scaled down to `MaxSpeed` and `MaxTurnRate`. |
 | `TimedOut` | The goal was not set again within the goal timeout, so its twist was replaced by zero. |
 | `AppliedLean`, `LeanHeld` | The lean sent this tick, `None` before the first tick; whether the lean was kept where it was this tick, because the step toward the goal would take a foot out of reach or crowd the next leg to lift. |
@@ -347,8 +349,11 @@ support for its whole swing. The body slows as a foot nears the edge of its
 hard region. Its lean moves while walking too, held only where a step would
 take a foot out of reach or crowd the next leg to lift. A goal's twist lasts
 for the goal timeout (0.5 s in `MaydayRobotFactory`) unless the goal is set
-again; its lean and stance width are kept. The stance width is used as given,
-not clamped to a range (Step 7).
+again; its lean and stance width are kept. A goal's stance width outside
+`WalkingParameters.StanceWidthRange` is clamped to it, and the status says so.
+A new width moves the footprints, and so the landing points: standing, the
+feet step to them a few at a time, farthest first; walking, each foot takes
+its new footprint at its next step.
 
 `InverseLegKinematicsInput.ToNdArray` and `InputColumnNames` list the fields in
 the same order, and `InverseLegKinematicsOutput.FromArray` reads in
@@ -364,7 +369,6 @@ lean is done (see Reach budget).
 
 | Limitation today | Planned |
 |---|---|
-| The stance width is not clamped to the range the legs have room for. | MAY-121 Step 7. |
 | `DefaultMaydayDirectMotionCommander.MoveTipPositions` throws. | Implement it. |
 | Only the lean of a goal is checked, against a reach budget measured once; joint limits and the reach of other movements are not checked. | Planning checks the reach of every goal, and joint limits. |
 | Planning reports little back: a clamped goal reads back scaled down, and the clamp is only logged. | Planning tells behavior what it found, for example that a motion was impossible, so behavior can decide better. |

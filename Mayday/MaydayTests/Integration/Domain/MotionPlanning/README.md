@@ -100,6 +100,9 @@ settling), P11 (idle after the goal is cleared), P12 (the goal timeout), P13
 | `GivenStandingRobot_WhenTheTwistChangesDirectionEverySecond_ThenEveryPropertyHoldsAndTheFeetSettleHome` | Thirty seconds of a twist that changes direction every second, then settling: every per-tick property, and the feet home. |
 | `GivenWalkingRobotWithALegInTheAir_WhenTheGoalIsCleared_ThenItLandsBeforeThePlannerTurnsIdle` | Cleared mid-swing, every tip is on the ground when the planner turns idle, and every per-tick property holds until then. |
 | `GivenWalkingRobot_WhenTheGoalLeansEveryTwoSeconds_ThenTheBodyLeansAndEveryPropertyHolds` | Walking forward at 5 cm/s with a seeded random `SwayStep` lean every 2 s for a minute: every per-tick property, and the body shifts more than 1 cm. |
+| `GivenStandingRobot_WhenTheWidthChangesToEachEndOfTheRange_ThenTheFeetStepToItsFootprintsAndEveryPropertyHolds` | CUJ 8 standing: widened to the greatest width of `StanceWidthRange`, then narrowed to the least, 8 s each: every per-tick property, the feet home at each width's footprints (P10), and no clamp reported. |
+| `GivenWalkingRobot_WhenTheWidthChangesMidWalk_ThenEveryPropertyHoldsAndTheFeetSettleOnTheNewFootprints` | CUJ 8 walking: 5 s forward at 5 cm/s, then 10 s at the least width and 10 s at the greatest, then settling at the greatest: every per-tick property, and the feet home at the greatest width's footprints. |
+| `GivenStandingRobot_WhenTheGoalsWidthIsOutsideTheRange_ThenItIsClampedReportedAndTheFeetStepToTheNearestEnd` | A width 1.5 times the greatest: every tick reports it commanded, clamped and applied at the greatest width; every per-tick property, and the feet home there. |
 
 ### `DefaultMaydayDirectMotionCommanderTests`
 

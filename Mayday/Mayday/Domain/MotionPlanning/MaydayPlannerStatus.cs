@@ -31,6 +31,14 @@ namespace Mayday.Domain.MotionPlanning;
 /// leg room to lift.
 /// </param>
 /// <param name="CommandedStanceWidth">The goal's stance width; none without a goal.</param>
+/// <param name="AppliedStanceWidth">
+/// The stance width the feet step to: the goal's, clamped to <see cref="WalkingParameters.StanceWidthRange"/>; none
+/// without a goal, and before the first tick with one.
+/// </param>
+/// <param name="WidthClamped">
+/// The goal's stance width lay outside <see cref="WalkingParameters.StanceWidthRange"/>, so the feet step to the
+/// nearest end of it.
+/// </param>
 /// <param name="BodySpeedFactor">
 /// The share of the commanded twist, from 0 to 1, the grounded feet allow the body to move at next tick.
 /// </param>
@@ -54,6 +62,8 @@ public sealed record MaydayPlannerStatus(
     Option<Transform> AppliedLean,
     bool LeanHeld,
     Option<Length> CommandedStanceWidth,
+    Option<Length> AppliedStanceWidth,
+    bool WidthClamped,
     double BodySpeedFactor,
     MaydayPlannerStatus.Limit LimitedBy,
     Option<MaydayLegId> LimitingLeg,
@@ -74,6 +84,8 @@ public sealed record MaydayPlannerStatus(
         AppliedLean: None,
         LeanHeld: false,
         CommandedStanceWidth: None,
+        AppliedStanceWidth: None,
+        WidthClamped: false,
         BodySpeedFactor: 1,
         LimitedBy: Limit.None,
         LimitingLeg: None,

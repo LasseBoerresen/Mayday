@@ -29,7 +29,7 @@ One tick of walking, as a pure function. File: `WalkingCore.cs`.
 
 | Member | What it does |
 |---|---|
-| `Next(state, goal, dt, parameters, regions, reach, jointSpeedLimit)` | Returns a `WalkingTickResult`: the `WalkingState` at the end of the tick, each tip's target in the thorax frame for that moment, and a `CoreStatus`. In order: ramps the twist toward the goal's planar twist (x, y, yaw), scaled down as a whole to `MaxSpeed` and `MaxTurnRate` and then by the body-speed factor the last tick left; moves grounded feet with the ground, swinging feet along their paths, landing those whose swing ends; plans each leg's step length for the drift at its footprint and its landing point half a step back along its drift path (the footprint at zero drift); re-aims swings in the air at a landing point that moved; lifts the legs that want to, most urgent first; sets the body-speed factor for the next tick; steps the lean; emits the targets. Without a goal the twist ramps to zero, swings land, no leg lifts and the lean is held. |
+| `Next(state, goal, dt, parameters, regions, reach, jointSpeedLimit)` | Returns a `WalkingTickResult`: the `WalkingState` at the end of the tick, each tip's target in the thorax frame for that moment, and a `CoreStatus`. In order: sets the footprints at the goal's stance width, clamped to `StanceWidthRange`; ramps the twist toward the goal's planar twist (x, y, yaw), scaled down as a whole to `MaxSpeed` and `MaxTurnRate` and then by the body-speed factor the last tick left; moves grounded feet with the ground, swinging feet along their paths, landing those whose swing ends; plans each leg's step length for the drift at its footprint and its landing point half a step back along its drift path (the footprint at zero drift); re-aims swings in the air at a landing point that moved; lifts the legs that want to, most urgent first; sets the body-speed factor for the next tick; steps the lean; emits the targets. Without a goal the twist ramps to zero, swings land, no leg lifts and the lean is held. |
 | `SampleInterval` | 50 ms: the instants a swing is checked at before a lift, which are the planner's ticks. |
 
 The lift rules:
@@ -75,7 +75,7 @@ The core's input and output records. Files: `WalkingGoal.cs`,
 |---|---|
 | `WalkingGoal` | `Twist`, `Lean`, `LeanArrivesIn` (how long until the lean should be reached), `StanceWidth`. |
 | `WalkingTickResult` | `State`, `ThoraxFrameTargets`, `Status`. |
-| `CoreStatus` | `IsIdle`, `AchievedTwist`, `TwistClamped`, `AppliedLean`, `LeanHeld`, `BodySpeedFactor`, `LimitingLeg`, `Legs` (`MaydayPlannerStatus.LegStatus` per leg) and `PostureLookups`; the planner adds the rest of `MaydayPlannerStatus`. |
+| `CoreStatus` | `IsIdle`, `AchievedTwist`, `TwistClamped`, `AppliedLean`, `LeanHeld`, `AppliedStanceWidth` (the goal's width clamped to `StanceWidthRange`, `None` without a goal), `WidthClamped`, `BodySpeedFactor`, `LimitingLeg`, `Legs` (`MaydayPlannerStatus.LegStatus` per leg) and `PostureLookups`; the planner adds the rest of `MaydayPlannerStatus`. |
 
 ### `MinimumJerk`, `AxisState`
 
