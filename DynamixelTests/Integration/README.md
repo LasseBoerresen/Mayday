@@ -20,7 +20,7 @@ File: `NativeSerialPortCommunicationBusTests.cs`. Test subject:
 
 | Test | What it checks |
 |---|---|
-| `GivenRobotIsAttached_WhenSetTwoGoalAnglesAndSleep1sBetween_ThenCurrentPositionWithin20` (`[PhysicalRobotFact]`) | For servo ids 1 to 18 in turn: enables torque, writes `GoalPosition` = `StepAngle.StepCenter - 100`, waits 0.1 s, reads `GoalPosition` back and asserts it is within 30 steps; then the same for `StepAngle.StepCenter`. |
+| `GivenRobotIsAttached_WhenSetTwoGoalAnglesAndSleep1sBetween_ThenCurrentPositionWithin20` (`[PhysicalRobotFact]`) | For servo ids 1 to 18 in turn: enables torque, writes `GoalPosition` = `StepAngle.StepCenter - 100`, waits 0.1 s, reads `GoalPosition` back and asserts the read was answered and is within 30 steps; then the same for `StepAngle.StepCenter`. |
 
 The name does not match the code: it waits 0.1 s, not 1 s, the tolerance is
 30 steps, not 20, and it reads back the `GoalPosition` register (the command),

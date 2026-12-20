@@ -26,6 +26,7 @@ File: `StepAngleTests.cs`.
 | `GivenLowestAngle_WhenToSteps_ThenReturnsStep0` | -0.5 revolutions is step 0. |
 | `GivenAngleOutsideHalfRevolutionEitherSide_WhenToSteps_ThenThrows` (inline theory) | Angles below -0.5 or at and above 0.5 revolutions throw `ArgumentException`. |
 | `GivenAngleJustBelowHalfRevolution_WhenToSteps_ThenReturnsHighestStep` | 0.5 - 1/4096 revolutions is step 4095. |
+| `GivenRegisterValue_WhenIsStep_ThenTrueOnlyForStepsTheActuatorReports` (inline theory) | `StepAngle.IsStep` is true for 0 and 4095, false for 4096 and for the value the SDK built in the crash of 2026-12-20. |
 
 ### `DynamixelRotationalSpeedTests`
 
@@ -39,8 +40,9 @@ File: `DynamixelRotationalSpeedTests.cs`.
 ### `DriverTests`
 
 Checks what `Driver.Initialize` writes to the Drive Mode and Profile Velocity
-registers, when it reboots the actuator, and that `Driver` rejects a velocity
-limit the actuator would read as no limit.
+registers, when it reboots the actuator, that `Driver` rejects a velocity
+limit the actuator would read as no limit, and that its position reads hand
+out only positions the actuator answered with.
 File: `DriverTests.cs`.
 
 | Test | What it checks |
@@ -51,6 +53,9 @@ File: `DriverTests.cs`.
 | `GivenDriver_WhenInitialize_ThenWritesVelocityLimitAsProfileVelocity` | With a 0.3 rev/s limit, `Initialize` writes 79 velocity steps (78.6 rounded up) to `ControlRegister.ProfileVelocity`, once. |
 | `GivenZeroVelocityLimit_WhenConstruct_ThenThrows` | Constructing a `Driver` with a zero velocity limit throws `ArgumentOutOfRangeException`. |
 | `GivenActuatorAnswersOnlyAfterSecondPingAfterReboot_WhenInitialize_ThenRebootsAndPingsUntilAnswerBeforeEnablingTorque` | An actuator that fails its ping is rebooted, pinged until it answers (here the second ping after the reboot), and only then gets torque enabled. Blocks about 0.4 s on the driver's real reboot wait and backoff. |
+| `GivenFirstReadIsNotAnsweredWithAPosition_WhenReadPosition_ThenReturnsTheAngleOfTheNextRead` (theory, `TheoryData<PositionReadInput>`) | When the first read of `GoalPosition` (`ReadAngleGoal`) or `PresentPosition` (`ReadAngle`) is not answered, or answered with a value above step 4095, the driver reads again and returns the next read's angle. |
+| `GivenNoReadIsAnsweredWithAPosition_WhenReadPosition_ThenThrowsAfterThreeReads` (same rows) | When no read is answered with a position, `ReadAngleGoal` and `ReadAngle` throw `IOException` after exactly three reads. |
+| `GivenGroupReadHoldsAValueThatIsNotAPosition_WhenReadAngles_ThenLeavesThatActuatorOut` | `ReadAngles` leaves out an actuator whose group-read value is above step 4095 and returns the other's angle. |
 
 ### `NativeSerialPortCommunicationBusTests`
 
@@ -60,7 +65,14 @@ logged, on `FakeDynamixelPort` (`FakeDynamixelPort.cs`), a
 `DynamixelPort` in which every actuator answers except the IDs passed to
 `Silence`, whose transfers time out (`COMM_RX_TIMEOUT`, -3001). Like the SDK, one silent
 actuator in a group read makes no actuator's data available. Reads return the
-value set with `SetValue`, or 0.
+value set with `SetValue`, or 0. A single transfer reads its status packet as
+the SDK does: it builds each answer as a protocol 2.0 status packet with its
+CRC, takes the actuator's oldest unread packet for the answer, and copies as
+many bytes as the register has from behind the error byte of its receive
+buffer, which keeps the bytes of earlier packets. `AnswerLate(id, register)`
+makes the answer to the next read of that register arrive after the read has
+timed out, so every later single transfer with the actuator reads the packet
+of the transfer before it.
 File: `NativeSerialPortCommunicationBusTests.cs`.
 
 | Test | What it checks |
@@ -73,6 +85,8 @@ File: `NativeSerialPortCommunicationBusTests.cs`.
 | `GivenOtherActuatorDoesNotAnswer_WhenPing_ThenReturnsTrue` | Another silent actuator does not make the ping of an answering one fail. |
 | `GivenActuatorDoesNotAnswer_WhenWriteToIt_ThenDoesNotThrow` | A single write to a silent actuator only logs the failure. |
 | `GivenActuatorDoesNotAnswer_WhenReadFromIt_ThenDoesNotThrow` | A single read from a silent actuator only logs the failure. |
+| `GivenActuatorDoesNotAnswer_WhenReadFromIt_ThenReturnsNoValue` | A single read from a silent actuator returns `null`, not the 0 the SDK hands back. |
+| `GivenActuatorAnswers_WhenReadFromIt_ThenReturnsItsValue` (inline theory) | A single read from an answering actuator returns its register value, also when that is 0. |
 | `GivenActuatorAnswersWithHardwareAlert_WhenGroupWriteGoalPositions_ThenDoesNotThrow` | A group write of goal positions while the last status packet reports a hardware alert only logs it. |
 
 ### `DynamixelJointFactoryTests`
@@ -99,18 +113,20 @@ File: `PeriodicallyBatchedJointDriverTests.cs`.
 | `GivenInitializedJoint_WhenSetGoalAngle_ThenBatchWriteContainsStepsForThatJoint` | After `SetGoalAngleFor` with 30°, a batch write to `ControlRegister.GoalPosition` eventually (within 1 s) holds `StepAngle.ToSteps(30°)` for the joint. |
 | `GivenBusReadThrows_WhenDriverRuns_ThenFatalErrorHandlerReceivesTheException` | An exception from the bus's batch `Read` in the loop reaches the injected `RecordingFatalErrorHandler`. |
 | `GivenActuatorStopsAnsweringOnNativeBus_WhenDriverRuns_ThenKeepsMeasuringTheOtherAndWritingGoals` | On a real `Driver` and `NativeSerialPortCommunicationBus` over `FakeDynamixelPort`, with two initialized joints, silencing one leaves the loop measuring the other (its moved angle reaches the joint state) and writing goals (10 more group writes), within 5 s, and nothing reaches the `RecordingFatalErrorHandler` (MAY-110). |
+| `GivenAnswerArrivesLateOnNativeBus_WhenInitialize_ThenJointGoalIsTheActuatorsGoalPosition` (theory, `TheoryData<LateAnswerInput>`) | On the same real stack, with joint 15 at 65 °C and 0.3 % load as in the crash of 2026-12-20: when the answer to the temperature read, or to the goal position read, arrives late, `Initialize` still leaves the joint's goal at the actuator's goal position, the loop writes 10 goals, and nothing reaches the `RecordingFatalErrorHandler`. |
 
 ## Invariants
 
 - No test opens a port: every `Driver` gets a `Mock<CommunicationBus>`,
-  except in
-  `GivenActuatorStopsAnsweringOnNativeBus_WhenDriverRuns_ThenKeepsMeasuringTheOtherAndWritingGoals`,
+  except in the two `...OnNativeBus...` tests of
+  `PeriodicallyBatchedJointDriverTests`,
   and every `NativeSerialPortCommunicationBus` a `FakeDynamixelPort`.
 - No test reboots by accident. Every test that calls `Initialize` on a mock
   sets its `Ping` to return `true` and reports no hardware error (Moq's
-  default 0, or an explicit `HardwareErrorStatus` setup where a catch-all
+  default `null`, which the driver counts as 0, or an explicit
+  `HardwareErrorStatus` setup where a catch-all
   single read returns another value), except the `DriverTests` reboot tests,
-  which set the pings and status they need. The native-bus test relies on
+  which set the pings and status they need. The native-bus tests rely on
   `FakeDynamixelPort` answering every actuator it has not silenced and
   reading 0 from every register not set with `SetValue`: a non-zero
   `HardwareErrorStatus` default would make it reboot and block on the

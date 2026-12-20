@@ -150,6 +150,77 @@ public class DriverTests
         construct.Should().Throw<ArgumentOutOfRangeException>();
     }
 
+    public static TheoryData<PositionReadInput> DataFor_GivenFirstReadIsNotAnsweredWithAPosition_WhenReadPosition_ThenReturnsTheAngleOfTheNextRead()
+    {
+        return new()
+        {
+            new(Id: "goal, no answer", Register: ControlRegister.GoalPosition, FirstAnswer: null),
+            new(Id: "goal, not a position", Register: ControlRegister.GoalPosition, FirstAnswer: 0x5FF0D941),
+            new(Id: "goal, one above the highest step", Register: ControlRegister.GoalPosition, FirstAnswer: 4096),
+            new(Id: "measured, no answer", Register: ControlRegister.PresentPosition, FirstAnswer: null),
+            new(Id: "measured, not a position", Register: ControlRegister.PresentPosition, FirstAnswer: 0x5FF0D941),
+        };
+    }
+
+    [Theory]
+    [MemberData(nameof(DataFor_GivenFirstReadIsNotAnsweredWithAPosition_WhenReadPosition_ThenReturnsTheAngleOfTheNextRead))]
+    public void GivenFirstReadIsNotAnsweredWithAPosition_WhenReadPosition_ThenReturnsTheAngleOfTheNextRead(
+        PositionReadInput input)
+    {
+        // Given
+        var positionSteps = StepAngle.StepCenter + 100;
+        _communicationBusMock
+            .Setup(cb => cb.Read(_id, input.Register))
+            .Returns(new Queue<uint?>([input.FirstAnswer, positionSteps]).Dequeue);
+        Driver driver = new(_communicationBusMock.Object, _velocityLimit);
+
+        // When
+        var angle = ReadPosition(driver, input.Register);
+
+        // Then
+        angle.Should().Be(StepAngle.ToAngle(positionSteps), $"TestId: {input.Id}");
+    }
+
+    [Theory]
+    [MemberData(nameof(DataFor_GivenFirstReadIsNotAnsweredWithAPosition_WhenReadPosition_ThenReturnsTheAngleOfTheNextRead))]
+    public void GivenNoReadIsAnsweredWithAPosition_WhenReadPosition_ThenThrowsAfterThreeReads(PositionReadInput input)
+    {
+        // Given
+        _communicationBusMock.Setup(cb => cb.Read(_id, input.Register)).Returns(input.FirstAnswer);
+        Driver driver = new(_communicationBusMock.Object, _velocityLimit);
+
+        // When
+        var read = () => ReadPosition(driver, input.Register);
+
+        // Then
+        read.Should().Throw<IOException>($"TestId: {input.Id}");
+        _communicationBusMock.Verify(cb => cb.Read(_id, input.Register), Times.Exactly(3), $"TestId: {input.Id}");
+    }
+
+    Angle ReadPosition(Driver driver, ControlRegister register) =>
+        register == ControlRegister.GoalPosition ? driver.ReadAngleGoal(_id) : driver.ReadAngle(_id);
+
+    [Fact]
+    public void GivenGroupReadHoldsAValueThatIsNotAPosition_WhenReadAngles_ThenLeavesThatActuatorOut()
+    {
+        // Given
+        Id otherId = new(2);
+        var positionSteps = StepAngle.StepCenter + 100;
+        _communicationBusMock
+            .Setup(cb => cb.Read(It.IsAny<IEnumerable<Id>>(), ControlRegister.PresentPosition))
+            .Returns(new Dictionary<Id, uint> { [_id] = positionSteps, [otherId] = 0x5FF0D941 });
+        Driver driver = new(_communicationBusMock.Object, _velocityLimit);
+
+        // When
+        var anglesById = driver.ReadAngles([_id, otherId]);
+
+        // Then
+        anglesById.Should().ContainSingle();
+        anglesById[_id].Should().Be(StepAngle.ToAngle(positionSteps));
+    }
+
+    public record PositionReadInput(TestId Id, ControlRegister Register, uint? FirstAnswer);
+
     public record TestInput(
         TestId Id,
         uint DriveMode,

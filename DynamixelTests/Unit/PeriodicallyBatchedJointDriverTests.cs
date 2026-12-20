@@ -124,6 +124,62 @@ public class PeriodicallyBatchedJointDriverTests : IDisposable
         kept.Should().BeTrue("the loop should keep measuring the answering joint and writing goals");
     }
 
+    public static TheoryData<LateAnswerInput> DataFor_GivenAnswerArrivesLateOnNativeBus_WhenInitialize_ThenJointGoalIsTheActuatorsGoalPosition()
+    {
+        return new()
+        {
+            // The pre-push crash of 2026-12-20: the read of the goal position took the late answer to the temperature
+            // read for its own, and the SDK built the goal 392,973 rev from it.
+            new(Id: "temperature", LateRegister: ControlRegister.PresentTemperature),
+            // The read of the goal position itself times out, and the SDK hands back 0, which is -0.5 rev.
+            new(Id: "goal position", LateRegister: ControlRegister.GoalPosition),
+        };
+    }
+
+    /// <summary>
+    /// A status packet that arrives after its read has timed out is read by the next transfer with that actuator.
+    /// Whatever the bus then hands back for the goal position, the joint must start with the actuator's real goal,
+    /// because the loop sends the joint's goal straight back to the actuator.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(DataFor_GivenAnswerArrivesLateOnNativeBus_WhenInitialize_ThenJointGoalIsTheActuatorsGoalPosition))]
+    void GivenAnswerArrivesLateOnNativeBus_WhenInitialize_ThenJointGoalIsTheActuatorsGoalPosition(LateAnswerInput input)
+    {
+        // Given
+        // The values of the crash: joint 15 at 65 degrees Celsius under 0.3 % load.
+        JointId jointId = new(15);
+        var id = Id.FromBase(jointId);
+        var goalSteps = StepAngle.StepCenter + 100;
+        FakeDynamixelPort port = new();
+        port.SetValue(id, ControlRegister.PresentPosition, goalSteps);
+        port.SetValue(id, ControlRegister.PresentLoad, 3);
+        port.SetValue(id, ControlRegister.PresentTemperature, 65);
+        port.SetValue(id, ControlRegister.GoalPosition, goalSteps);
+        port.AnswerLate(id, input.LateRegister);
+        RecordingFatalErrorHandler fatalErrorHandler = new();
+        using PeriodicallyBatchedJointDriver driver = new(
+            new Driver(new NativeSerialPortCommunicationBus(port), _velocityLimit),
+            new JointStateCacheDictImpl(),
+            new CancellationTokenSource(),
+            _timeProvider,
+            fatalErrorHandler,
+            _updatePeriod);
+
+        // When
+        driver.Initialize(jointId, RotationDirection.Forward);
+
+        // Then
+        var goalWritesWhenInitialized = port.GroupWritesSent;
+        SpinWait.SpinUntil(
+            () => port.GroupWritesSent >= goalWritesWhenInitialized + 10 || fatalErrorHandler.Exceptions.Count > 0,
+            TimeSpan.FromSeconds(5));
+        fatalErrorHandler.Exceptions.Should().BeEmpty($"TestId: {input.Id}");
+        driver.GetState(jointId).AngleGoal.Target.Should().Be(StepAngle.ToAngle(goalSteps), $"TestId: {input.Id}");
+        port.GroupWritesSent.Should().BeGreaterThanOrEqualTo(goalWritesWhenInitialized + 10, $"TestId: {input.Id}");
+    }
+
+    public record LateAnswerInput(TestId Id, ControlRegister LateRegister);
+
     // The driver runs a periodic update loop from construction. Stop it, or it outlives the test and can fail-fast
     // the whole test host long after this test has finished.
     public void Dispose()

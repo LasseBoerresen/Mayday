@@ -45,6 +45,9 @@ public class RotationDirectionOnRobotTests(ITestOutputHelper testOutputHelper) :
         var driveMode = _communicationBus.Value.Read(Id.FromBase(jointId), ControlRegister.DriveMode);
 
         // Then
+        Assert.True(
+            driveMode is not null,
+            $"TestId: {input.Id.Value}, servo {jointId.Value} did not answer the read of its Drive Mode.");
         var directionBit = driveMode & DirectionBit;
         testOutputHelper.WriteLine(
             $"{input.Id.Value}: servo {jointId.Value}, Drive Mode {driveMode:b8}, model {modelRotationDirection}");

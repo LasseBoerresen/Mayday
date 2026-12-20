@@ -166,15 +166,14 @@ public class NativeSerialPortCommunicationBus : CommunicationBus
         }
     }
 
-    public uint Read(Id id, ControlRegister cr)
+    public uint? Read(Id id, ControlRegister cr)
     {
         lock (_lock)
         {
             var result = ReadBySize(id, cr);
 
-            CheckCommunicationResults(nameof(Read), id, cr);
-
-            return result;
+            // After a failed transfer the SDK hands back 0, which would pass for a register value.
+            return CheckCommunicationResults(nameof(Read), id, cr) ? result : null;
         }
     }
 

@@ -56,7 +56,7 @@ Read-only. File: `RotationDirectionOnRobotTests.cs`.
 
 | Test | What it checks |
 |---|---|
-| `GivenRobot_WhenReadDriveMode_ThenDirectionBitMatchesModel` (`[PhysicalRobotTheory]`, 18 rows: every `MaydayLegId.AllLegIds` x joints 1 to `MaydayLeg.JointCount`) | Reads the servo's `ControlRegister.DriveMode` and asserts bit 0 (`0` normal, `1` reverse) equals `Dynamixel.RotationDirection.FromDomain(...)` of the direction the model gives that joint. Writes each row's Drive Mode to the test output. |
+| `GivenRobot_WhenReadDriveMode_ThenDirectionBitMatchesModel` (`[PhysicalRobotTheory]`, 18 rows: every `MaydayLegId.AllLegIds` x joints 1 to `MaydayLeg.JointCount`) | Reads the servo's `ControlRegister.DriveMode` and asserts the read was answered and bit 0 (`0` normal, `1` reverse) equals `Dynamixel.RotationDirection.FromDomain(...)` of the direction the model gives that joint. Writes each row's Drive Mode to the test output. |
 
 | Helper | What it does |
 |---|---|
