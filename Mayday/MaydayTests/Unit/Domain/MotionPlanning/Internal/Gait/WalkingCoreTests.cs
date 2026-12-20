@@ -67,8 +67,10 @@ public class WalkingCoreTests
             d.MaxSpeed, d.MaxTurnRate, d.LeanShiftRate, d.LeanRotationRate, d.JointSpeedHeadroom);
     }
 
-    static Option<WalkingGoal> GoalOf(Twist twist, Transform? lean = null, TimeSpan? leanArrivesIn = null) =>
-        Some(new WalkingGoal(twist, lean ?? StandingLean, leanArrivesIn ?? TimeSpan.FromSeconds(2), Stance.DefaultStanceRadius));
+    static Option<WalkingGoal> GoalOf(
+        Twist twist, Transform? lean = null, TimeSpan? leanArrivesIn = null, Length? stanceWidth = null) =>
+        Some(new WalkingGoal(
+            twist, lean ?? StandingLean, leanArrivesIn ?? TimeSpan.FromSeconds(2), stanceWidth ?? Stance.DefaultStanceRadius));
 
     static Xyz InLegFrame(MaydayLegId legId, Xyz groundPoint, Transform lean) =>
         (Transform.FromXyz(groundPoint) - lean).Xyz.ViewedFrom(legId);
@@ -163,6 +165,67 @@ public class WalkingCoreTests
         Assert.Equal(1, results[0].Status.BodySpeedFactor);
         Assert.Equal(input.ClampedExpected, results[1].Status.TwistClamped);
         AssertTwistEqual(input.TargetExpected, results[1].State.Ramp.Target);
+    }
+
+    public record WidthInput(TestId Id, Length Goal, Length AppliedExpected, bool ClampedExpected)
+    {
+        public override string ToString() => Id;
+    }
+
+    // Default range: 0.8 to 1.15 times the default width.
+    public static TheoryData<WidthInput> DataFor_GivenGoalWidth_WhenTickingAtZeroTwist_ThenTheWidthIsClampedToTheRangeAndTheFeetStepToItsFootprints() =>
+    [
+        new(
+            "inside the range: kept",
+            Stance.DefaultStanceRadius * 0.9,
+            Stance.DefaultStanceRadius * 0.9,
+            ClampedExpected: false),
+        new(
+            "below the range: the least width",
+            Stance.DefaultStanceRadius * 0.5,
+            Parameters.StanceWidthRange.Min,
+            ClampedExpected: true),
+        new(
+            "above the range: the greatest width",
+            Stance.DefaultStanceRadius * 2,
+            Parameters.StanceWidthRange.Max,
+            ClampedExpected: true),
+    ];
+
+    [Theory]
+    [MemberData(nameof(DataFor_GivenGoalWidth_WhenTickingAtZeroTwist_ThenTheWidthIsClampedToTheRangeAndTheFeetStepToItsFootprints))]
+    public void GivenGoalWidth_WhenTickingAtZeroTwist_ThenTheWidthIsClampedToTheRangeAndTheFeetStepToItsFootprints(
+        WidthInput input)
+    {
+        // Given
+        var state = StandingAt();
+
+        // When
+        var results = TickFor(state, GoalOf(Twist.Zero, stanceWidth: input.Goal), TimeSpan.FromSeconds(10));
+
+        // Then
+        Assert.All(results, r => Assert.Equal(Some(input.AppliedExpected), r.Status.AppliedStanceWidth));
+        Assert.All(results, r => Assert.Equal(input.ClampedExpected, r.Status.WidthClamped));
+        Assert.All(MaydayLegId.AllLegIds, l =>
+        {
+            var grounded = Assert.IsType<GroundedLeg>(results.Last().State.Legs[l]);
+            var footprint = Stance.GetFootprintInGroundFrameFor(l, input.AppliedExpected);
+            Assert.True(HorizontalDistance(grounded.Position, footprint) < 1e-9, $"{l} is at its new footprint");
+        });
+    }
+
+    [Fact]
+    public void GivenStandingWithoutAGoal_WhenNext_ThenNoWidthIsApplied()
+    {
+        // Given
+        var state = StandingAt();
+
+        // When
+        var result = Next(state, None);
+
+        // Then
+        Assert.Equal(Option<Length>.None, result.Status.AppliedStanceWidth);
+        Assert.False(result.Status.WidthClamped);
     }
 
     [Fact]

@@ -20,6 +20,8 @@ tip moves sideways and up); one 50 ms tick per call.
 | Test | What it checks |
 |---|---|
 | `GivenStandingAtTheFootprintsWithoutAGoal_WhenNext_ThenIsIdleAndSendsTheTipsWhereTheyStand` | Idle, the targets are the standing tips, every leg grounded and unblocked, six lookups. |
+| `GivenStandingWithoutAGoal_WhenNext_ThenNoWidthIsApplied` | Without a goal no stance width is applied or reported clamped. |
+| `GivenGoalWidth_WhenTickingAtZeroTwist_ThenTheWidthIsClampedToTheRangeAndTheFeetStepToItsFootprints` (theory: inside, below, above the range) | A width inside `StanceWidthRange` is applied as given; one outside it is applied at the nearest end and reported clamped, every tick; after 10 s every foot stands at the applied width's footprint. |
 | `GivenGoal_WhenRampedUp_ThenTheTwistIsCappedKeepingItsDirectionAndCurvature` (theory) | A slow twist is kept; one past `MaxSpeed` or `MaxTurnRate` is scaled down as a whole, keeping its direction and curvature, and reported clamped. |
 | `GivenAFootThatCannotLiftNearItsHardRegionsEdge_WhenWalking_ThenTheBodySlowsByItsRoomAndNamesIt` | A foot held down by a swinging neighbour near its edge slows the body to a factor between 0 and 1 and is the limiting leg. |
 | `GivenTwoNeighboursAwayFromHome_WhenNext_ThenTheMoreUrgentLiftsAndTheOtherWaits` (theory) | The farther foot lifts first, on a tie the first in ring order; it swings to its footprint and its neighbour reports `Neighbour`. |

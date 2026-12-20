@@ -52,6 +52,9 @@ public static class WalkingCore
     /// </param>
     /// <remarks>
     /// <list type="bullet">
+    /// <item><b>Stance width.</b> The goal's stance width is clamped to
+    /// <see cref="WalkingParameters.StanceWidthRange"/> and sets the footprints; a change of width moves the landing
+    /// points, so the feet step to the new footprints by the lift rules below.</item>
     /// <item><b>Twist.</b> The goal's twist is scaled down to <see cref="WalkingParameters.MaxSpeed"/> and
     /// <see cref="WalkingParameters.MaxTurnRate"/>, then by the body-speed factor the last tick left, and ramped
     /// toward.</item>
@@ -81,9 +84,12 @@ public static class WalkingCore
         var tick = new Tick(
             parameters, regions, new CountingLegReach(reach), jointSpeedLimit * parameters.JointSpeedHeadroom.DecimalFractions);
 
+        // The footprints at the goal's stance width, clamped to the widths the legs have room to step at.
+        var width = goal.Map(g => ClampedWidth(g.StanceWidth, parameters.StanceWidthRange));
+        var footprints = width.Map(w => MaydayLegId.AllLegIds.ToDictionary(
+            l => l, l => Stance.GetFootprintInGroundFrameFor(l, w.Width)));
+
         // Stage 1: ramp toward the goal's twist, capped, and scaled by what the feet allowed on the last tick.
-        var footprints = goal.Map(g => MaydayLegId.AllLegIds.ToDictionary(
-            l => l, l => Stance.GetFootprintInGroundFrameFor(l, g.StanceWidth)));
         var (commanded, twistClamped) = Capped(goal.Map(g => Planar(g.Twist)).IfNone(Twist.Zero), parameters);
         var ramp = state.Ramp.Next(Scaled(commanded, state.BodySpeedFactor), dt, parameters);
         var twist = ramp.Twist;
@@ -142,11 +148,18 @@ public static class WalkingCore
                 twistClamped,
                 appliedLean,
                 leanHeld,
+                width.Map(w => w.Width),
+                width.Exists(w => w.Clamped),
                 limit.Factor,
                 limit.LimitingLeg,
                 MaydayStructureSet<LegStatus>.FromLegDict(legStatuses),
                 tick.Reach.Lookups));
     }
+
+    static (Length Width, bool Clamped) ClampedWidth(Length width, (Length Min, Length Max) range) =>
+        width < range.Min ? (range.Min, true)
+        : width > range.Max ? (range.Max, true)
+        : (width, false);
 
     // Stages 4 to 6 for these steps: re-aim the swings in the air, and lift the legs that want to, most urgent
     // first, while the checks allow. Updates legs and blocked in place.

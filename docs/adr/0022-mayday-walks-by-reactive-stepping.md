@@ -36,7 +36,7 @@ A reactive gait needs no tuning per speed and degrades gracefully: what a leg ca
 
 - Benefits: Mayday can walk at a commanded twist and turn in place; the feet return home at zero twist; the status explains every tick; the walking properties are guarded by hardware-free tests.
 - Costs: the planner sends tips every 50 ms while not idle, so a robot that only leans keeps the planner busy; working out the leg regions takes seconds when the planner starts; sway's wake-up takes 3 s instead of 2 s.
-- Limitations: until Step 7, the stance width is used as given. Walking is verified on echo joints, not yet on the robot (Step 8).
+- Limitations: walking is verified on echo joints, not yet on the robot (Step 8).
 
 ## Related Components
 

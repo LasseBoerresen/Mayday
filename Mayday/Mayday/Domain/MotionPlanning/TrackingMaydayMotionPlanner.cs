@@ -20,6 +20,9 @@ namespace Mayday.Domain.MotionPlanning;
 /// <remarks>
 /// <list type="bullet">
 /// <item>Goals set through <see cref="Goal"/> have their lean clamped to the planner's <see cref="ReachBudget"/>.</item>
+/// <item>A goal's stance width outside <see cref="WalkingParameters.StanceWidthRange"/> is walked at the nearest end of
+/// it, and <see cref="Status"/> says so. A change of width moves the footprints, and the feet step to them a few at a
+/// time, standing or walking.</item>
 /// <item>A goal's twist that is not renewed within the goal timeout is replaced by zero, so the body stops and the
 /// feet settle home; its lean and stance width are kept.</item>
 /// <item>When a goal is set on an idle planner, the planner first waits for the legs' commanded goals to arrive, then
@@ -213,6 +216,8 @@ public class TrackingMaydayMotionPlanner
                 AppliedLean: result.Status.AppliedLean,
                 LeanHeld: result.Status.LeanHeld,
                 CommandedStanceWidth: _goal.Map(g => g.Target.StanceRadius),
+                AppliedStanceWidth: result.Status.AppliedStanceWidth,
+                WidthClamped: result.Status.WidthClamped,
                 BodySpeedFactor: result.Status.BodySpeedFactor,
                 LimitedBy: result.Status.LimitingLeg.IsSome ? MaydayPlannerStatus.Limit.Reach : MaydayPlannerStatus.Limit.None,
                 LimitingLeg: result.Status.LimitingLeg,
