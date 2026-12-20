@@ -101,7 +101,8 @@ public class TrackingMaydayMotionPlanner
     /// rotation and shift scaled down along the same axis and direction, keeping its times, twist and stance radius,
     /// so the value read back may differ from the value set. A goal within budget reads back as the same instance.
     /// Setting a goal records when it was set, for the goal timeout, replaces <see cref="Plan"/> with one that holds
-    /// it, clears <see cref="MaydayPlannerStatus.IsIdle"/> at once, and writes a line to the console when the goal was
+    /// it, clears <see cref="MaydayPlannerStatus.IsIdle"/> at once, clears <see cref="MaydayPlannerStatus.AppliedLean"/>
+    /// if the planner has not taken over, as it takes over afresh, and writes a line to the console when the goal was
     /// clamped; setting <c>None</c> clears the goal and the plan, and the planner turns idle at once if it has not
     /// taken over yet, or else once the feet are down and the body at rest.
     /// </summary>
@@ -120,7 +121,11 @@ public class TrackingMaydayMotionPlanner
                 _goalSetAt = _timeProvider.GetUtcNow();
                 Plan = _goal.Map(MotionPlan<Motion> (tg) => new LinearStepsMotionPlan<Motion>([tg]));
                 if (_goal.IsSome)
-                    _status = _status with { IsIdle = false };
+                    _status = _status with
+                    {
+                        IsIdle = false,
+                        AppliedLean = _walking is null ? Option<Transform>.None : _status.AppliedLean,
+                    };
                 else if (_walking is null)
                     _status = _status with { IsIdle = true, IsSeeding = false };
             }

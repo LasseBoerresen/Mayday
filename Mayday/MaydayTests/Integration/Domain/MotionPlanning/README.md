@@ -65,6 +65,7 @@ under a `FakeTimeProvider`. File: `TrackingMaydayMotionPlannerTests.cs`.
 | `GivenGoal_WhenSetGoalToNone_ThenNoGoalAndNoPlan` | Setting `None` clears goal and plan. |
 | `GivenNewPlanner_WhenReadStatus_ThenIsIdle` | Idle, with no leg statuses, before the first tick. |
 | `GivenIdlePlanner_WhenSetGoal_ThenStatusIsNotIdleAtOnce` | Setting a goal clears `IsIdle` before any tick. |
+| `GivenPlannerThatTurnedIdleAfterStanding_WhenSetGoal_ThenHasNoAppliedLeanUntilItTakesOverAgain` | After standing, clearing the goal and ticking until idle, the status still holds the last applied lean; setting a new goal clears it before any tick, and the next tick, which takes over again, reports one. |
 | `GivenLegsStillOnTheirWay_WhenTick_ThenSendsNothingAndReportsSeedingUntilTheyArrive` | While the legs' commanded goals have not arrived, a tick sends nothing and reports `IsSeeding`; once they have, it sends one set of tips. |
 | `GivenFeetAtTheirFootprints_WhenTickStandingStill_ThenStatusReportsTheGoalAndEveryLegGrounded` | After one tick standing still, the status holds the commanded twist and stance width, an applied lean, a tick duration, and every leg grounded with no swing progress and travel left. |
 | `GivenFeetStandingOutsideTheirHardRegions_WhenTick_ThenSendsThemAnywayAndFlagsThem` | With every tip at `StandingWide`, outside its hard region, a tick still sends the tips where they are and flags every leg `OutsideHardRegion`, blocked by `SwingReach`. |
