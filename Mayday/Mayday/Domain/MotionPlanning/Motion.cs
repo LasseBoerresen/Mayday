@@ -12,9 +12,11 @@ namespace Mayday.Domain.MotionPlanning;
 /// </param>
 public record Motion(Twist Twist, Transform Lean, Length StanceRadius)
 {
+    // 0.12 m up (MAY-167): at the narrow default stance, a lower body bends the femurs toward the body, into the edge
+    // of the legs' hard regions, and puts a longer lever on the tibias. At 0.11 m or 0.13 m some walking tests fail.
     public static Motion StandingStill => 
         new(    
             Twist: Twist.Zero,
-            Lean: Transform.Zero with { Xyz = Xyz.Zero with { Z = Length.FromMeters(0.08) } },
+            Lean: Transform.Zero with { Xyz = Xyz.Zero with { Z = Length.FromMeters(0.12) } },
             StanceRadius: Stance.DefaultStanceRadius);
 }

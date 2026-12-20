@@ -31,10 +31,10 @@ public class StepRoomTests(ITestOutputHelper output)
     static readonly Length LeastRoomAtFootprint =
         WalkingParameters.Default.MinimumStep / 2 + WalkingParameters.Default.SoftRegionMargin + LegRegions.CellSize;
 
-    // The widths measured, as shares of the default width, and the share between two measured widths.
-    const double NarrowestMeasured = 0.8;
-    const double WidestMeasured = 1.2;
-    const double WidthIncrement = 0.05;
+    // The widths measured and the length between two measured widths, which also lands on the default width.
+    static readonly Length NarrowestMeasured = Length.FromMeters(0.19);
+    static readonly Length WidestMeasured = Length.FromMeters(0.34);
+    static readonly Length WidthIncrement = Length.FromMeters(0.005);
 
     // How finely the room at a footprint is measured: rays this many to a revolution, marched in coarse steps, then
     // in fine steps.
@@ -98,11 +98,15 @@ public class StepRoomTests(ITestOutputHelper output)
         var range = WalkingParameters.Default.StanceWidthRange;
 
         // When
-        var rooms = new Dictionary<Length, Dictionary<MaydayLegId, Length>>();
-        Dictionary<MaydayLegId, Length> RoomAt(Length width) =>
-            rooms.TryGetValue(width, out var room) ? room : rooms[width] = RoomAtFootprints(width, groundBelowThorax);
-        var measured = WidthsBetween(
-                Stance.DefaultStanceRadius * NarrowestMeasured, Stance.DefaultStanceRadius * WidestMeasured)
+        // Keyed by the width in whole micrometres, so a width in the range is measured once with the one it lands on.
+        var rooms = new Dictionary<long, Dictionary<MaydayLegId, Length>>();
+        Dictionary<MaydayLegId, Length> RoomAt(Length width)
+        {
+            var key = (long)Math.Round(width.Micrometers);
+            return rooms.TryGetValue(key, out var room) ? room : rooms[key] = RoomAtFootprints(width, groundBelowThorax);
+        }
+
+        var measured = WidthsBetween(NarrowestMeasured, WidestMeasured)
             .Select(w => (Width: w, Room: RoomAt(w)))
             .ToList();
         var inRange = WidthsBetween(range.Min, range.Max)
@@ -121,12 +125,11 @@ public class StepRoomTests(ITestOutputHelper output)
                 ", ", cramped.Select(c => $"{c.Leg} at {c.Width.Centimeters:F2} cm {c.Value.Centimeters:F2} cm")));
     }
 
-    // The widths from the least to the greatest, a share of the default width apart, the greatest included.
+    // The widths from the least to the greatest, an increment apart, the greatest included.
     static List<Length> WidthsBetween(Length least, Length greatest)
     {
-        var increment = Stance.DefaultStanceRadius * WidthIncrement;
-        var count = (int)Math.Floor((greatest - least) / increment + 1e-9);
-        var widths = Enumerable.Range(0, count + 1).Select(k => least + k * increment).ToList();
+        var count = (int)Math.Floor((greatest - least) / WidthIncrement + 1e-9);
+        var widths = Enumerable.Range(0, count + 1).Select(k => least + k * WidthIncrement).ToList();
         if (greatest - widths[^1] > Length.FromMicrometers(1))
             widths.Add(greatest);
         return widths;

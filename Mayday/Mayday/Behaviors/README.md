@@ -67,15 +67,20 @@ FatalErrorHandler fatalErrorHandler)`.
    foot over the floor:
    - `Sitting` (2 s), the belly on the floor;
    - every tip through the air to 0.030 m below the coxa mounts, over its
-     footprint under `Motion.StandingStill` (2 s);
-   - the standing goal, set again every 50 ms until the planner takes over
-     (its first tick waits about 12 s for the legs' regions) and arriving 4 s
-     after that; the planner raises the body over grounded feet that stay put.
+     footprint at the rise width, 0.25 m (`StandUpSitDown.RiseStanceRadius`)
+     (2 s);
+   - the standing goal at the rise width, set again every 50 ms until the
+     planner takes over (its first tick waits about 12 s for the legs'
+     regions) and arriving 4 s after that; the planner raises the body over
+     grounded feet that stay put;
+   - the standing goal, `Motion.StandingStill`; the planner steps the feet in
+     to their footprints at the default width.
 
-   It returns once the planner holds the standing lean, with the standing goal
-   still set. A stop or a cancellation of `ct` ends the stand-up where it is,
-   clears its goal, and `Start()` returns without setting a sway goal. A
-   `TimeoutException` (the planner did not take over or rise within a minute)
+   It returns once the planner holds the standing lean on feet at their
+   footprints, with the standing goal still set. A stop or a cancellation of
+   `ct` ends the stand-up where it is, clears its goal, and `Start()` returns
+   without setting a sway goal. A `TimeoutException` (the planner did not take
+   over or rise within a minute, or the feet did not step home within 15 s)
    propagates out of `Start()`.
 3. Returns if a stop was requested as the stand-up ended.
 4. Runs a `PeriodicScheduler` (built with `timeProvider` and
@@ -102,10 +107,12 @@ renewal passes it the clock's time and the planner's dead-reckoned
 
 - **Every 5 s** (`SwayGoals.Period`) it draws a new target: a lean uniform
   over all leans within the budget (`SwayStep.RandomTarget`), so most use more
-  than 0.8 of it (up to 3.1 cm of shift or 0.033 rev of rotation alone); a
+  than 0.8 of it (up to 0.016 m of shift or 0.025 rev of rotation alone); a
   body pose within 3 cm and 0.02 rev of where the sway started
   (`SwayStep.RandomBodyPose`); and a stance width within 5% of the default
-  (`SwayStep.RandomStanceRadius`). The goal arrives 5 s after the target is
+  (`SwayStep.RandomStanceRadius`), which the planner clamps at the stance
+  width range's 0.21 m, so the stance widens by up to about 0.011 m but
+  narrows by at most 0.005 m. The goal arrives 5 s after the target is
   drawn, when the next one is, so each lean takes the whole period. Each new
   target writes `Goal lean: <xyz>, rotation <angle> rev; body: <xyz>, turn
   <angle> rev; stance width <width> cm` to the console.
@@ -267,10 +274,10 @@ command the legs directly, with `SetPosture` and `MoveTipPositions`.
   while the planner has no goal and the belly carries the body; from the
   standing goal on it changes only `motionPlanner.Goal`. No loaded foot slides:
   the feet move only through the air, and the planner raises the body over
-  grounded feet (on the echo structure they move at most 0.0014 m sideways
+  grounded feet (on the echo structure they move at most 0.0020 m sideways
   while it rises).
-- Sway goals stay within the measured reach budget (R0 = 0.033 rev,
-  T0 = 3.1 cm), around its centre, `Motion.StandingStill`'s lean: each goal is
+- Sway goals stay within the measured reach budget (R0 = 0.025 rev,
+  T0 = 0.016 m), around its centre, `Motion.StandingStill`'s lean: each goal is
   a fresh target drawn within it, so goals never drift. The planner's clamp,
   which would write a console line, is a safety net the sway does not rely on;
   the echo twin below checks that it keeps every goal.
