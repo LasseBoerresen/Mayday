@@ -9,6 +9,7 @@ using RobotDomain.Time;
 using TestSupport;
 using UnitsNet;
 using Xunit;
+using static LanguageExt.Prelude;
 using Length = UnitsNet.Length;
 using MaydayTestObjectMother = MaydayTests.Integration.Domain.Base.TestObjectMother;
 
@@ -117,6 +118,38 @@ public class SwayBehaviorControllerTests
 
         // Ends the planner's loop.
         await cts.CancelAsync();
+    }
+
+    [Fact]
+    public async Task GivenAPreviousGoal_WhenSwaySetsTheNextGoal_ThenItKeepsThePreviousGoalsStanceWidth()
+    {
+        // Given
+        using CancellationTokenSource cts = new();
+        var previous = Motion.StandingStill with { StanceRadius = Stance.DefaultStanceRadius * 0.9 };
+        var planner = new Mock<MaydayMotionPlanner>();
+        planner.Setup(p => p.Goal).Returns(Some(Timed<Motion>.Passed(previous)));
+        planner.Setup(p => p.Status).Returns(MaydayPlannerStatus.Idle);
+        var next = new TaskCompletionSource<Motion>(TaskCreationOptions.RunContinuationsAsynchronously);
+        planner.SetupSet(p => p.Goal = It.IsAny<Option<Timed<Motion>>>())
+            .Callback<Option<Timed<Motion>>>(g => g.IfSome(t => next.TrySetResult(t.Target)));
+        var controller = new SwayBehaviorController(
+            planner.Object,
+            Mock.Of<MaydayDirectMotionCommander>(),
+            cts.Token,
+            TimeProvider.System,
+            new RecordingFatalErrorHandler());
+
+        // When
+        var startTask = Task.Run(controller.Start);
+        var goal = await next.Task.WaitAsync(MaxWait);
+
+        // Then
+        Assert.Equal(previous.StanceRadius, goal.StanceRadius);
+
+        // Ends the sway loop.
+        await controller.StopAsync(CancellationToken.None);
+        await cts.CancelAsync();
+        await startTask.WaitAsync(MaxWait);
     }
 
     [Fact]
