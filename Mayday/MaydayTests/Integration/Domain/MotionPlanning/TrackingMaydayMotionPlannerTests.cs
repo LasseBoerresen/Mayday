@@ -199,6 +199,38 @@ public class TrackingMaydayMotionPlannerTests
     }
 
     [Fact]
+    public void GivenPlannerThatTurnedIdleAfterStanding_WhenSetGoal_ThenHasNoAppliedLeanUntilItTakesOverAgain()
+    {
+        // Given
+        FakeTimeProvider clock = new();
+        var structure = MaydayTestObjectMother.CreateEchoStructureWithDefaultMap();
+        MaydayTestObjectMother.StandAtFootprints(structure, Motion.StandingStill);
+        var planner = MaydayTestObjectMother.CreatePlannerWithDefaultMap(structure, clock);
+        planner.Goal = Timed<Motion>.Passed(Motion.StandingStill);
+        clock.Advance(TrackingMaydayMotionPlanner.Tick);
+        planner.TickOnce();
+        planner.Goal = Option<Timed<Motion>>.None;
+        for (var tick = 0; tick < 20 && !planner.Status.IsIdle; tick++)
+        {
+            clock.Advance(TrackingMaydayMotionPlanner.Tick);
+            planner.TickOnce();
+        }
+
+        Assert.True(planner.Status.IsIdle, "The planner did not turn idle.");
+        Assert.True(planner.Status.AppliedLean.IsSome);
+
+        // When
+        planner.Goal = Timed<Motion>.Passed(Motion.StandingStill);
+        var leanBeforeTakingOver = planner.Status.AppliedLean;
+        clock.Advance(TrackingMaydayMotionPlanner.Tick);
+        planner.TickOnce();
+
+        // Then
+        Assert.True(leanBeforeTakingOver.IsNone, "The lean of the last walk is still reported.");
+        Assert.True(planner.Status.AppliedLean.IsSome, "No lean once the planner took over again.");
+    }
+
+    [Fact]
     public void GivenFeetStandingOutsideTheirHardRegions_WhenTick_ThenSendsThemAnywayAndFlagsThem()
     {
         // Given

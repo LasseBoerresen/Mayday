@@ -26,7 +26,10 @@ namespace Mayday.Domain.MotionPlanning;
 /// </param>
 /// <param name="TimedOut">The goal was not renewed in time, so a twist other than zero was replaced by zero.</param>
 /// <param name="CommandedLean">The goal's lean, after the reach clamp; none without a goal.</param>
-/// <param name="AppliedLean">The lean sent this tick; none before the first tick.</param>
+/// <param name="AppliedLean">
+/// The lean sent this tick; none until the planner takes over, and again from when a goal is set on a planner that
+/// turned idle until it takes over afresh.
+/// </param>
 /// <param name="LeanHeld">
 /// The lean was held this tick, short of its goal, because a further step would have left a foot out of reach or no
 /// leg room to lift.
