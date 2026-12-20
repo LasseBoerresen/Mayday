@@ -834,6 +834,10 @@ needs no rule of its own:
         with the room, and a step of at least the minimum still fits.
     *   **Clamp.** A goal width outside the range is clamped to it, and the
         status says so.
+    *   **Measured** (Step 7, 2026-12-20, the 1/128 m map): every width from
+        0.8 to 1.15 times the default keeps the room, the least being the
+        front and back legs' 3.80 cm at 0.8 times; at 1.2 times the centre
+        legs have only 3.25 cm. So the range is 21.40 to 30.77 cm.
 *   **Reach budget.** `ReachBudget.Measured` holds at the default width
     with all feet on their footprints only. At other widths, or with feet
     away from home, stage 8's check holds the lean where needed, and the
@@ -963,7 +967,7 @@ named in this document.
 
 | Member | Type | Default | Meaning |
 |---|---|---|---|
-| `StanceWidthRange` | `(Length Min, Length Max)` | measured (Step 7) | Stance widths allowed. |
+| `StanceWidthRange` | `(Length Min, Length Max)` | 0.8 to 1.15 times the default (21.40 to 30.77 cm), measured in Step 7 | Stance widths allowed. |
 | `LiftHeight` | `Length` | 3 cm | Swing peak height. |
 | `VHalf` | `Speed` | 3 cm/s | Drift speed at which the step-length curve gives half of `L_max`. |
 | `MinimumStep` | `Length` | 2 cm | Shortest step while drifting; twice the map's accuracy. |
@@ -1300,7 +1304,7 @@ gate run and review.
 | [5b](#step-5b-commanded-tip-positions-and-lookups) | Commanded tip positions and lookups | Medium |
 | [5c](#step-5c-the-tracking-planner-steps) | The tracking planner steps | High (feet leave their footprints) |
 | [6](#step-6-the-full-lift-checks-and-limits) | The full lift checks and limits | High (the gait's rules) |
-| [7](#step-7-stance-width-by-stepping) | Stance width by stepping | Medium |
+| [7](#step-7-stance-width-by-stepping) | Stance width by stepping | High (changes how the robot walks) |
 | [8](#step-8-manual-walking-test) | Manual walking test | Medium |
 
 Step 5 is three pull requests (owner, 2026-12-17). Paths are from the
@@ -1498,6 +1502,28 @@ As built (2026-12-19):
 | `Mayday/Mayday/Domain/MotionPlanning/README.md`, `Mayday/MaydayTests/Unit/Domain/MotionPlanning/README.md`, `Mayday/MaydayTests/Integration/Domain/MotionPlanning/README.md` | The rules and their tests. | Behavior change. |
 
 ### Step 7: Stance width by stepping
+
+As built (2026-12-20):
+
+*   **Range.** On the 1/128 m posture map the widths from 0.8 to 1.15 times
+    the default leave each leg at least 3.56 cm of room at its footprint, so
+    `StanceWidthRange` is that span; the front and back legs at 0.8 times are
+    closest, at 3.80 cm, and at 1.2 times the centre legs have only 3.25 cm.
+    The room is not a disc's radius on a grid: `StepRoomTests` marches rays
+    every 1/360 rev from the footprint to the last covered point, within
+    0.5 mm, since the 5 mm grid's nearest uncovered point overstated the room
+    by up to 0.45 cm and made 1.2 times look safe. It prints the room per
+    width and the widest run around the default that holds, and asserts every
+    width in the range. `Stance.DefaultStanceRadius` times 0.8 and 1.15 gives
+    the range, so the test's widths fall exactly on its ends. The range is
+    validated: its least width above zero and at most its greatest.
+*   **Clamp and status.** `WalkingCore` clamps the goal's width before it
+    sets the footprints. `CoreStatus` and `MaydayPlannerStatus` gain
+    `AppliedStanceWidth` (`Option<Length>`, `None` without a goal, as the
+    commanded values are) and `WidthClamped`.
+*   **Echo.** On the 1/128 m map with the Step 6 limits, a change of width
+    standing settles within 8 s, and walking forward at 5 cm/s through both
+    ends of the range keeps P1–P7 and P13.
 
 | File | Change | Why |
 |---|---|---|
