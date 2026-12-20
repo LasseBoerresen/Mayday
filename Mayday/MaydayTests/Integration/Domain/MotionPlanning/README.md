@@ -10,11 +10,13 @@ to a reach budget, seeds, times out and reports its status, walks the planner
 on echo joints and checks the properties every walk keeps, checks that the direct motion commanders pass posture and
 tip commands on and that the learning one moves tips with its network's
 postures, stands an echo robot up and sits it down without moving a loaded
-foot sideways, and tilts and turns the body on the robot and on echo
+foot sideways, tilts and turns the body on the robot and on echo, and walks
+the robot at a commanded twist and changes its stance width, on the robot and
+on echo
 (namespace `MaydayTests.Integration.Domain.MotionPlanning`). The sweeps compute
 each leg's tip target with `Stance` and ask whether it lies in the leg's hard
 region of `LegRegions` (the reach sweep) or whether the leg's posture map
-covers it (the echo twins); no joint moves. Three manual tests move the real Mayday and ask the
+covers it (the echo twins); no joint moves. Four manual tests move the real Mayday and ask the
 person watching what they saw.
 
 ## Interface
@@ -115,6 +117,7 @@ settling), P11 (idle after the goal is cleared), P12 (the goal timeout), P13
 | `GivenStandingRobot_WhenTheWidthChangesToEachEndOfTheRange_ThenTheFeetStepToItsFootprintsAndEveryPropertyHolds` | CUJ 8 standing: widened to the greatest width of `StanceWidthRange`, then narrowed to the least, 8 s each: every per-tick property, the feet home at each width's footprints (P10), and no clamp reported. |
 | `GivenWalkingRobot_WhenTheWidthChangesMidWalk_ThenEveryPropertyHoldsAndTheFeetSettleOnTheNewFootprints` | CUJ 8 walking: 5 s forward at 5 cm/s, then 10 s at the least width and 10 s at the greatest, then settling at the greatest: every per-tick property, and the feet home at the greatest width's footprints. |
 | `GivenStandingRobot_WhenTheGoalsWidthIsOutsideTheRange_ThenItIsClampedReportedAndTheFeetStepToTheNearestEnd` | A width 1.5 times the greatest: every tick reports it commanded, clamped and applied at the greatest width; every per-tick property, and the feet home there. |
+| `GivenSittingRobot_WhenWalkingTheManualWalkingSequence_ThenEveryPropertyHoldsAndEachMoveGoesItsExpectedWay` | The echo twin of `WalkingManualTests`: the stand-up, then each move of `WalkingSequence` held for 10 s and settled for 8 s. Every per-tick property; after each move's settling, the feet home at its stance width (P10), and its pose change within 10% of the expected move and turn (at least 0.001 m and 0.001 rev, for a move expected not to move or turn). Prints each move's change. |
 
 ### `StandUpSitDownTests`
 
@@ -181,7 +184,7 @@ the same angles to 0, then the same in the negative direction. File:
 | `GivenStandingRobot_WhenPitchingStepByStep_ThenBodyPitchesBothWays` (`[ManualRobotFact]`) | Pitching about Y: the front dipped for positive angles and rose for negative ones. |
 | `GivenStandingRobot_WhenYawingStepByStep_ThenBodyTurnsBothWays` (`[ManualRobotFact]`) | Yawing about Z: the body turned left (anticlockwise seen from above) for positive angles and right for negative ones. |
 
-Each manual test starts the planner's tracking and stands Mayday up through
+Each lean manual test starts the planner's tracking and stands Mayday up through
 `StandUpSitDown`, as sway does: every foot through the air over its footprint,
 then the planner raises the body over feet that stay put, after first working
 out where each leg can reach (about 12 s, once per process). It then asks the
@@ -196,6 +199,18 @@ as it starts (`Standing up. …`, `Rolling to +0.01 rev.`, …,
 
 `AxisInput(Id, Axis)` is the twin's theory row.
 
+### `WalkingManualTests`
+
+Walks the real Mayday at a commanded twist through `TrackingMaydayMotionPlanner`
+(MAY-121 Step 8, CUJ 6), through the moves of `WalkingSequence`: forward,
+backward and to the left at 0.03 m/s and turning left in place at 0.02 rev/s,
+10 s each, then stepping out to 1.2 times the default stance width and back. Its echo
+twin is in `WalkingPropertyTests`. File: `WalkingManualTests.cs`.
+
+| Test | What it checks |
+|---|---|
+| `GivenStandingRobot_WhenWalkingEachWayAndChangingTheStanceWidth_ThenItMovesAsCommanded` (`[ManualRobotFact]`) | Stands up through `StandUpSitDown` as the lean manual tests do, and asks the human to confirm Mayday stands still and level, at the standing height, with 0.5 m of clear floor around it. Then for each move it sets the move's goal again every 0.2 s for 10 s, then the standing-still goal at the move's width for 8 s, tells the human the pose change the planner reckons, and asks whether Mayday went the expected way, about the expected distance (0.300 m) or angle (0.200 rev) within 30%, or to the new width without the body moving, without falling, dragging a foot or putting a foot under its body. It sits down through `StandUpSitDown`, also after a failure: the feet step to the rise width, then the body lowers and the belly lands. |
+
 Helper: [Base](./Base/README.md).
 
 ## Invariants
@@ -208,7 +223,8 @@ Helper: [Base](./Base/README.md).
 - Sampling is not proof: a lean between samples can still leave a hard region.
 - The echo twins and the walking tests call `TickOnce` themselves: the
   planner's periodic scheduler cannot be stepped under fake time. The lean
-  twins share the step sequence with the manual tests, so a change to one
+  twins share the step sequence with the manual tests, and the walking twin
+  shares `WalkingSequence` with the walking manual test, so a change to one
   changes both.
 - The manual tests skip unless both `MAYDAY_ROBOT_IS_CLEAR_TO_MOVE` and
   `MAYDAY_HUMAN_IS_PRESENT` are `True` (`TestConfiguration`). They are not
@@ -244,17 +260,18 @@ Helper: [Base](./Base/README.md).
 - The manual tests open the FTDI adapter and serial port, initialize all 18
   joints, start the joint loop and the planner's tracking loop, and move the
   robot: standing up through `StandUpSitDown` (about 8 s), 12 steps of 1 s
-  each, then sitting down (about 10 s), about half a minute per axis plus the
-  answers. The first test in a process waits about 12 s more while the planner
-  works out where each leg can reach. The planner logs a console line for any
-  clamped goal. Each question opens a PowerShell prompt window (`ConsoleWindowHumanPrompt`, Windows only,
+  each, then sitting down (about 10 s), about half a minute per axis for the
+  lean tests; the walking test walks six moves of 18 s each, about three minutes
+  with the questions. The first test in a process waits about 12 s more while
+  the planner works out where each leg can reach. The planner logs a console
+  line for any clamped goal. Each question opens a PowerShell prompt window (`ConsoleWindowHumanPrompt`, Windows only,
   10 minute timeout).
 
 ## Verification
 
 - Run: `dotnet test Mayday\MaydayTests\MaydayTests.csproj --filter "FullyQualifiedName~MaydayTests.Integration.Domain.MotionPlanning" --logger "console;verbosity=detailed"`.
   Together the reach sweeps take about 2 s, the step-room test about 3 s, the
-  walking tests about 25 s, the stand-up and sit-down tests about 45 s on the
+  walking tests about 40 s, the stand-up and sit-down tests about 45 s on the
   real clock. This includes the `Tier=Manual` tests,
   which move the robot and need a person at it: run them only after the
   operator confirms the robot, port and conditions.

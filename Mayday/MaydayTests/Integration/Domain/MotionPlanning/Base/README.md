@@ -47,6 +47,19 @@ File: `WalkingGoalRenewer.cs`.
 | `WalkFor(motion, duration, afterTick)` | Ticks for `duration`, setting `motion` as the goal, arriving one tick later, before every tick, well within the goal timeout; calls `afterTick` after each tick. |
 | `TickFor(duration, afterTick)` | Ticks for `duration` without touching the goal. |
 
+### `WalkingSequence`
+
+The moves of the manual walking test and its echo twin, shared so a change to
+one changes both. Static class; each move is a `WalkingMove`. File:
+`WalkingSequence.cs`.
+
+| Member | What it does |
+|---|---|
+| `Moves` | From standing still at the default width: forward, backward and to the left at 0.03 m/s, turning left in place at 0.02 rev/s, then 1.2 times the default stance width and back to the default, in that order. |
+| `MoveDuration` | 10 s: how long each move holds its goal, long enough for the person watching to follow the gait. |
+| `SettleDuration` | 8 s: how long the body then stands still at the move's width. |
+| `WalkingMove(Id, Motion, ExpectedChange, Description)` | A move's goal, its expected pose change by the end of its settling relative to where it began (nominally the twist times `MoveDuration`: the ramp down returns what the ramp up lost; zero for a width change). The body-speed limit slows the body while a foot nears the edge of its reach, so at the 0.215 m stance the walks go 4 to 10% short of it on echo, and what the body does, in words. `Settled` is standing still at its width. |
+
 ## Invariants
 
 - `ReachSweep` moves no joint, so its answer does not depend on where the legs
