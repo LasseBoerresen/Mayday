@@ -18,9 +18,9 @@ namespace MaydayTests.Unit.Domain.MotionPlanning.Internal.Gait;
 [TestSubject(typeof(WalkingCore))]
 public class WalkingCoreTests
 {
-    static readonly WalkingParameters Parameters = WalkingParameters.Default;
+    static readonly WalkingParameters Parameters = GaitReach.Parameters;
     static readonly TimeSpan Dt = WalkingCore.SampleInterval;
-    static readonly Transform StandingLean = Motion.StandingStill.Lean;
+    static readonly Transform StandingLean = GaitReach.StandingLean;
 
     // Every leg reaches a box in its own frame that holds its footprint with room to step (comment on GaitReach).
     static readonly GaitReach Reach = new();
@@ -30,7 +30,7 @@ public class WalkingCoreTests
     static readonly RotationalSpeed FastJoints = RotationalSpeed.FromRevolutionsPerSecond(10);
 
     static readonly Dictionary<MaydayLegId, Xyz> Footprints = MaydayLegId.AllLegIds.ToDictionary(
-        l => l, l => Stance.GetFootprintInGroundFrameFor(l, Stance.DefaultStanceRadius));
+        l => l, l => Stance.GetFootprintInGroundFrameFor(l, GaitReach.StanceWidth));
 
     static Twist Forward(double centimetersPerSecond) =>
         new(new XyzSpeed(Speed.FromCentimetersPerSecond(centimetersPerSecond), Speed.Zero, Speed.Zero), RpySpeed.Zero);
@@ -57,20 +57,10 @@ public class WalkingCoreTests
         Assert.Equal(expected.Rpy.Y.RadiansPerSecond, actual.Rpy.Y.RadiansPerSecond, 1e-9);
     }
 
-    static WalkingParameters WithStabilityMargin(Length margin)
-    {
-        var d = WalkingParameters.Default;
-        return new WalkingParameters(
-            d.StanceWidthRange, d.LiftHeight, d.VHalf, d.MinimumStep, d.MaxStepLength, d.SettleTolerance, d.SwingToDriftRatio,
-            d.SettleSpeed, d.MinSwingDuration, d.MaxSwingDuration, d.MaxLegsInAir, margin, d.CenterOfMassOffset,
-            d.SoftRegionMargin, d.AverageLinearAcceleration, d.AverageAngularAcceleration, d.MinRampDuration,
-            d.MaxSpeed, d.MaxTurnRate, d.LeanShiftRate, d.LeanRotationRate, d.JointSpeedHeadroom);
-    }
-
     static Option<WalkingGoal> GoalOf(
         Twist twist, Transform? lean = null, TimeSpan? leanArrivesIn = null, Length? stanceWidth = null) =>
         Some(new WalkingGoal(
-            twist, lean ?? StandingLean, leanArrivesIn ?? TimeSpan.FromSeconds(2), stanceWidth ?? Stance.DefaultStanceRadius));
+            twist, lean ?? StandingLean, leanArrivesIn ?? TimeSpan.FromSeconds(2), stanceWidth ?? GaitReach.StanceWidth));
 
     static Xyz InLegFrame(MaydayLegId legId, Xyz groundPoint, Transform lean) =>
         (Transform.FromXyz(groundPoint) - lean).Xyz.ViewedFrom(legId);
@@ -127,7 +117,7 @@ public class WalkingCoreTests
         Assert.True(result.Status.IsIdle);
         Assert.All(MaydayLegId.AllLegIds, l =>
         {
-            var expected = Stance.GetTipPositionInThoraxFrameFor(l, Motion.StandingStill);
+            var expected = Stance.GetTipPositionInThoraxFrameFor(l, new Motion(Twist.Zero, StandingLean, GaitReach.StanceWidth));
             Assert.True((result.ThoraxFrameTargets[l] - expected).Length.Meters < 1e-9, $"{l} target");
             Assert.Equal(new GroundedLeg(Footprints[l], state.Legs[l].LastCommandedPosture), result.State.Legs[l]);
             Assert.Equal(new LegStatus(Phase.Grounded, Footprints[l], LegRegions.TravelLimit, 0, Block.None, false), result.Status.Legs[l]);
@@ -172,22 +162,22 @@ public class WalkingCoreTests
         public override string ToString() => Id;
     }
 
-    // Default range: 0.8 to 1.15 times the default width.
+    // GaitReach's range: 0.8 to 1.15 times its width.
     public static TheoryData<WidthInput> DataFor_GivenGoalWidth_WhenTickingAtZeroTwist_ThenTheWidthIsClampedToTheRangeAndTheFeetStepToItsFootprints() =>
     [
         new(
             "inside the range: kept",
-            Stance.DefaultStanceRadius * 0.9,
-            Stance.DefaultStanceRadius * 0.9,
+            GaitReach.StanceWidth * 0.9,
+            GaitReach.StanceWidth * 0.9,
             ClampedExpected: false),
         new(
             "below the range: the least width",
-            Stance.DefaultStanceRadius * 0.5,
+            GaitReach.StanceWidth * 0.5,
             Parameters.StanceWidthRange.Min,
             ClampedExpected: true),
         new(
             "above the range: the greatest width",
-            Stance.DefaultStanceRadius * 2,
+            GaitReach.StanceWidth * 2,
             Parameters.StanceWidthRange.Max,
             ClampedExpected: true),
     ];
@@ -324,7 +314,7 @@ public class WalkingCoreTests
     {
         // Given
         var state = StandingAt((input.Away, 0.02, 0));
-        var parameters = WithStabilityMargin(Length.FromCentimeters(15));
+        var parameters = GaitReach.WithStabilityMargin(Length.FromCentimeters(15));
 
         // When
         var result = WalkingCore.Next(state, GoalOf(Twist.Zero), Dt, parameters, Regions, Reach, FastJoints);

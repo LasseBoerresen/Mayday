@@ -19,12 +19,12 @@ public class LeanLimiterTests
 {
     static readonly WalkingParameters Parameters = WalkingParameters.Default;
     static readonly TimeSpan Dt = TimeSpan.FromMilliseconds(50);
-    static readonly Transform StandingLean = Motion.StandingStill.Lean;
+    static readonly Transform StandingLean = GaitReach.StandingLean;
     static readonly LegRegions Regions = GaitReach.Regions;
     static readonly MaydayLegPosture AnyPosture = MaydayLegPosture.Standing;
 
     static readonly Dictionary<MaydayLegId, Xyz> Footprints = MaydayLegId.AllLegIds.ToDictionary(
-        l => l, l => Stance.GetFootprintInGroundFrameFor(l, Stance.DefaultStanceRadius));
+        l => l, l => Stance.GetFootprintInGroundFrameFor(l, GaitReach.StanceWidth));
 
     static Dictionary<MaydayLegId, LegState> StandingOnFootprints() =>
         MaydayLegId.AllLegIds.ToDictionary(l => l, LegState (l) => new GroundedLeg(Footprints[l], AnyPosture));
