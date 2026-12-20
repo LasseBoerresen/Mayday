@@ -186,7 +186,8 @@ Fatal errors in the robot's periodic tasks end the process
   raises the whole process to `ProcessPriorityClass.High` and requests the
   high-resolution Windows timer (`HighResolutionWindowsTimerSetting`).
 - `Run` moves the robot: it sits, stands wide, then sways on a periodic
-  schedule. `Train` sets the neutral posture, then kicks the legs in a loop.
+  schedule, stepping as it turns and shifts slightly around where it stood
+  up and changes its stance width. `Train` sets the neutral posture, then kicks the legs in a loop.
 - The behavior runs until Ctrl+C or until `Start()` ends. Nothing disposes the
   joint factory, so the port stays open until the process ends.
 - `Train` builds and compiles a TensorFlow.NET model and prints its summary to

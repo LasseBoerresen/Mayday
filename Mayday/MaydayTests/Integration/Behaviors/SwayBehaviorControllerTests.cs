@@ -1,20 +1,23 @@
 ﻿using JetBrains.Annotations;
 using LanguageExt;
 using Mayday.Behaviors;
+using Mayday.Behaviors.Internal;
 using Mayday.Domain;
 using Mayday.Domain.MotionPlanning;
 using Moq;
+using RobotDomain.Geometry;
 using RobotDomain.Structures;
 using RobotDomain.Time;
 using TestSupport;
 using UnitsNet;
 using Xunit;
-using static LanguageExt.Prelude;
 using Length = UnitsNet.Length;
 using MaydayTestObjectMother = MaydayTests.Integration.Domain.Base.TestObjectMother;
 
 namespace MaydayTests.Integration.Behaviors;
 
+// Its renewal test times the goals on the real clock, so it runs without parallel tests (WallClockCollection).
+[Collection(nameof(WallClockCollection))]
 [TestSubject(typeof(SwayBehaviorController))]
 public class SwayBehaviorControllerTests
 {
@@ -111,7 +114,7 @@ public class SwayBehaviorControllerTests
         // Then
         Assert.True(goalClearedAtOnce);
         Assert.True(planner.Status.IsIdle);
-        // The sway loop sees its cancelled token at the end of its 2 s period.
+        // The sway loop sees its cancelled token at the end of its 0.25 s renewal.
         await startTask.WaitAsync(MaxWait);
         Assert.True(planner.Goal.IsNone);
         Assert.False(cts.IsCancellationRequested);
@@ -121,35 +124,55 @@ public class SwayBehaviorControllerTests
     }
 
     [Fact]
-    public async Task GivenAPreviousGoal_WhenSwaySetsTheNextGoal_ThenItKeepsThePreviousGoalsStanceWidth()
+    public async Task GivenSwayAfterWakeUp_WhenItSetsGoals_ThenRenewsThemWithinTheGoalTimeoutWithATwistAndWidthNearTheDefault()
     {
         // Given
+        // The planner zeroes a twist that is not renewed within its goal timeout of 0.5 s.
         using CancellationTokenSource cts = new();
-        var previous = Motion.StandingStill with { StanceRadius = Stance.DefaultStanceRadius * 0.9 };
+        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+        List<(TimeSpan SetAt, Option<Timed<Motion>> Goal)> sets = [];
         var planner = new Mock<MaydayMotionPlanner>();
-        planner.Setup(p => p.Goal).Returns(Some(Timed<Motion>.Passed(previous)));
         planner.Setup(p => p.Status).Returns(MaydayPlannerStatus.Idle);
-        var next = new TaskCompletionSource<Motion>(TaskCreationOptions.RunContinuationsAsynchronously);
+        // Sway's widths stay around the default even when the goal it takes over has another width.
+        planner.Setup(p => p.Goal).Returns(
+            Option<Timed<Motion>>.Some(
+                Timed<Motion>.Passed(Motion.StandingStill with { StanceRadius = Stance.DefaultStanceRadius * 0.9 })));
         planner.SetupSet(p => p.Goal = It.IsAny<Option<Timed<Motion>>>())
-            .Callback<Option<Timed<Motion>>>(g => g.IfSome(t => next.TrySetResult(t.Target)));
+            .Callback<Option<Timed<Motion>>>(g =>
+            {
+                lock (sets)
+                    sets.Add((stopwatch.Elapsed, g));
+            });
         var controller = new SwayBehaviorController(
             planner.Object,
             Mock.Of<MaydayDirectMotionCommander>(),
             cts.Token,
             TimeProvider.System,
             new RecordingFatalErrorHandler());
+        var startTask = Task.Run(controller.Start);
 
         // When
-        var startTask = Task.Run(controller.Start);
-        var goal = await next.Task.WaitAsync(MaxWait);
-
-        // Then
-        Assert.Equal(previous.StanceRadius, goal.StanceRadius);
-
-        // Ends the sway loop.
-        await controller.StopAsync(CancellationToken.None);
+        await WaitUntil(() =>
+        {
+            lock (sets)
+                return sets.Count >= 10;
+        });
         await cts.CancelAsync();
         await startTask.WaitAsync(MaxWait);
+
+        // Then
+        var goals = sets.Select(s => s.Goal.IfNone(() => throw new InvalidOperationException("A goal was cleared.")))
+            .ToList();
+        var longestGap = sets.Zip(sets.Skip(1)).Max(p => p.Second.SetAt - p.First.SetAt);
+        Assert.True(
+            longestGap < TimeSpan.FromSeconds(0.4),
+            $"{longestGap.TotalSeconds:F3} s passed between two goals, near the 0.5 s goal timeout.");
+        Assert.Contains(goals, g => g.Target.Twist != Twist.Zero);
+        Assert.All(goals, g => Assert.True(
+            (g.Target.StanceRadius - Stance.DefaultStanceRadius).Abs()
+                <= Stance.DefaultStanceRadius * SwayStep.MaxStanceWidthShare,
+            $"Stance width {g.Target.StanceRadius.Centimeters:F2} cm is far from the default."));
+        Assert.True(goals.Select(g => g.ArrivalTime).Distinct().Count() < goals.Count, "No goal was renewed.");
     }
 
     [Fact]
@@ -213,7 +236,7 @@ public class SwayBehaviorControllerTests
             TestObjectFactory.AssertXyzEqual(legId.ToString(), footprints[legId], tips[legId], FootprintTolerance);
     }
 
-    // Only guards against a hung test; wake-up takes 3 s and a sway period 2 s.
+    // Only guards against a hung test; wake-up takes 3 s and a sway renewal 0.25 s.
     static readonly TimeSpan MaxWait = TimeSpan.FromSeconds(10);
 
     static async Task WaitUntil(Func<bool> condition)

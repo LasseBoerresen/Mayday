@@ -181,8 +181,8 @@ File: `TrackingMaydayMotionPlanner.cs`.
 #### `MaydayPlannerStatus`
 
 What the planner did on its latest tick: a read-only record, replaced whole
-each tick. Nothing reads it to decide how to walk, except that callers may
-wait for `IsIdle`. File: `MaydayPlannerStatus.cs`.
+each tick. The planner never reads it to decide how to walk; callers may wait
+for `IsIdle` and steer by `Pose`. File: `MaydayPlannerStatus.cs`.
 
 | Member | Meaning |
 |---|---|
@@ -195,7 +195,7 @@ wait for `IsIdle`. File: `MaydayPlannerStatus.cs`.
 | `AppliedLean`, `LeanHeld` | The lean sent this tick, `None` before the first tick; whether the lean was kept where it was this tick, because the step toward the goal would take a foot out of reach or crowd the next leg to lift. |
 | `Legs` | Per leg, a `LegStatus`: `Phase` (`Grounded` or `Swinging`), `GroundPosition`, `RemainingTravel` in its soft region, `SwingProgress` (0 to 1), `BlockedBy` (`None`, `Neighbour`, `LegsInAir`, `SwingReach`, `SwingJointSpeed` or `Stability`: why a leg that wanted to lift did not) and `OutsideHardRegion`. `None` before the first tick. |
 | `BodySpeedFactor`, `LimitedBy`, `LimitingLeg` | The share of the commanded twist, 0 to 1, the feet allow next tick; `Reach` when a leg's room to its hard region's edge set it, else `None`; that leg. |
-| `Pose` | The body's pose summed from the achieved twist since the planner last took over from idle; for reporting only. |
+| `Pose` | The body's pose summed from the achieved twist since the planner last took over from idle, relative to where it was then. It drifts with foot slip, so it suits reporting, and steering that only has to stay near where the body was: sway walks back toward its start by it. |
 | `TickDuration`, `PostureLookups` | How long the tick's computation took, and how many posture lookups it made. |
 | `Idle` | The status before the first tick. |
 

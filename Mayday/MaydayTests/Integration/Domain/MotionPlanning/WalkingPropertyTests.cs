@@ -60,6 +60,18 @@ public class WalkingPropertyTests(ITestOutputHelper output)
     // P13.
     const int MostLookupsPerTick = 1000;
 
+    // Sway with twist and width: long enough for its pose to drift, were it to.
+    static readonly TimeSpan SwayDuration = TimeSpan.FromMinutes(3);
+
+    // Sway steps when it runs: a lift or more per leg per minute, at the least.
+    const int LeastSwayLifts = 18;
+
+    // But slightly: about one step per leg per 5 s sway target, at most 12 lifts per leg per minute.
+    const int MostSwayLifts = 6 * 12 * 3;
+
+    // Sway turns the body, at a fifth of its turn cap at least.
+    static readonly RotationalSpeed LeastSwayTurnRate = SwayStep.MaxTurnRate / 5;
+
     public static TheoryData<WalkInput> DataFor_GivenStandingRobot_WhenWalkingAMinuteAtTheCap_ThenEveryPropertyHolds() =>
         new()
         {
@@ -168,6 +180,51 @@ public class WalkingPropertyTests(ITestOutputHelper output)
         var farthest = walk.Observations.Max(o =>
             (o.Status.AppliedLean.IfNone(Transform.Zero).Xyz - Motion.StandingStill.Lean.Xyz).Length.Centimeters);
         Assert.True(farthest > 1, $"The body shifted at most {farthest:F2} cm while swaying.");
+    }
+
+    [Fact]
+    public void GivenSwaysWakeUp_WhenSwayingThreeMinutesWithTwistAndWidth_ThenItStepsEveryPropertyHoldsAndThePoseStaysNear()
+    {
+        // Given
+        // Sway's wake-up through the commander, then sway's goals, renewed as often as sway renews them.
+        var walk = new EchoWalk(sittingFirst: true);
+        var goals = new SwayGoals(new Random(166), ReachBudget.Measured);
+        List<Length> widths = [];
+
+        // When
+        for (var elapsed = TimeSpan.Zero; elapsed < SwayDuration; elapsed += SwayGoals.RenewalInterval)
+        {
+            var next = goals.Next(walk.Clock.GetUtcNow(), walk.Planner.Status.Pose);
+            walk.Planner.Goal = next.Goal;
+            widths.Add(next.Target.StanceRadius);
+            walk.Ticks.TickFor(SwayGoals.RenewalInterval, walk.Observe);
+        }
+
+        var swayed = walk.Observations.Count;
+        walk.Ticks.WalkFor(Motion.StandingStill, SettleDuration, walk.Observe);
+
+        // Then
+        output.WriteLine(walk.Summary("sway with twist and width", swayed));
+        walk.AssertEveryTickProperty("sway with twist and width");
+        walk.AssertFeetHome("sway with twist and width", walk.Observations[^1]);
+        var poses = walk.Observations.Take(swayed).Select(o => o.Status.Pose).ToList();
+        var farthestShift = poses.Select(ShiftOf).Max();
+        var farthestTurn = poses.Select(p => p.Q.Angle).Max();
+        var fastestTurn = walk.Observations.Take(swayed).Select(o => o.Status.AchievedTwist.Rpy.Y.Abs()).Max();
+        output.WriteLine(
+            $"Farthest from the start: {farthestShift.Centimeters:F2} cm, {farthestTurn.Revolutions:F4} rev; "
+            + $"widths {widths.Min().Centimeters:F2} to {widths.Max().Centimeters:F2} cm.");
+        Assert.True(
+            farthestShift <= SwayStep.MaxBodyShift,
+            $"The body drifted {farthestShift.Centimeters:F2} cm from where the sway started.");
+        Assert.True(
+            farthestTurn <= SwayStep.MaxBodyTurn,
+            $"The body turned {farthestTurn.Revolutions:F4} rev from where the sway started.");
+        Assert.All(walk.Observations.Take(swayed), o => Assert.False(o.Status.TimedOut, "A sway goal timed out."));
+        Assert.True(fastestTurn > LeastSwayTurnRate, "The body never turned.");
+        var lifts = walk.Lifts(walk.Observations.Take(swayed).ToList());
+        Assert.True(lifts >= LeastSwayLifts, $"Only {lifts} lifts while swaying.");
+        Assert.True(lifts <= MostSwayLifts, $"{lifts} lifts while swaying, more than {MostSwayLifts}.");
     }
 
     [Fact]
@@ -559,6 +616,9 @@ public class WalkingPropertyTests(ITestOutputHelper output)
 
     static IEnumerable<MaydayLegId> GroundedLegs(Observation o) =>
         MaydayLegId.AllLegIds.Where(l => PhaseOf(o, l) == Phase.Grounded);
+
+    static Length ShiftOf(Transform pose) =>
+        Length.FromMeters(Math.Sqrt(Math.Pow(pose.Xyz.X.Meters, 2) + Math.Pow(pose.Xyz.Y.Meters, 2)));
 
     static Angle YawOf(Transform pose) => pose.Q.Angle * Math.Sign(pose.Q.Axis.Z == 0 ? 1 : pose.Q.Axis.Z);
 
