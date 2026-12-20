@@ -93,7 +93,8 @@ public class MaydayRobotTests
             new RecordingFatalErrorHandler());
         var may = new MaydayRobot(sway, cts);
         var startTask = Task.Run(may.Start);
-        await WaitUntil(() => planner.Goal.IsSome);
+        // The stand-up sets the standing goal; sway's own goals lean elsewhere.
+        await WaitUntil(() => planner.Goal.Exists(g => g.Target != Motion.StandingStill), StandUpMaxWait);
 
         // When
         var stopwatch = Stopwatch.StartNew();
@@ -108,12 +109,14 @@ public class MaydayRobotTests
         await startTask.WaitAsync(MaxWait);
     }
 
-    // Only guards against a hung test; wake-up takes 3 s and a sway renewal 0.25 s.
+    // Only guard against a hung test. A sway renewal takes 0.25 s; standing up takes about 8 s once the planner has
+    // worked out the legs' regions, which takes about 12 s.
     static readonly TimeSpan MaxWait = TimeSpan.FromSeconds(10);
+    static readonly TimeSpan StandUpMaxWait = TimeSpan.FromMinutes(1);
 
-    static async Task WaitUntil(Func<bool> condition)
+    static async Task WaitUntil(Func<bool> condition, TimeSpan timeout)
     {
-        var deadline = DateTime.UtcNow + MaxWait;
+        var deadline = DateTime.UtcNow + timeout;
         while (!condition())
         {
             Assert.True(DateTime.UtcNow < deadline, "The condition did not become true in time.");

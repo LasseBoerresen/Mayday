@@ -2,7 +2,7 @@
 
 ## Overview
 
-Helpers for the reach and walking tests in [Motion planning](../README.md). It
+Helpers for the reach, walking and stand-up tests in [Motion planning](../README.md). It
 holds no tests.
 
 ## Interface
@@ -25,8 +25,15 @@ All members are `internal static`.
 ### `RecordingMaydayStructure`
 
 A `MaydayStructure` decorator that passes every call on to another and records
-each set of tip targets sent through `MoveTipsTo`, oldest first, in
-`SentTips`. File: `RecordingMaydayStructure.cs`.
+what `MoveTipsTo` sends and where it puts the tips, so a test sees what a
+planner or commander commanded and, on echo joints, where the looked-up
+postures put the tips. Safe to call from several threads, as from a started
+planner's loop and the test at once. File: `RecordingMaydayStructure.cs`.
+
+| Member | What it does |
+|---|---|
+| `SentTips` | Every set of tip targets sent through `MoveTipsTo`, oldest first, as a copy. |
+| `ReachedTips` | Where the tips were in the thorax frame, by forward kinematics, right after each `MoveTipsTo`, in the order of `SentTips`, as a copy. |
 
 ### `WalkingGoalRenewer`
 

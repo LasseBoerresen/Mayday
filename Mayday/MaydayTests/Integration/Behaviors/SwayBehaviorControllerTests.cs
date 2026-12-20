@@ -22,7 +22,7 @@ namespace MaydayTests.Integration.Behaviors;
 public class SwayBehaviorControllerTests
 {
     [Fact]
-    public void GivenCancelledToken_WhenStart_ThenWakesUpOntoItsFootprintsAndSetsNoGoal()
+    public void GivenCancelledToken_WhenStart_ThenSitsAndReturnsWithoutStandingUpOrSettingAGoal()
     {
         // Given
         using CancellationTokenSource cts = new();
@@ -40,7 +40,7 @@ public class SwayBehaviorControllerTests
         controller.Start();
 
         // Then
-        AssertTipsOnFootprints(structure);
+        Assert.All(structure.GetPostures(), posture => Assert.Equal(MaydayLegPosture.Sitting, posture));
         Assert.True(planner.Goal.IsNone);
     }
 
@@ -48,7 +48,7 @@ public class SwayBehaviorControllerTests
     public void GivenCancelledToken_WhenStart_ThenStartsThePlannerBeforeWakingUp()
     {
         // Given
-        // The planner works out the legs' regions, which takes seconds, while the robot wakes up.
+        // The planner works out the legs' regions, which takes seconds, while the robot stands up.
         using CancellationTokenSource cts = new();
         cts.Cancel();
         List<string> calls = [];
@@ -64,11 +64,11 @@ public class SwayBehaviorControllerTests
         controller.Start();
 
         // Then
-        Assert.Equal(["planner starts", "legs move", "legs move"], calls);
+        Assert.Equal(["planner starts", "legs move"], calls);
     }
 
     [Fact]
-    public async Task GivenStopBeforeStart_WhenStart_ThenWakesUpAndReturnsWithoutSettingAGoal()
+    public async Task GivenStopBeforeStart_WhenStart_ThenSitsAndReturnsWithoutStandingUpOrSettingAGoal()
     {
         // Given
         var structure = MaydayTestObjectMother.CreateEchoStructureWithDefaultMap();
@@ -86,12 +86,12 @@ public class SwayBehaviorControllerTests
         controller.Start();
 
         // Then
-        AssertTipsOnFootprints(structure);
+        Assert.All(structure.GetPostures(), posture => Assert.Equal(MaydayLegPosture.Sitting, posture));
         planner.VerifySet(p => p.Goal = It.Is<Option<Timed<Motion>>>(g => g.IsSome), Times.Never);
     }
 
     [Fact]
-    public async Task GivenSwaySettingGoals_WhenStopAsync_ThenClearsTheGoalCompletesOnceThePlannerIsIdleAndStartReturns()
+    public async Task GivenSwaySettingGoalsAfterStandingUp_WhenStopAsync_ThenClearsTheGoalCompletesOnceThePlannerIsIdleAndStartReturns()
     {
         // Given
         using CancellationTokenSource cts = new();
@@ -104,7 +104,9 @@ public class SwayBehaviorControllerTests
             TimeProvider.System,
             new RecordingFatalErrorHandler());
         var startTask = Task.Run(controller.Start);
-        await WaitUntil(() => planner.Goal.IsSome);
+        // The stand-up sets the standing goal; sway's own goals lean elsewhere.
+        await WaitUntil(() => planner.Goal.Exists(g => g.Target != Motion.StandingStill), StandUpMaxWait);
+        var tipsWhenSwayStarted = structure.GetPositionsOf(LinkName.Tip);
 
         // When
         var stopTask = controller.StopAsync(CancellationToken.None);
@@ -112,12 +114,72 @@ public class SwayBehaviorControllerTests
         await stopTask.WaitAsync(MaxWait);
 
         // Then
+        AssertTipsOnFootprints(tipsWhenSwayStarted);
         Assert.True(goalClearedAtOnce);
         Assert.True(planner.Status.IsIdle);
         // The sway loop sees its cancelled token at the end of its 0.25 s renewal.
         await startTask.WaitAsync(MaxWait);
         Assert.True(planner.Goal.IsNone);
         Assert.False(cts.IsCancellationRequested);
+
+        // Ends the planner's loop.
+        await cts.CancelAsync();
+    }
+
+    [Fact]
+    public void GivenStopRequestedAsTheStandUpEnds_WhenStart_ThenReturnsWithoutASwayGoal()
+    {
+        // Given
+        // The mocked planner already holds the standing lean, so the stand-up ends as soon as it sets the standing
+        // goal; that goal requests the stop, after the stand-up's last check of its token.
+        var planner = new Mock<MaydayMotionPlanner>();
+        planner.Setup(p => p.Status).Returns(MaydayPlannerStatus.Idle with
+        {
+            AppliedLean = Option<Transform>.Some(Motion.StandingStill.Lean),
+        });
+        SwayBehaviorController? controller = null;
+        planner.SetupSet(p => p.Goal = It.Is<Option<Timed<Motion>>>(g => g.IsSome))
+            .Callback(() => controller!.StopAsync(CancellationToken.None));
+        controller = new SwayBehaviorController(
+            planner.Object,
+            Mock.Of<MaydayDirectMotionCommander>(),
+            CancellationToken.None,
+            TimeProvider.System,
+            new RecordingFatalErrorHandler());
+
+        // When
+        controller.Start();
+
+        // Then
+        planner.VerifySet(
+            p => p.Goal = It.Is<Option<Timed<Motion>>>(g => g.Exists(t => t.Target != Motion.StandingStill)),
+            Times.Never);
+    }
+
+    [Fact]
+    public async Task GivenSwayStandingUp_WhenStopAsync_ThenTheStandUpEndsWithoutAGoalAndStartReturns()
+    {
+        // Given
+        using CancellationTokenSource cts = new();
+        var structure = MaydayTestObjectMother.CreateEchoStructureWithDefaultMap();
+        var planner = MaydayTestObjectMother.CreatePlannerWithDefaultMap(structure, TimeProvider.System);
+        var controller = new SwayBehaviorController(
+            planner,
+            new DefaultMaydayDirectMotionCommander(structure, planner),
+            cts.Token,
+            TimeProvider.System,
+            new RecordingFatalErrorHandler());
+        var startTask = Task.Run(controller.Start);
+        // The stand-up sets the standing goal once its feet hover over their footprints.
+        await WaitUntil(() => planner.Goal.IsSome, StandUpMaxWait);
+
+        // When
+        await controller.StopAsync(CancellationToken.None).WaitAsync(StandUpMaxWait);
+
+        // Then
+        await startTask.WaitAsync(MaxWait);
+        Assert.True(planner.Goal.IsNone);
+        Assert.True(planner.Status.IsIdle);
 
         // Ends the planner's loop.
         await cts.CancelAsync();
@@ -132,7 +194,11 @@ public class SwayBehaviorControllerTests
         var stopwatch = System.Diagnostics.Stopwatch.StartNew();
         List<(TimeSpan SetAt, Option<Timed<Motion>> Goal)> sets = [];
         var planner = new Mock<MaydayMotionPlanner>();
-        planner.Setup(p => p.Status).Returns(MaydayPlannerStatus.Idle);
+        // Already at the standing lean, so the stand-up ends once its feet hover over their footprints.
+        planner.Setup(p => p.Status).Returns(MaydayPlannerStatus.Idle with
+        {
+            AppliedLean = Option<Transform>.Some(Motion.StandingStill.Lean),
+        });
         // Sway's widths stay around the default even when the goal it takes over has another width.
         planner.Setup(p => p.Goal).Returns(
             Option<Timed<Motion>>.Some(
@@ -152,11 +218,13 @@ public class SwayBehaviorControllerTests
         var startTask = Task.Run(controller.Start);
 
         // When
-        await WaitUntil(() =>
-        {
-            lock (sets)
-                return sets.Count >= 10;
-        });
+        await WaitUntil(
+            () =>
+            {
+                lock (sets)
+                    return sets.Count >= 10;
+            },
+            StandUpMaxWait);
         await cts.CancelAsync();
         await startTask.WaitAsync(MaxWait);
 
@@ -228,20 +296,21 @@ public class SwayBehaviorControllerTests
     // Within the posture map's accuracy of about 1 cm, plus rounding across cells.
     static readonly Length FootprintTolerance = Length.FromCentimeters(1.2);
 
-    static void AssertTipsOnFootprints(MaydayStructureView structure)
+    static void AssertTipsOnFootprints(MaydayStructureSet<Xyz> tips)
     {
-        var tips = structure.GetPositionsOf(LinkName.Tip);
         var footprints = Stance.GetTipPositionsInThoraxFrameFor(Motion.StandingStill);
         foreach (var legId in MaydayLegId.AllLegIds)
             TestObjectFactory.AssertXyzEqual(legId.ToString(), footprints[legId], tips[legId], FootprintTolerance);
     }
 
-    // Only guards against a hung test; wake-up takes 3 s and a sway renewal 0.25 s.
+    // Only guard against a hung test. A sway renewal takes 0.25 s; standing up takes about 8 s once the planner has
+    // worked out the legs' regions, which takes about 12 s.
     static readonly TimeSpan MaxWait = TimeSpan.FromSeconds(10);
+    static readonly TimeSpan StandUpMaxWait = TimeSpan.FromMinutes(1);
 
-    static async Task WaitUntil(Func<bool> condition)
+    static async Task WaitUntil(Func<bool> condition, TimeSpan? timeout = null)
     {
-        var deadline = DateTime.UtcNow + MaxWait;
+        var deadline = DateTime.UtcNow + (timeout ?? MaxWait);
         while (!condition())
         {
             Assert.True(DateTime.UtcNow < deadline, "The condition did not become true in time.");

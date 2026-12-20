@@ -160,8 +160,9 @@ public class WalkingPropertyTests(ITestOutputHelper output)
     public void GivenSwaysWakeUp_WhenSwayingAMinuteAtZeroTwist_ThenTheBodyLeansAndEveryPropertyHolds()
     {
         // Given
-        // Sway's wake-up through the commander: sitting, the standing joint angles, then every tip on its footprint.
-        var walk = new EchoWalk(sittingFirst: true);
+        // Sway's stand-up: sitting, every tip in the air over its footprint, then the planner raises the body.
+        var walk = new EchoWalk(standingUp: true);
+        var risen = walk.Observations.Count;
         var random = new Random(121);
         var swayPeriod = TimeSpan.FromSeconds(2);
 
@@ -177,17 +178,19 @@ public class WalkingPropertyTests(ITestOutputHelper output)
         // Then
         walk.AssertEveryTickProperty("sway");
         walk.AssertFeetHome("sway", walk.Observations[^1]);
-        var farthest = walk.Observations.Max(o =>
-            (o.Status.AppliedLean.IfNone(Transform.Zero).Xyz - Motion.StandingStill.Lean.Xyz).Length.Centimeters);
-        Assert.True(farthest > 1, $"The body shifted at most {farthest:F2} cm while swaying.");
+        // From the standing lean the stand-up ends at, so the rise itself does not count as swaying.
+        var farthest = walk.Observations.Skip(risen).Max(o =>
+            (o.Status.AppliedLean.IfNone(Transform.Zero).Xyz - Motion.StandingStill.Lean.Xyz).Length);
+        Assert.True(
+            farthest > Length.FromMeters(0.01), $"The body shifted at most {farthest.Meters:F4} m while swaying.");
     }
 
     [Fact]
     public void GivenSwaysWakeUp_WhenSwayingThreeMinutesWithTwistAndWidth_ThenItStepsEveryPropertyHoldsAndThePoseStaysNear()
     {
         // Given
-        // Sway's wake-up through the commander, then sway's goals, renewed as often as sway renews them.
-        var walk = new EchoWalk(sittingFirst: true);
+        // Sway's stand-up, then sway's goals, renewed as often as sway renews them.
+        var walk = new EchoWalk(standingUp: true);
         var goals = new SwayGoals(new Random(166), ReachBudget.Measured);
         List<Length> widths = [];
 
@@ -397,16 +400,32 @@ public class WalkingPropertyTests(ITestOutputHelper output)
     {
         readonly int _sentBefore;
 
-        internal EchoWalk(bool sittingFirst = false)
+        internal EchoWalk(bool standingUp = false)
         {
             var echo = MaydayTestObjectMother.CreateEchoStructureWithDefaultMap();
-            if (sittingFirst)
+            if (standingUp)
+            {
                 echo.SetPostureForAllLegs(Timed<MaydayLegPosture>.Passed(MaydayLegPosture.Sitting));
-            MaydayTestObjectMother.StandAtFootprints(echo, Motion.StandingStill);
+                echo.MoveTipsTo(Timed<MaydayStructureSet<Xyz>>.Passed(Stance.GetTipPositionsInThoraxFrameFor(
+                    Motion.StandingStill with
+                    {
+                        Lean = Transform.FromXyz(new Xyz(Length.Zero, Length.Zero, StandUpSitDown.HoverDepth)),
+                    })));
+            }
+            else
+                MaydayTestObjectMother.StandAtFootprints(echo, Motion.StandingStill);
+
             Structure = new RecordingMaydayStructure(echo);
             Planner = MaydayTestObjectMother.CreatePlannerWithDefaultMap(Structure, Clock);
             Ticks = new WalkingGoalRenewer(Planner, Clock);
             _sentBefore = Structure.SentTips.Count;
+            if (standingUp)
+            {
+                // As StandUpSitDown raises the body once the planner takes over; observed, so every property holds
+                // through the rise.
+                Planner.Goal = Clock.ScheduleIn(Motion.StandingStill, StandUpSitDown.RiseDuration);
+                Ticks.TickFor(StandUpSitDown.RiseDuration + TimeSpan.FromSeconds(1), Observe);
+            }
         }
 
         internal FakeTimeProvider Clock { get; } = new();

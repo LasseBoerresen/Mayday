@@ -25,15 +25,10 @@ namespace MaydayTests.Integration.Domain.MotionPlanning;
 public class LeanManualTests
 {
     static readonly TimeProvider TimeProvider = TimeProvider.System;
-    // Standing up and sitting down keep the pace of the other manual tests.
-    static readonly TimeSpan MoveDuration = TimeSpan.FromSeconds(2);
-    static readonly TimeSpan SettleTime = TimeSpan.FromSeconds(1);
-    // Each rotation step takes a third of that.
-    static readonly TimeSpan StepMoveDuration = MoveDuration / 3;
-    static readonly TimeSpan StepSettleTime = SettleTime / 3;
+    // Each rotation step takes a third of the 2 s move and 1 s settle of the other manual tests.
+    static readonly TimeSpan StepMoveDuration = TimeSpan.FromSeconds(2) / 3;
+    static readonly TimeSpan StepSettleTime = TimeSpan.FromSeconds(1) / 3;
     static readonly TimeSpan TrackingStopTime = TimeSpan.FromSeconds(1);
-    // The planner works out where each leg can put its foot before its first tick, which takes about 12 s.
-    static readonly TimeSpan FirstTickTimeout = TimeSpan.FromMinutes(1);
     static readonly HumanVerifier Human = new(new ConsoleWindowHumanPrompt(timeout: TimeSpan.FromMinutes(10)));
 
     static readonly Angle Step = Angle.FromRevolutions(0.01);
@@ -146,27 +141,18 @@ public class LeanManualTests
             .CreateDefault();
         var planner = MaydayTestObjectMother.CreatePlannerWithDefaultMap(
             structure, TimeProvider, Budget, new FailFastFatalErrorHandler());
-        var directMotionCommander = new DefaultMaydayDirectMotionCommander(structure, planner);
+        var standUpSitDown = new StandUpSitDown(
+            new DefaultMaydayDirectMotionCommander(structure, planner), planner, TimeProvider);
 
-        // A failed assertion or an unanswered prompt still stops tracking and sits the robot down before the joints
+        // A failed assertion or an unanswered prompt still sits the robot down and stops tracking before the joints
         // are released.
         try
         {
-            // As sway wakes up: the fixed standing joint angles, then every tip on its footprint, where the planner
-            // takes over.
-            Human.Tell("Standing up.");
-            MoveAndSettle(() => directMotionCommander.SetPosture(
-                TimeProvider.ScheduleIn(MaydayLegPosture.StandingWide, MoveDuration)));
-            MoveAndSettle(() => directMotionCommander.SetTipPositionsForLegs(
-                TimeProvider.ScheduleIn(Stance.GetTipPositionsInThoraxFrameFor(Motion.StandingStill), MoveDuration)));
+            // As sway stands up: every foot through the air over its footprint, then the planner raises the body over
+            // feet that stay put. It returns once the body stands, so no step is sent before the planner ticks.
+            Human.Tell("Standing up. The planner first works out where each leg can reach, about 12 s.");
             planner.Start(trackingCts.Token);
-            MoveAndSettle(() => planner.Goal = TimeProvider.ScheduleIn(Motion.StandingStill, MoveDuration));
-            // Until its first tick the planner moves nothing, so steps sent before it would pass unseen, and the robot
-            // would only go to the last of them.
-            Human.Tell("Waiting for the planner to work out where each leg can reach.");
-            Assert.True(
-                SpinWait.SpinUntil(() => planner.Status.AppliedLean.IsSome, FirstTickTimeout),
-                $"The planner did not tick within {FirstTickTimeout}.");
+            standUpSitDown.StandUp(trackingCts.Token);
 
             Assert.True(
                 Human.Confirms("Is Mayday standing still on all six feet, body level, about 8 cm above the floor?"),
@@ -191,17 +177,24 @@ public class LeanManualTests
         }
         finally
         {
+            SitDown(standUpSitDown);
             trackingCts.Cancel();
             Thread.Sleep(TrackingStopTime);
-            MoveAndSettle(() => structure.SetPostureForAllLegs(
-                TimeProvider.ScheduleIn(MaydayLegPosture.Sitting, MoveDuration)));
             jointsCts.Cancel();
         }
     }
 
-    static void MoveAndSettle(Action move)
+    // Lowers the body over feet that stay put, then moves the legs through the air to sitting. A failure is written
+    // out rather than thrown, so it does not hide the test's own failure; the robot then stays where it is.
+    static void SitDown(StandUpSitDown standUpSitDown)
     {
-        move();
-        Thread.Sleep(MoveDuration + SettleTime);
+        try
+        {
+            standUpSitDown.SitDown(CancellationToken.None);
+        }
+        catch (Exception exception) when (exception is TimeoutException or InvalidOperationException)
+        {
+            Console.WriteLine($"Sitting down failed: {exception.Message}");
+        }
     }
 }

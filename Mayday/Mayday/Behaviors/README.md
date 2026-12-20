@@ -45,7 +45,7 @@ controllers ([vision](../../VISION.md#can-be-remote-controlled)).
 
 #### `SwayBehaviorController`
 
-Wakes the robot, then sways around where it stood up: every 5 seconds it picks
+Stands the robot up, then sways around where it stood up: every 5 seconds it picks
 a new random lean anywhere within the measured reach budget (it shifts, tilts
 and turns the thorax), a random body pose near where it stood up and a random
 stance width near the default, and it walks the body toward that pose with a
@@ -58,16 +58,26 @@ FatalErrorHandler fatalErrorHandler)`.
 
 `Start()`, in order:
 
-1. Calls `motionPlanner.Start(ct)`, so the planner works out its legs' regions
-   during wake-up; without a goal it sends nothing.
-2. Wakes up through `directMotionCommander`:
-   `SetPosture(MaydayLegPosture.Sitting)`, then
-   `SetPosture(MaydayLegPosture.StandingWide)`, then
-   `SetTipPositionsForLegs` with every tip on its footprint under
-   `Motion.StandingStill`, each scheduled 1 s ahead and followed by a blocking
-   1 s `Thread.Sleep`. `StandingWide` puts the feet outside their legs' hard
-   regions, where the planner cannot lift them, so they slide home first.
-3. Returns if a stop was requested during wake-up.
+1. Calls `motionPlanner.Start(ct)`, so the planner starts working out its
+   legs' regions before the stand-up needs them; without a goal it sends
+   nothing.
+2. Stands up through its own `StandUpSitDown` (in `Mayday.Domain.MotionPlanning`)
+   over `directMotionCommander` and `motionPlanner`, calling
+   `StandUp(token)` with the sway loop's own token, without dragging a loaded
+   foot over the floor:
+   - `Sitting` (2 s), the belly on the floor;
+   - every tip through the air to 0.030 m below the coxa mounts, over its
+     footprint under `Motion.StandingStill` (2 s);
+   - the standing goal, set again every 50 ms until the planner takes over
+     (its first tick waits about 12 s for the legs' regions) and arriving 4 s
+     after that; the planner raises the body over grounded feet that stay put.
+
+   It returns once the planner holds the standing lean, with the standing goal
+   still set. A stop or a cancellation of `ct` ends the stand-up where it is,
+   clears its goal, and `Start()` returns without setting a sway goal. A
+   `TimeoutException` (the planner did not take over or rise within a minute)
+   propagates out of `Start()`.
+3. Returns if a stop was requested as the stand-up ended.
 4. Runs a `PeriodicScheduler` (built with `timeProvider` and
    `fatalErrorHandler`) that sets `motionPlanner.Goal` every 0.25 s
    (`SwayGoals.RenewalInterval`), well within the planner's 0.5 s goal
@@ -75,7 +85,10 @@ FatalErrorHandler fatalErrorHandler)`.
 
 `StopAsync(deadline)`, under the lock each renewal takes to set its goal,
 records the stop and sets `motionPlanner.Goal` to `None`, so the planner plans
-nothing further and no goal is set after it. It then cancels the sway loop's
+nothing further and no sway goal is set after it. The stand-up sets its
+standing goal outside that lock, so one set just as the stop clears the goal
+stays at most until the stand-up's next 50 ms poll sees its cancelled token
+and clears it. `StopAsync` then cancels the sway loop's
 own token, linked to `ct`, and polls `motionPlanner.Status.IsIdle` every 50 ms
 on `timeProvider`, completing once the planner is idle (every foot down, the
 body at rest) or when `deadline` is cancelled, without failing. It does not wait
@@ -102,8 +115,13 @@ renewal passes it the clock's time and the planner's dead-reckoned
   shrinking to zero as the body nears it.
 
 The body pose is the planner's dead-reckoned pose, summed from the twist it
-achieved since it took over from idle at the sway's first goal: it does not
-see a foot that slips.
+achieved since it took over from idle at the stand-up's standing goal: it does
+not see a foot that slips.
+
+Sway does not sit down. To sit after a sway, a caller stops it with
+`StopAsync`, which keeps the planner ticking, then calls
+`StandUpSitDown.SitDown` before cancelling `ct`; the manual test below does
+this.
 
 #### `BabyLegsBehaviorController`
 
@@ -199,7 +217,7 @@ width near the start, twist toward the pose).
 
 `Mayday.Domain` (`MaydayMotionPlanner`, `MaydayDirectMotionCommander`,
 `MaydayStructureView`, `MaydayLegPosture`, `Motion`,
-`MaydayStructureSet`), `RobotDomain` (`BehaviorController`,
+`MaydayStructureSet`, `StandUpSitDown`), `RobotDomain` (`BehaviorController`,
 `TerminalBehaviorController`, `PeriodicScheduler`, `FatalErrorHandler`,
 `Timed`, `Transform`, `Xyz`, `LinkName`), `Generic` (`Terminal`, through
 `RobotDomain`'s reference), `UnitsNet` and the `LanguageExt.Sys` package.
@@ -210,10 +228,11 @@ No code here uses `Mayday.DataAccess`.
 Behavior selects goals; motion planning and device communication belong to their own layers.
 
 This is the intended rule, not yet the current state. Only
-`SwayBehaviorController` sets goals (`motionPlanner.Goal`), and only after its
-wake-up. Its wake-up, `TerminalPostureBehaviorController` and
-`BabyLegsBehaviorController` still command the legs directly through a
-`MaydayDirectMotionCommander`, with `SetPosture` and `MoveTipPositions`.
+`SwayBehaviorController` sets goals (`motionPlanner.Goal`), through its
+stand-up and then its own renewals. Its stand-up still moves the legs through
+the air directly with a `MaydayDirectMotionCommander` (in `StandUpSitDown`),
+and `TerminalPostureBehaviorController` and `BabyLegsBehaviorController`
+command the legs directly, with `SetPosture` and `MoveTipPositions`.
 
 ## Invariants
 
@@ -232,19 +251,24 @@ wake-up. Its wake-up, `TerminalPostureBehaviorController` and
   planner goal.
 - Every `Start()` blocks the calling thread until its behavior ends. The token
   and a stop request are checked only between steps: a kick, a sway renewal
-  (0.25 s) or a terminal command. The wake-up sequence runs before any check, so
-  after a stop during wake-up `Start()` still blocks until the sequence's
-  sleeps end (Sway 3 s, terminal 3 s, baby legs 1 s); the terminal controller
-  then also sits (1 s).
+  (0.25 s) or a terminal command. The terminal and baby-legs wake-up sequences
+  run before any check, so after a stop during wake-up `Start()` still blocks
+  until their sleeps end (terminal 3 s, baby legs 1 s); the terminal controller
+  then also sits (1 s). Sway's stand-up waits on the sway loop's token, so a
+  stop or cancellation ends it at once, leaving the legs where the last command
+  sent them: a stop before `Start()` still sets `Sitting` first.
 - The terminal controller waits in `Terminal.ReadLine()` for each command,
   and re-prompts after invalid input without checking the token, but checking
   for a stop request: a cancel ends `Start()` only after the next line, or
   when `ReadLine` returns `null`.
-- Posture sequences are timed: each posture is scheduled 1 s ahead and the
-  next one is not set until that second has passed.
-- `SwayBehaviorController` sets its wake-up postures and tips while the
-  planner has no goal, and after that changes only `motionPlanner.Goal`. Planned
-  (a `TODO` in `WakeUp`): set a movement goal instead of postures.
+- Terminal and baby-legs posture sequences are timed: each posture is
+  scheduled 1 s ahead and the next one is not set until that second has passed.
+- `SwayBehaviorController` moves the legs directly only during the stand-up,
+  while the planner has no goal and the belly carries the body; from the
+  standing goal on it changes only `motionPlanner.Goal`. No loaded foot slides:
+  the feet move only through the air, and the planner raises the body over
+  grounded feet (on the echo structure they move at most 0.0014 m sideways
+  while it rises).
 - Sway goals stay within the measured reach budget (R0 = 0.033 rev,
   T0 = 3.1 cm), around its centre, `Motion.StandingStill`'s lean: each goal is
   a fresh target drawn within it, so goals never drift. The planner's clamp,
@@ -284,7 +308,9 @@ wake-up. Its wake-up, `TerminalPostureBehaviorController` and
   each movement).
 - `TerminalPostureBehaviorController` reads from and writes to its `Terminal`,
   and writes tip positions and orientations to the console, not the terminal.
-- All three block their thread with `Thread.Sleep` during posture steps.
+- The terminal and baby-legs controllers block their thread with
+  `Thread.Sleep` during posture steps; sway's stand-up blocks it on timed
+  waits on `timeProvider`.
 
 ## Architectural Constraints
 
@@ -305,16 +331,22 @@ Avoid constructing concrete actuator hardware inside controllers; `Mayday.Robots
   `StopAsync` (the terminal controller's stop is tested in
   [RobotDomainTests](../../../RobotDomainTests/Unit/Behavior/README.md)), and
   has the sway's echo twin and a manual test that runs `SwayBehaviorController`
-  on the robot; `SwayStep`, the sway's goal step, has unit tests in
+  on the robot, stops it with `StopAsync` and sits it down through
+  `StandUpSitDown.SitDown` (a sit-down failure is written to the console, not
+  thrown); the sway's echo tests stand up for real and wait up to a minute for
+  the planner's regions. `StandUpSitDown` itself is tested in
+  [Integration/Domain/MotionPlanning](../../MaydayTests/Integration/Domain/MotionPlanning/README.md).
+  `SwayStep`, the sway's goal step, has unit tests in
   [Unit/Behaviors/Internal](../../MaydayTests/Unit/Behaviors/Internal/README.md).
 - `MaydayTests.Integration.MaydayRobotTests` starts the terminal, baby-legs
   and sway robots on a background task, awaits `StopAsync(2 s)` after 0.5 s
   and returns without waiting for `Start()`. The robot stops being driven when
-  `StopAsync` cancels the token, but `Start()` keeps running on its thread
-  until the wake-up's sleeps end. Their only check is that nothing throws on
-  the test thread. These tests are `PhysicalRobotFact` and move the robot: run
-  them only after the operator confirms the robot, port and operating
-  conditions. Its echo test stops a hand-built sway robot after wake-up.
+  `StopAsync` cancels the token, but the terminal and baby-legs `Start()` keep
+  running on their thread until the wake-up's sleeps end. Their only check is
+  that nothing throws on the test thread. These tests are `PhysicalRobotFact`
+  and move the robot: run them only after the operator confirms the robot, port
+  and operating conditions. Its echo test stops a hand-built sway robot once
+  it sways after standing up.
 
 ## Related ADRs
 
@@ -322,7 +354,7 @@ Avoid constructing concrete actuator hardware inside controllers; `Mayday.Robots
 
 ## Related Findings
 
-[PeriodicScheduler constructed inside domain classes](../../../knowledge/findings/scheduler-constructed-inside-domain-classes.md) (`SwayBehaviorController` builds its own scheduler), [Lean reach budget](../../../knowledge/findings/lean-reach-budget.md) (the sway's targets lie within it), [StandingWide outside the hard regions](../../../knowledge/findings/standing-wide-outside-hard-regions.md) (why the wake-up ends on the footprints), [Leg regions build time](../../../knowledge/findings/leg-regions-build-time.md) (why sway starts the planner before waking up).
+[PeriodicScheduler constructed inside domain classes](../../../knowledge/findings/scheduler-constructed-inside-domain-classes.md) (`SwayBehaviorController` builds its own scheduler), [Lean reach budget](../../../knowledge/findings/lean-reach-budget.md) (the sway's targets lie within it), [StandingWide outside the hard regions](../../../knowledge/findings/standing-wide-outside-hard-regions.md) (why the feet go to their footprints before the planner takes over), [Leg regions build time](../../../knowledge/findings/leg-regions-build-time.md) (why sway starts the planner before standing up, and why the stand-up waits for it to take over).
 
 ## Related Root Causes
 
