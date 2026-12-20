@@ -40,7 +40,7 @@ PR #101, seven commits on `master`:
 ## Follow-up Work
 
 - MAY-121 Steps 6, 7 and 8, as in the design.
-- Find which posture-map lookups print `No leg posture for cell position` during sway ([finding](../findings/leg-regions-build-time.md)).
+- Done in [PR #107](https://github.com/LasseBoerresen/Mayday/pull/107): the `No leg posture for cell position` lines during sway all came from the leg regions build, not from ticks ([finding](../findings/leg-regions-build-time.md)).
 - Shorten the first-goal wait: build the regions earlier, or faster.
 - Run the lean manual tests and a stepping run on the robot.
 
