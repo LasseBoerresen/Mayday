@@ -369,11 +369,15 @@ public class WalkingPropertyTests(ITestOutputHelper output)
                 Planner.Status, Structure.GetPostures(), Structure.GetPositionsOf(LinkName.Tip), sent));
         }
 
-        internal string Summary(string id, int walked)
-        {
-            var lifts = Observations.Zip(Observations.Skip(1))
+        // How many times a leg lifted.
+        internal int Lifts(IReadOnlyList<Observation> observations) =>
+            observations.Zip(observations.Skip(1))
                 .Sum(p => MaydayLegId.AllLegIds.Count(l => PhaseOf(p.First, l) == Phase.Grounded
                     && PhaseOf(p.Second, l) == Phase.Swinging));
+
+        internal string Summary(string id, int walked)
+        {
+            var lifts = Lifts(Observations);
             var last = Observations[walked - 1].Status;
             var blocked = Observations.SelectMany(o => LegsOf(o))
                 .GroupBy(l => l.BlockedBy).Select(g => $"{g.Key} {g.Count()}");
