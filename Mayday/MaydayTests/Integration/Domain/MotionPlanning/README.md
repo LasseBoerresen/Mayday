@@ -42,12 +42,14 @@ shift directions.
 ### `StepRoomTests`
 
 Measures and guards how much room each leg has to step on flat ground at the
-standing lean (ground 8 cm below the thorax), against the default posture map.
+standing lean (ground 8 cm below the thorax), against the default posture map,
+at the default stance width and across `WalkingParameters.StanceWidthRange`.
 File: `StepRoomTests.cs`.
 
 | Test | What it checks |
 |---|---|
 | `GivenDefaultMap_WhenStandingStill_ThenEveryLegsShareHoldsA6CmStep` | On a 5 mm ground-plane grid, finds each leg's coverage as [`LegRegions`](../../../../Mayday/Domain/MotionPlanning/Internal/Gait/README.md) filters it: tips the map covers, at least 6 cm beyond the coxa mount along the leg's outward direction, with the femur at −0.25 rev or above, and overlaps between legs split by the nearer mount. Prints each leg's area, its largest disc and a coverage map, and asserts every leg's largest disc has a radius of at least 3 cm plus 1/64 m (a 6 cm step in any direction, with margin). |
+| `GivenDefaultMap_WhenStandingStillAtEveryWidthInTheRange_ThenEveryLegHasRoomForTheMinimumStepAtItsFootprint` | On the same coverage, each leg's room at its footprint scaled to a stance width: how far its coverage reaches from the footprint along the heading where it reaches least, on rays every 1/360 rev, to the last covered point within 0.5 mm. Prints the room from 0.8 to 1.2 times the default width, every 0.05 times, and the widest run of those widths around the default where every leg has room; asserts that every width in `WalkingParameters.StanceWidthRange`, every 0.05 times the default and its greatest, leaves every leg at least half the minimum step, plus the soft-region margin, plus one region cell (3.56 cm). |
 
 ### `TrackingMaydayMotionPlannerTests`
 

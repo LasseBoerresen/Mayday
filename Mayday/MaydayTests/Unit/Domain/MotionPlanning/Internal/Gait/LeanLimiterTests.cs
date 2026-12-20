@@ -226,7 +226,7 @@ public class LeanLimiterTests
     {
         var d = WalkingParameters.Default;
         return new WalkingParameters(
-            d.LiftHeight, d.VHalf, d.MinimumStep, d.MaxStepLength, d.SettleTolerance, d.SwingToDriftRatio,
+            d.StanceWidthRange, d.LiftHeight, d.VHalf, d.MinimumStep, d.MaxStepLength, d.SettleTolerance, d.SwingToDriftRatio,
             d.SettleSpeed, d.MinSwingDuration, d.MaxSwingDuration, d.MaxLegsInAir, margin, d.CenterOfMassOffset,
             d.SoftRegionMargin, d.AverageLinearAcceleration, d.AverageAngularAcceleration, d.MinRampDuration,
             d.MaxSpeed, d.MaxTurnRate, d.LeanShiftRate, d.LeanRotationRate, d.JointSpeedHeadroom);

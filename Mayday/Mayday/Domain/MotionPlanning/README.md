@@ -114,6 +114,7 @@ File: `WalkingParameters.cs`.
 
 | Member | Default | Meaning |
 |---|---|---|
+| `StanceWidthRange` | 0.8 to 1.15 times `Stance.DefaultStanceRadius` (21.40 to 30.77 cm) | Stance widths the planner walks with, where every leg has room for the minimum step around its footprint, as `StepRoomTests` measures; its least width must be above zero and at most its greatest. |
 | `LiftHeight` | 3 cm | Swing peak height. |
 | `VHalf` | 3 cm/s | Drift speed at which a step is half the longest step the leg has room for. |
 | `MinimumStep` | 2 cm | Shortest step while drifting. |
