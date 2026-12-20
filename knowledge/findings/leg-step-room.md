@@ -13,6 +13,47 @@ coverage was taken as the ground-plane tip positions that:
 Overlaps between legs were split along the bisector between their mounts. The
 largest disc inside each leg's share is the room to step in any direction.
 
+On the map of 1/128 m cells sampled at 1/384 rev joint steps (2026-12-20),
+the largest discs are 9.3 cm (front, back legs) and 9.0 cm (centre legs), at
+(±19.5, ±19.0), (−20.0, ±18.5) and (0, ±26.5 to 26.0) cm: within 0.5 cm of
+the footprints, which stay where the 1/192 rev map put them.
+
+### Room at the footprint across stance widths
+
+The stance width scales the footprints about the thorax origin, so away from
+the default width (26.75 cm) they leave their disc centres. The room at each
+footprint is how far its leg's coverage reaches from it along the heading
+where it reaches least, measured on rays every 1/360 rev to the last covered
+point within 0.5 mm, on the 1/128 m map at the standing lean (2026-12-20):
+
+| Width | Times the default | Front, back legs | Centre legs |
+|---|---|---|---|
+| 21.40 cm | 0.80 | 3.80 cm | 4.80 cm |
+| 22.74 cm | 0.85 | 5.00 cm | 5.95 cm |
+| 24.08 cm | 0.90 | 6.25 cm | 7.20 cm |
+| 25.42 cm | 0.95 | 7.55 cm | 8.50 cm |
+| 26.75 cm | 1.00 | 8.85 cm | 8.55 cm |
+| 28.09 cm | 1.05 | 8.15 cm | 7.20 cm |
+| 29.43 cm | 1.10 | 6.80 cm | 5.90 cm |
+| 30.77 cm | 1.15 | 5.45 cm | 4.55 cm |
+| 32.10 cm | 1.20 | 4.10 cm | 3.25 cm |
+
+Past the first 0.05 times the default, the room falls by about 1.3 cm per
+0.05 times on either side. The centre legs end with less when widening, the
+front and back legs when narrowing. Every width from 0.8 to 1.15 times the
+default leaves at least the 3.56 cm a step of the minimum 2 cm needs around
+the footprint (half the step, the 1 cm soft-region margin and one 1/64 m
+region cell); the tightest is the front and back legs' 3.80 cm at 0.8 times.
+At 1.2 times the centre legs have only 3.25 cm.
+`WalkingParameters.StanceWidthRange` is 0.8 to 1.15 times the default
+(21.40 to 30.77 cm).
+
+Measuring to the nearest uncovered point of a 5 mm grid instead, as the
+largest-disc measurement does, overstated the room by up to one grid step:
+0.3 to 0.45 cm here, enough to make 1.2 times look safe (3.70 cm).
+
+### Earlier maps
+
 On the map rebuilt at 1/192 rev joint steps (2026-12-18, no holes), measured
 through `LegRegions` coverage, which answers exactly as the map's `Covers`:
 
@@ -63,6 +104,10 @@ vertical body move first leaves a hard region, not by room on the ground.
 
 ## Why It Matters
 
+- The stance width can change by stepping between 0.8 and 1.15 times the
+  default without a leg running out of room for a minimum step; the narrowest
+  setting is the closest to the limit, so a map change shows there first.
+
 - Reactive stepping can be designed against today's map: neither extending
   the map nor analytical inverse kinematics
   ([MAY-74: Need: Mayday has analytical inverse kinematics with sub-mm accuracy](https://linear.app/mayday-robot/issue/MAY-74/need-mayday-has-analytical-inverse-kinematics-with-sub-mm-accuracy))
@@ -76,6 +121,12 @@ vertical body move first leaves a hard region, not by room on the ground.
   ground relative to each leg and changes them.
 
 ## Evidence
+
+- Per-width room measured 2026-12-20 on echo by
+  `GivenDefaultMap_WhenStandingStillAtEveryWidthInTheRange_ThenEveryLegHasRoomForTheMinimumStepAtItsFootprint`
+  in `StepRoomTests`, on the same 5 mm grid and coverage; it guards every
+  width in `WalkingParameters.StanceWidthRange`. With the range widened to
+  1.2 times the default it fails: the centre legs have 3.25 cm at 32.10 cm.
 
 - Rebuilt-map numbers measured 2026-12-18 by the same test, then reading
   `LegRegions.InCoverage`.
@@ -97,7 +148,9 @@ vertical body move first leaves a hard region, not by room on the ground.
 ## Recommendation
 
 Design stepping against today's map with the outward filter of 6 cm and the
-femur filter. Place footprints near each leg's disc centre. Rerun
+femur filter. Place footprints near each leg's disc centre. Keep the stance
+width within 0.8 to 1.15 times the default, and re-measure before widening
+the range. Rerun
 `StepRoomTests` with detailed console output when the map, the leg geometry or
 the standing lean changes, and before relying on these numbers at another
 lean.
