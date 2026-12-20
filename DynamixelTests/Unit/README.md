@@ -72,7 +72,9 @@ many bytes as the register has from behind the error byte of its receive
 buffer, which keeps the bytes of earlier packets. `AnswerLate(id, register)`
 makes the answer to the next read of that register arrive after the read has
 timed out, so every later single transfer with the actuator reads the packet
-of the transfer before it.
+of the transfer before it. The fake does not model the SDK's purge of the
+receive side before each transmit, which can end that shift on the robot
+([finding](../../knowledge/findings/dynamixel-sdk-single-read-accepts-any-status-packet.md)).
 File: `NativeSerialPortCommunicationBusTests.cs`.
 
 | Test | What it checks |
@@ -113,7 +115,7 @@ File: `PeriodicallyBatchedJointDriverTests.cs`.
 | `GivenInitializedJoint_WhenSetGoalAngle_ThenBatchWriteContainsStepsForThatJoint` | After `SetGoalAngleFor` with 30°, a batch write to `ControlRegister.GoalPosition` eventually (within 1 s) holds `StepAngle.ToSteps(30°)` for the joint. |
 | `GivenBusReadThrows_WhenDriverRuns_ThenFatalErrorHandlerReceivesTheException` | An exception from the bus's batch `Read` in the loop reaches the injected `RecordingFatalErrorHandler`. |
 | `GivenActuatorStopsAnsweringOnNativeBus_WhenDriverRuns_ThenKeepsMeasuringTheOtherAndWritingGoals` | On a real `Driver` and `NativeSerialPortCommunicationBus` over `FakeDynamixelPort`, with two initialized joints, silencing one leaves the loop measuring the other (its moved angle reaches the joint state) and writing goals (10 more group writes), within 5 s, and nothing reaches the `RecordingFatalErrorHandler` (MAY-110). |
-| `GivenAnswerArrivesLateOnNativeBus_WhenInitialize_ThenJointGoalIsTheActuatorsGoalPosition` (theory, `TheoryData<LateAnswerInput>`) | On the same real stack, with joint 15 at 65 °C and 0.3 % load as in the crash of 2026-12-20: when the answer to the temperature read, or to the goal position read, arrives late, `Initialize` still leaves the joint's goal at the actuator's goal position, the loop writes 10 goals, and nothing reaches the `RecordingFatalErrorHandler`. |
+| `GivenAnswerArrivesLateOnNativeBus_WhenInitialize_ThenJointGoalIsTheActuatorsGoalPosition` (theory, `TheoryData<LateAnswerInput>`) | On the same real stack, with joint 15 at 65 °C and 0.3 % load, the values decoded and fitted from the [crash of 2026-12-20](../../knowledge/root-causes/late-status-packet-read-as-goal-position.md): when the answer to the temperature read, or to the goal position read, arrives late, `Initialize` still leaves the joint's goal at the actuator's goal position, the loop writes 10 goals, and nothing reaches the `RecordingFatalErrorHandler`. |
 
 ## Invariants
 

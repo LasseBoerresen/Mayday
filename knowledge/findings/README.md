@@ -19,3 +19,4 @@ Record important, evidence-backed discoveries that have not necessarily caused a
 - [Claude Code background tasks and hooks](claude-code-background-tasks-and-hooks.md)
 - [$PSScriptRoot is empty in a script's parameter defaults under Windows PowerShell](psscriptroot-empty-in-param-defaults.md)
 - [Onboard charger and BMS candidates](onboard-charger-and-bms-candidates.md)
+- [The Dynamixel SDK takes any status packet from a servo as the answer to a single read](dynamixel-sdk-single-read-accepts-any-status-packet.md)

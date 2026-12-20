@@ -88,7 +88,8 @@ All types are in namespace `Dynamixel`.
     the FTDI device with serial number `FT2H2YMW`, requests 1 ms latency (see Common Pitfalls),
     reads its COM port name and closes it; then creates the SDK port and packet
     handlers, opens the port (`FailedToOpenPortException` on failure), sets
-    4,000,000 bit/s and a 2 ms packet timeout.
+    4,000,000 bit/s and a 2 ms packet timeout, which has no effect (see Common
+  Pitfalls).
   - Group reads and writes use SDK sync groups, one per `ControlRegister`,
     created on first use. An empty group write or read touches no port; the
     read returns an empty dictionary. A group write throws `Exception` when an
@@ -238,9 +239,14 @@ Opening ports and enabling/moving motors are explicit hardware actions; do not r
   after its read has timed out, while the next transfer with that actuator
   waits for its answer, is read as that transfer's answer. A successful read can then return
   a value built from another register's data, the packet's CRC and bytes of
-  earlier packets. The bus cannot tell. `Driver` rejects such a value where it is not a
-  position; a wrong value that is a valid step, or any other register's value,
-  passes.
+  earlier packets. The bus cannot tell. `Driver` rejects such a value where
+  it is not a position; a wrong value that is a valid step, or any other
+  register's value, passes. See
+  [the finding](../knowledge/findings/dynamixel-sdk-single-read-accepts-any-status-packet.md)
+  and [the crash it caused](../knowledge/root-causes/late-status-packet-read-as-goal-position.md).
+- The 2 ms packet timeout that `CreateInitialized` sets has no effect: the SDK
+  sets its own timeout, 34 ms, at every transfer that waits for an answer
+  (same finding).
 - `StepSpeed.ToSpeed` and `Driver.ReadLoadRatio` take the raw `uint` register
   value; `ToSpeed` applies no sign conversion.
 - The interop class's remarks name SDK v3.8.4; the bundled library is
@@ -267,15 +273,15 @@ Opening ports and enabling/moving motors are explicit hardware actions; do not r
 
 ## Related Findings
 
-[Mayday.Domain reference](../knowledge/findings/mayday-domain-hardware-reference.md), [Right coxa direction mismatch](../knowledge/findings/right-coxa-direction-mismatch.md).
+[Mayday.Domain reference](../knowledge/findings/mayday-domain-hardware-reference.md), [Right coxa direction mismatch](../knowledge/findings/right-coxa-direction-mismatch.md), [SDK single read accepts any status packet](../knowledge/findings/dynamixel-sdk-single-read-accepts-any-status-packet.md).
 
 ## Related Root Causes
 
-[Interpolation baseline drift](../knowledge/root-causes/interpolation-baseline-drift.md), [Step angle counts](../knowledge/root-causes/step-angle-4094-counts.md), [test host crash](../knowledge/root-causes/test-host-crash-from-scheduler-failfast.md), [physical tests leak the serial adapter](../knowledge/root-causes/physical-tests-leak-the-serial-adapter.md)
+[Interpolation baseline drift](../knowledge/root-causes/interpolation-baseline-drift.md), [Step angle counts](../knowledge/root-causes/step-angle-4094-counts.md), [test host crash](../knowledge/root-causes/test-host-crash-from-scheduler-failfast.md), [physical tests leak the serial adapter](../knowledge/root-causes/physical-tests-leak-the-serial-adapter.md), [late status packet read as a goal position](../knowledge/root-causes/late-status-packet-read-as-goal-position.md)
 
 ## Related Lessons Learned
 
-[Goal versus measured state](../knowledge/lessons-learned/goal-versus-measured-state.md), [Tests must discriminate](../knowledge/lessons-learned/tests-must-discriminate.md)
+[Goal versus measured state](../knowledge/lessons-learned/goal-versus-measured-state.md), [Tests must discriminate](../knowledge/lessons-learned/tests-must-discriminate.md), [Decode a garbage value's bytes](../knowledge/lessons-learned/decode-a-garbage-value-before-guessing-its-source.md)
 
 ## Related Failed Attempts
 
