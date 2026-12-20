@@ -58,18 +58,21 @@ public sealed class LegRegions
     /// <summary>
     /// Builds the regions of <paramref name="reach"/>. Per leg, a grid of cells <see cref="CellSize"/> on a side,
     /// centred on whole multiples of it in the leg's frame, over a box 50 cm across in x and y around the mount and
-    /// from 20 cm below the mount to 5 cm above it. A cell is in the leg's coverage when, at its centre:
+    /// from 20 cm below the mount to 5 cm above it. A cell is in the leg's coverage when:
     /// <list type="bullet">
-    /// <item>the tip is at least 6 cm beyond the mount along the leg's outward direction;</item>
-    /// <item><paramref name="reach"/> covers it, with a femur at <see cref="LegReach.LowestSafeFemurAngle"/> or above
-    /// in the posture from <see cref="MaydayLegPosture.Standing"/>;</item>
+    /// <item>its centre is at least 6 cm beyond the mount along the leg's outward direction;</item>
+    /// <item><paramref name="reach"/> covers its points toward at least one neighbour, and where it covers the centre,
+    /// does so with a femur at <see cref="LegReach.LowestSafeFemurAngle"/> or above in the posture from
+    /// <see cref="MaydayLegPosture.Standing"/>;</item>
     /// <item>no other leg whose mount is nearer, seen from above in the thorax frame, passes the first two.</item>
     /// </list>
-    /// A point is looked up at its nearest cell centre; a point outside the box is in no region.
+    /// A point is looked up at its nearest cell centre; a point outside the box is in no region. Asks
+    /// <paramref name="reach"/> for a posture only where it covers.
     /// </summary>
     /// <remarks>
-    /// A posture map covers a point when it holds the point's cell and the neighbour cell nearest the point, so the
-    /// reach is asked once per cell and neighbour, at a point inside the cell toward that neighbour.
+    /// A posture map covers a point when it holds the point's cell and, off the cell's centre, the neighbour cell
+    /// nearest the point, so the reach is asked once per cell and neighbour, at a point inside the cell toward that
+    /// neighbour.
     /// <see cref="InCoverage"/> then answers as the reach would at the point itself, to within one posture map cell
     /// at the edge of the reach where a grid cell spans more than one map cell; a hard cell is covered at every point
     /// toward every neighbour.
@@ -256,12 +259,15 @@ public sealed class LegRegions
             return toward;
         }
 
+        // A cell the reach covers only in part, toward a neighbour, may have an uncovered centre: there the femur is not
+        // looked up, as the lookup would fall back to Standing, whose femur passes anyway, and print a miss.
         static bool PassesFilters(MaydayLegId legId, LegReach reach, (int I, int J, int K) cell)
         {
             var centre = CentreOf(cell);
             return centre.X >= LeastDistanceBeyondMount
-                && reach.PostureFor(legId, centre, MaydayLegPosture.Standing).FemurAngle
-                >= LegReach.LowestSafeFemurAngle;
+                && (!reach.Covers(legId, centre)
+                    || reach.PostureFor(legId, centre, MaydayLegPosture.Standing).FemurAngle
+                    >= LegReach.LowestSafeFemurAngle);
         }
 
         // These reached cells less those that another leg with a nearer mount reaches too.

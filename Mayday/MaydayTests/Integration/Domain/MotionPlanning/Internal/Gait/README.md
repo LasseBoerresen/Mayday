@@ -14,6 +14,7 @@ on the robot's default posture map (namespace
 | Test | What it checks |
 |---|---|
 | `GivenDefaultMap_WhenStandingAtTheDiscCentres_ThenEveryLegHas3CmOfSoftTravelAlongEveryHeading` | At the centre of each leg's largest step disc on the default map, as `StepRoomTests` measures it ((±19.5, ±18.5) and (0, ±26.5) cm), and the standing lean, the soft travel walking toward and away from each of 8 headings is at least 3 cm, the room the foot-drift cap of Step 5c relies on. Prints the travel per leg and heading and the build time. |
+| `GivenDefaultMap_WhenBuild_ThenAsksForNoPostureTheMapDoesNotCover` | Building the regions on the default map asks for no posture at a tip the map does not cover: before the fix, 2,370 such lookups per build each printed a "No leg posture for cell position" miss. Builds the regions afresh, about 12 s. |
 
 ### `SwingJointSpeedTests`
 

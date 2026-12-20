@@ -221,14 +221,15 @@ leg's own frame, built once from a `LegReach` (`Build`) or taken from a cache
 per posture map (`For`). Building the default map's regions takes about 12 s.
 File: `LegRegions.cs`.
 
-A posture map covers a point when it holds the point's cell and the neighbour
-cell nearest the point. So the reach is asked once per cell and neighbour, at
+A posture map covers a point when it holds the point's cell and, off the
+cell's centre, the neighbour cell nearest the point. So the reach is asked once per cell and neighbour, at
 a point inside the cell toward that neighbour, and each cell remembers toward
 which of its 26 neighbours it is covered.
 
 - **Coverage**: cells whose centre lies at least 6 cm beyond the mount along
   the leg's outward direction, that the reach covers toward some neighbour,
-  with a femur at `LowestSafeFemurAngle` or above at the centre, and that no
+  with a femur at `LowestSafeFemurAngle` or above at the centre where it
+  covers the centre (the build asks for no posture it does not cover), and that no
   leg whose mount is nearer (seen from above in the thorax frame) also
   reaches. `InCoverage` of a point also needs the point itself 6 cm beyond
   the mount and the reach covering it toward its nearest neighbour. Since a

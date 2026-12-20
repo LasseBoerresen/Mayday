@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using JetBrains.Annotations;
 using Mayday.Domain;
 using Mayday.Domain.Components;
@@ -49,6 +50,7 @@ public class LegRegionsTests
         new("near the mount within its cell", MaydayLegId.LeftCenter, AtCell(3.7, 0, -4), false, false),
         new("edge cell, the half beyond the box", MaydayLegId.LeftCenter, AtCell(9, 6.45, -4), false, false),
         new("edge cell, the half inside the box", MaydayLegId.LeftCenter, AtCell(9, 5.7, -4), true, false),
+        new("cell the box covers only toward the cell above", MaydayLegId.LeftCenter, AtCell(9, 0, -9.7), true, false),
         new("outside the box", MaydayLegId.LeftCenter, AtCell(9, 0, 20), false, false),
         new("another leg", MaydayLegId.LeftFront, AtCell(9, 0, -4), false, false),
     ];
@@ -220,6 +222,37 @@ public class LegRegionsTests
         Assert.Same(first, second);
         Assert.NotSame(first, LegRegions.For(new PostureMapLegReach(new EmptyMap())));
         Assert.False(first.InCoverage(MaydayLegId.LeftCenter, AtCell(9, 0, -4)));
+    }
+
+    [Fact]
+    public void GivenBoxReachWithCellsCoveredOnlyInPart_WhenBuild_ThenAsksForPosturesOnlyWhereTheReachCovers()
+    {
+        // Given
+        // The box ends 0.4 cells into the bottom layer of cells (z cell -10), which it covers toward the layer above
+        // but not at their centres.
+        var reach = new LookupRecordingReach(new BoxReach(MaydayLegId.LeftCenter));
+
+        // When
+        LegRegions.Build(reach);
+
+        // Then
+        Assert.Empty(reach.UncoveredLookups);
+    }
+
+    // Records the tips a reach is asked for a posture at that it does not cover.
+    sealed class LookupRecordingReach(LegReach reach) : LegReach
+    {
+        public ConcurrentBag<Xyz> UncoveredLookups { get; } = [];
+
+        public bool Covers(MaydayLegId legId, Xyz legFrameTip) => reach.Covers(legId, legFrameTip);
+
+        public MaydayLegPosture PostureFor(MaydayLegId legId, Xyz legFrameTip, MaydayLegPosture startingPosture)
+        {
+            if (!reach.Covers(legId, legFrameTip))
+                UncoveredLookups.Add(legFrameTip);
+
+            return reach.PostureFor(legId, legFrameTip, startingPosture);
+        }
     }
 
     // Reaches a box in the leg frame, for one leg or for every leg, with its femur folded beyond x = 0.22 m. A hole,

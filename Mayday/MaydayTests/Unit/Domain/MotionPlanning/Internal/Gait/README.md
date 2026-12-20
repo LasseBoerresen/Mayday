@@ -151,7 +151,7 @@ beyond x = 0.22 m (comment in the class).
 
 | Test | What it checks |
 |---|---|
-| `GivenBoxReach_WhenAskedAboutAPoint_ThenAppliesTheFiltersAndErosion` (theory) | The outward filter at the cell and at the point, the femur filter, erosion, nearest-cell rounding, a cell the box ends inside (the half beyond the box is not covered), the grid's bounds and the per-leg grids. |
+| `GivenBoxReach_WhenAskedAboutAPoint_ThenAppliesTheFiltersAndErosion` (theory) | The outward filter at the cell and at the point, the femur filter, erosion, nearest-cell rounding, a cell the box ends inside (the half beyond the box is not covered), a cell the box covers only toward the cell above (in coverage though its centre is not covered), the grid's bounds and the per-leg grids. |
 | `GivenBoxReach_WhenClearance_ThenIsTheDistanceToTheNearestCellOutside` (theory) | Clearance. |
 | `GivenAHoleAtADiagonalNeighbour_WhenInHard_ThenTheCellIsCoveredButNotHard` | A cell whose points toward a missing diagonal neighbour are not covered stays in coverage but leaves the hard region. |
 | `GivenReachOverlappingForEveryLeg_WhenBuild_ThenTheLegWithTheNearerMountGetsThePoint` | The overlap share. |
@@ -159,6 +159,7 @@ beyond x = 0.22 m (comment in the class).
 | `GivenThoraxShiftedTowardOrAwayFromTheLeg_WhenRemainingTravelTowardTheMount_ThenIsShorterOrLonger` | The lean moves the region. |
 | `GivenFootprint_WhenMaxStep_ThenIsTwiceTheShorterTravelCapped` (theory) | `MaxStep`. |
 | `GivenPostureMapReach_WhenForTwice_ThenBuildsOnceForThatMap` | The cache per map. |
+| `GivenBoxReachWithCellsCoveredOnlyInPart_WhenBuild_ThenAsksForPosturesOnlyWhereTheReachCovers` | The build asks the reach for no posture at a tip it does not cover, such as the centres of the bottom cells the box ends 0.4 cells into. |
 
 ## Invariants
 
