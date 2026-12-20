@@ -57,12 +57,18 @@ All types are in namespace `Dynamixel`.
     `DriveMode` direction bit, position P/I/D gains (500, 200, 4000) and
     `ReturnDelayTime` 0, then enables torque.
   - `ReadAngles(IEnumerable<ActuatorId>)`: one group read of `PresentPosition`;
-    an actuator that did not answer is left out of the result.
+    an actuator that did not answer, or whose value is not a position
+    (`StepAngle.IsStep`), is left out of the result, the latter with a log line.
   - `SetGoalAngles(IReadOnlyDictionary<ActuatorId, Angle>)`: one group write of
     `GoalPosition`.
-  - `ReadAngle`, `ReadAngleGoal`, `ReadSpeed`, `ReadTemperature`,
-    `ReadLoadRatio` (`ActuatorId`): single reads of `PresentPosition`,
-    `GoalPosition`, `PresentVelocity`, `PresentTemperature` and `PresentLoad`.
+  - `ReadAngle`, `ReadAngleGoal` (`ActuatorId`): single reads of
+    `PresentPosition` and `GoalPosition`, tried up to three times. A read
+    counts only when the actuator answered with a position
+    (`StepAngle.IsStep`); when none of the three does, they throw
+    `IOException`.
+  - `ReadSpeed`, `ReadTemperature`, `ReadLoadRatio` (`ActuatorId`): single
+    reads of `PresentVelocity`, `PresentTemperature` and `PresentLoad`. A read
+    the actuator did not answer counts as 0.
   - `RotateAt(ActuatorId, RotationalSpeed)`: throws `NotImplementedException`.
 
 ### Communication bus
@@ -70,7 +76,8 @@ All types are in namespace `Dynamixel`.
 - `CommunicationBus` (`CommunicationBus.cs`): `IDisposable` interface for
   register access: group `Write(IReadOnlyDictionary<Id, uint>, ControlRegister)`
   and `Read(IEnumerable<Id>, ControlRegister)`, single `Write(Id,
-  ControlRegister, uint)` and `Read(Id, ControlRegister)`, `Reboot(Id)` and
+  ControlRegister, uint)` and `Read(Id, ControlRegister)`, which returns
+  `null` when the actuator did not answer, `Reboot(Id)` and
   `Ping(Id)`, which returns whether the actuator answered (an answer reporting
   an actuator error, such as a hardware alert, counts as answered).
 - `NativeSerialPortCommunicationBus` (`NativeSerialPortCommunicationBus.cs`):
@@ -113,8 +120,8 @@ All types are in namespace `Dynamixel`.
   (address 661).
 - `Id(int)` (`Id.cs`): `ActuatorId` for a Dynamixel ID; `Broadcast` (254),
   `FromBase(ActuatorId)`, implicit conversion to `byte`.
-- `StepAngle` (`StepAngle.cs`): `StepCenter` (2,048), `ToAngle(uint)`,
-  `ToSteps(Angle)`.
+- `StepAngle` (`StepAngle.cs`): `StepCenter` (2,048), `IsStep(uint)`,
+  `ToAngle(uint)`, `ToSteps(Angle)`.
 - `DynamixelRotationalSpeed(uint Value)` (`DynamixelRotationalSpeed.cs`):
   `StepSize` (0.229 rpm), `FromRotationalSpeed(RotationalSpeed)`,
   which rounds up to the next step.
@@ -176,7 +183,9 @@ Keep native SDK calls within this adapter; higher-level code should use stable c
 
 `Id` accepts 0 to 254 and throws `ArgumentOutOfRangeException` otherwise. `RotationDirection.FromDomain` throws `ArgumentOutOfRangeException` for an unknown direction.
 
-`StepAngle` maps XL430 position steps 0 to 4,095 (4,096 counts per revolution, 0.088 degrees per count, center step 2,048) to angles from -0.5 up to, but not including, 0.5 revolutions, and rounds an angle to the nearest step. Every step the actuator can report round-trips through `ToAngle` and `ToSteps`, including both ends of the range. `ToSteps` throws `ArgumentException` for an angle outside that range. Source: Robotis e-Manual, XL430-W250 control table.
+`StepAngle` maps XL430 position steps 0 to 4,095 (4,096 counts per revolution, 0.088 degrees per count, center step 2,048) to angles from -0.5 up to, but not including, 0.5 revolutions, and rounds an angle to the nearest step. Every step the actuator can report round-trips through `ToAngle` and `ToSteps`, including both ends of the range. `ToSteps` throws `ArgumentException` for an angle outside that range. `IsStep` tells whether a register value is one of those steps; `ToAngle` does not check. Source: Robotis e-Manual, XL430-W250 control table.
+
+A position `Driver` hands out is always a step the actuator answered with: `ReadAngle`, `ReadAngleGoal` and `ReadAngles` never turn an unanswered read, or a value outside steps 0 to 4,095, into an angle. `PeriodicallyBatchedJointDriver` sends the goal it read at `Initialize` straight back to the actuator, so a made-up goal would move the joint or, outside the range, stop the robot.
 
 `Driver.Initialize` owns each actuator's Drive Mode register: it writes the rotation direction to bit 0 (0 normal, 1 reverse) and clears every other bit, whatever the actuator had stored. Bit 2 must stay clear (velocity-based profile), because the velocity limit is written to `ProfileVelocity` as a speed; with bit 2 set the actuator reads it as a move duration in ms. Source: Robotis e-Manual, XL430-W250 Drive Mode (address 10).
 
@@ -218,9 +227,20 @@ Opening ports and enabling/moving motors are explicit hardware actions; do not r
   console and does not throw, and a group read leaves out an actuator that did
   not answer, so one failed read or write does not stop the robot. The
   periodic joint driver then keeps that joint's last measured angle, with
-  nothing in the joint state saying it is stale. A failed single read returns
-  whatever the SDK returned. Only `Ping` and the group read act on the result:
-  `Ping` returns `false`, and the group read falls back to single reads.
+  nothing in the joint state saying it is stale. `Ping`, the single read and
+  the group read act on the result: `Ping` returns `false`, a single read
+  returns `null`, and the group read falls back to single reads. A failed
+  write is only logged.
+- The SDK takes a status packet from the actuator for the answer to a single
+  transfer, matching it by ID at most, and copies as many bytes as the register has from it,
+  whether or not the packet holds that many. It purges the port's receive
+  side before each transmit, so only a status packet that reaches the PC
+  after its read has timed out, while the next transfer with that actuator
+  waits for its answer, is read as that transfer's answer. A successful read can then return
+  a value built from another register's data, the packet's CRC and bytes of
+  earlier packets. The bus cannot tell. `Driver` rejects such a value where it is not a
+  position; a wrong value that is a valid step, or any other register's value,
+  passes.
 - `StepSpeed.ToSpeed` and `Driver.ReadLoadRatio` take the raw `uint` register
   value; `ToSpeed` applies no sign conversion.
 - The interop class's remarks name SDK v3.8.4; the bundled library is

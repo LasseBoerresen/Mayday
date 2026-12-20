@@ -108,6 +108,17 @@ public class StepAngleTests
         Assert.Throws<ArgumentException>(toSteps);
     }
 
+    [Theory]
+    [InlineData(0u, true)]
+    [InlineData(4095u, true)]
+    [InlineData(4096u, false)]
+    // What the SDK built from a temperature answer in the pre-push crash of 2026-12-20.
+    [InlineData(0x5FF0D941u, false)]
+    void GivenRegisterValue_WhenIsStep_ThenTrueOnlyForStepsTheActuatorReports(uint steps, bool expected)
+    {
+        Assert.Equal(expected, StepAngle.IsStep(steps));
+    }
+
     [Fact]
     void GivenAngleJustBelowHalfRevolution_WhenToSteps_ThenReturnsHighestStep()
     {

@@ -29,6 +29,9 @@ public class Driver(CommunicationBus _communicationBus, RotationalSpeed velocity
         : throw new ArgumentOutOfRangeException(
             nameof(velocityLimit), velocityLimit, "The actuator reads a velocity limit of 0 as no limit.");
     
+    // How many times a single position read is tried before the actuator counts as not answering it.
+    const int PositionReadAttempts = 3;
+
     // TODO use PID values or remove them!
     static uint _POSITION_P_GAIN_SOFT = 500; // 640;  // 200;
     static uint _POSITION_I_GAIN_SOFT = 200;
@@ -60,6 +63,13 @@ public class Driver(CommunicationBus _communicationBus, RotationalSpeed velocity
         TorqueEnable(id);
     }
 
+    /// <summary>
+    /// Reads the measured angle of every actuator in <paramref name="ids"/> in one transfer.
+    /// </summary>
+    /// <returns>
+    /// The angle of each actuator that answered with a position, by ID. An actuator that did not answer, or whose
+    /// answer is not a position (see <see cref="StepAngle.IsStep"/>), is left out and logged.
+    /// </returns>
     public IDictionary<ActuatorId, Angle> ReadAngles(IEnumerable<ActuatorId> ids)
     {
         var dynamixelIds = ids.Select(Id.FromBase);
@@ -67,6 +77,7 @@ public class Driver(CommunicationBus _communicationBus, RotationalSpeed velocity
         var positionStepsById = _communicationBus.Read(dynamixelIds, ControlRegister.PresentPosition);
 
         return positionStepsById
+            .Where(kvp => IsPosition(kvp.Key, ControlRegister.PresentPosition, kvp.Value))
             .Map(kvp => ((ActuatorId)kvp.Key, StepAngle.ToAngle(kvp.Value)))
             .ToDictionary();
     }
@@ -85,19 +96,15 @@ public class Driver(CommunicationBus _communicationBus, RotationalSpeed velocity
         throw new NotImplementedException();
     }
 
-    public Angle ReadAngle(ActuatorId id)
-    {
-        var positionSteps = _communicationBus.Read(Id.FromBase(id), ControlRegister.PresentPosition);
-
-        var angle = StepAngle.ToAngle(positionSteps);
-        
-        // Console.WriteLine("new Angle: " + angle);
-        return angle;
-    }
+    /// <summary>Reads the actuator's measured angle, trying up to three times.</summary>
+    /// <exception cref="IOException">
+    /// No read was answered with a position (see <see cref="StepAngle.IsStep"/>).
+    /// </exception>
+    public Angle ReadAngle(ActuatorId id) => ReadPosition(id, ControlRegister.PresentPosition);
 
     public LoadRatio ReadLoadRatio(ActuatorId id)
     {
-        var loadSteps = _communicationBus.Read(Id.FromBase(id), ControlRegister.PresentLoad);
+        var loadSteps = ReadOrZero(id, ControlRegister.PresentLoad);
         
         // TODO Test with real dynamixels, that -1000:1000 range is converted correctly, from uint to int...
         return LoadRatio.FromSteps((int)loadSteps);
@@ -105,28 +112,55 @@ public class Driver(CommunicationBus _communicationBus, RotationalSpeed velocity
 
     public UnitsNet.Temperature ReadTemperature(ActuatorId id)
     {
-        var temperatureSteps = _communicationBus.Read(Id.FromBase(id), ControlRegister.PresentTemperature);
+        var temperatureSteps = ReadOrZero(id, ControlRegister.PresentTemperature);
 
         return StepTemperature.ToTemperature(temperatureSteps);
     }
 
-    public Angle ReadAngleGoal(ActuatorId id)
-    {
-        var positionSteps = _communicationBus.Read(Id.FromBase(id), ControlRegister.GoalPosition);
-        
-        return StepAngle.ToAngle(positionSteps);
-    }
+    /// <summary>Reads the angle the actuator is holding as its goal, trying up to three times.</summary>
+    /// <exception cref="IOException">
+    /// No read was answered with a position (see <see cref="StepAngle.IsStep"/>).
+    /// </exception>
+    public Angle ReadAngleGoal(ActuatorId id) => ReadPosition(id, ControlRegister.GoalPosition);
 
     public RotationalSpeed ReadSpeed(ActuatorId id)
     {
-        var speedSteps = _communicationBus.Read(Id.FromBase(id), ControlRegister.PresentVelocity);
+        var speedSteps = ReadOrZero(id, ControlRegister.PresentVelocity);
         
         return StepSpeed.ToSpeed(speedSteps);
     }
 
+    Angle ReadPosition(ActuatorId id, ControlRegister cr)
+    {
+        // A position read here becomes the joint's goal or its measured angle, so a read that was not answered, or was
+        // answered with something else than a position, must not pass for one. Try again instead: the bus loses an
+        // answer now and then, and the SDK takes any status packet from the actuator for the answer, also a late one
+        // to an earlier read.
+        for (var attempt = 1; attempt <= PositionReadAttempts; attempt++)
+        {
+            if (_communicationBus.Read(Id.FromBase(id), cr) is { } steps && IsPosition(id, cr, steps))
+                return StepAngle.ToAngle(steps);
+        }
+
+        throw new IOException($"{id} did not answer {PositionReadAttempts} reads of {cr.Name} with a position.");
+    }
+
+    static bool IsPosition(ActuatorId id, ControlRegister cr, uint steps)
+    {
+        var isPosition = StepAngle.IsStep(steps);
+        if (!isPosition)
+            Console.WriteLine($"{DateTime.UtcNow}: {id} answered a read of {cr.Name} with {steps}, which is not a position");
+
+        return isPosition;
+    }
+
+    // A read the actuator did not answer counts as 0, which is what the SDK hands back for it. Unlike a position,
+    // these values steer nothing: they fill the joint's initial state and decide whether to reboot.
+    uint ReadOrZero(ActuatorId id, ControlRegister cr) => _communicationBus.Read(Id.FromBase(id), cr) ?? 0;
+
     bool HasHardwareError(ActuatorId id)
     {
-        var hardwareErrorStatus = _communicationBus.Read(Id.FromBase(id), ControlRegister.HardwareErrorStatus);
+        var hardwareErrorStatus = ReadOrZero(id, ControlRegister.HardwareErrorStatus);
         if (hardwareErrorStatus != 0)
             Console.WriteLine($"{id} HardwareErrorStatus: {hardwareErrorStatus:b8}");
 

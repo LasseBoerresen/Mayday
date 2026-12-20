@@ -84,6 +84,37 @@ public class NativeSerialPortCommunicationBusTests
     }
 
     [Fact]
+    public void GivenActuatorDoesNotAnswer_WhenReadFromIt_ThenReturnsNoValue()
+    {
+        // Given
+        // The SDK hands back 0 for a read that timed out, which would pass for a register value.
+        _port.Silence(_id);
+        var bus = CreateBus();
+
+        // When
+        var value = bus.Read(_id, ControlRegister.PresentPosition);
+
+        // Then
+        value.Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData(0u)]
+    [InlineData(1234u)]
+    public void GivenActuatorAnswers_WhenReadFromIt_ThenReturnsItsValue(uint registerValue)
+    {
+        // Given
+        _port.SetValue(_id, ControlRegister.PresentPosition, registerValue);
+        var bus = CreateBus();
+
+        // When
+        var value = bus.Read(_id, ControlRegister.PresentPosition);
+
+        // Then
+        value.Should().Be(registerValue);
+    }
+
+    [Fact]
     public void GivenActuatorAnswersWithHardwareAlert_WhenGroupWriteGoalPositions_ThenDoesNotThrow()
     {
         // Given

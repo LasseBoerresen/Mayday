@@ -51,7 +51,8 @@ public class NativeSerialPortCommunicationBusTests
         const int toleranceInAngleSteps = 30;
         
         var currentPosition = _nativeSerialPortCommunicationBus.Read(_id, ControlRegister.GoalPosition);
-        var absoluteDifference = Math.Abs((int)currentPosition - goal);
+        Assert.NotNull(currentPosition);
+        var absoluteDifference = Math.Abs((int)currentPosition.Value - goal);
         
         Assert.True(absoluteDifference < toleranceInAngleSteps);
     }

@@ -16,7 +16,16 @@ public static class StepAngle
     const uint HighestStep = StepsPerRevolution - 1;
     static readonly Angle StepSize = Angle.FromRevolutions(1.0 / StepsPerRevolution);
 
-    /// <summary>Converts a position step reported by the actuator to its angle from the center step.</summary>
+    /// <summary>
+    /// Whether <paramref name="steps"/> is a position the actuator reports and accepts, 0 to 4,095. A register value
+    /// outside that range is not a position.
+    /// </summary>
+    public static bool IsStep(uint steps) => steps <= HighestStep;
+
+    /// <summary>
+    /// Converts a position step reported by the actuator to its angle from the center step. Meant for a value that
+    /// <see cref="IsStep"/> accepts.
+    /// </summary>
     public static Angle ToAngle(uint steps)
     {
         return ((int)steps - StepCenter) * StepSize.ToUnit(AngleUnit.Revolution);

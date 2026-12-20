@@ -18,7 +18,14 @@ public interface CommunicationBus : IDisposable
     /// </returns>
     public IReadOnlyDictionary<Id, uint> Read(IEnumerable<Id> ids, ControlRegister cr);
     public void Write(Id id, ControlRegister cr, uint value);
-    public uint Read(Id id, ControlRegister cr);
+    /// <summary>
+    /// Reads <paramref name="cr"/> from the actuator with <paramref name="id"/>.
+    /// </summary>
+    /// <returns>
+    /// The register's value, or <c>null</c> when the actuator did not answer. An answer that reports an actuator
+    /// error, such as a hardware alert, still counts as answered.
+    /// </returns>
+    public uint? Read(Id id, ControlRegister cr);
     public void Reboot(Id id);
     /// <summary>
     /// Sends a ping to the actuator with <paramref name="id"/>.
