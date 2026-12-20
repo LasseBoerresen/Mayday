@@ -66,8 +66,10 @@ public class WalkingPropertyTests(ITestOutputHelper output)
     // Sway steps when it runs: a lift or more per leg per minute, at the least.
     const int LeastSwayLifts = 18;
 
-    // But slightly: about one step per leg per 5 s sway target, at most 12 lifts per leg per minute.
-    const int MostSwayLifts = 6 * 12 * 3;
+    // But slightly: about one step per leg per 5 s sway target, at most 13 lifts per leg per minute. At the 0.215 m
+    // stance (MAY-167) each foot has about half the room to step it had at 0.2675 m, so its steps are shorter: the
+    // sway made 201 lifts at 0.2675 m and 218 at 0.215 m.
+    const int MostSwayLifts = 6 * 13 * 3;
 
     // Sway turns the body, at a fifth of its turn cap at least.
     static readonly RotationalSpeed LeastSwayTurnRate = SwayStep.MaxTurnRate / 5;
@@ -191,6 +193,7 @@ public class WalkingPropertyTests(ITestOutputHelper output)
         // Given
         // Sway's stand-up, then sway's goals, renewed as often as sway renews them.
         var walk = new EchoWalk(standingUp: true);
+        var risen = walk.Observations.Count;
         var goals = new SwayGoals(new Random(166), ReachBudget.Measured);
         List<Length> widths = [];
 
@@ -225,7 +228,8 @@ public class WalkingPropertyTests(ITestOutputHelper output)
             $"The body turned {farthestTurn.Revolutions:F4} rev from where the sway started.");
         Assert.All(walk.Observations.Take(swayed), o => Assert.False(o.Status.TimedOut, "A sway goal timed out."));
         Assert.True(fastestTurn > LeastSwayTurnRate, "The body never turned.");
-        var lifts = walk.Lifts(walk.Observations.Take(swayed).ToList());
+        // From the default footprints the stand-up ends at, so its steps in from the rise width do not count.
+        var lifts = walk.Lifts(walk.Observations.Take(swayed).Skip(risen).ToList());
         Assert.True(lifts >= LeastSwayLifts, $"Only {lifts} lifts while swaying.");
         Assert.True(lifts <= MostSwayLifts, $"{lifts} lifts while swaying, more than {MostSwayLifts}.");
     }
@@ -398,6 +402,10 @@ public class WalkingPropertyTests(ITestOutputHelper output)
     // An echo robot standing on its footprints, a planner that was not started, and what each tick did.
     sealed class EchoWalk
     {
+        // Standing at the width StandUpSitDown raises the body at.
+        static readonly Motion AtRiseWidth =
+            Motion.StandingStill with { StanceRadius = StandUpSitDown.RiseStanceRadius };
+
         readonly int _sentBefore;
 
         internal EchoWalk(bool standingUp = false)
@@ -407,7 +415,7 @@ public class WalkingPropertyTests(ITestOutputHelper output)
             {
                 echo.SetPostureForAllLegs(Timed<MaydayLegPosture>.Passed(MaydayLegPosture.Sitting));
                 echo.MoveTipsTo(Timed<MaydayStructureSet<Xyz>>.Passed(Stance.GetTipPositionsInThoraxFrameFor(
-                    Motion.StandingStill with
+                    AtRiseWidth with
                     {
                         Lean = Transform.FromXyz(new Xyz(Length.Zero, Length.Zero, StandUpSitDown.HoverDepth)),
                     })));
@@ -421,10 +429,12 @@ public class WalkingPropertyTests(ITestOutputHelper output)
             _sentBefore = Structure.SentTips.Count;
             if (standingUp)
             {
-                // As StandUpSitDown raises the body once the planner takes over; observed, so every property holds
-                // through the rise.
-                Planner.Goal = Clock.ScheduleIn(Motion.StandingStill, StandUpSitDown.RiseDuration);
+                // As StandUpSitDown raises the body at the rise width once the planner takes over, then steps the
+                // feet in to the default width; observed, so every property holds through the rise and the steps.
+                Planner.Goal = Clock.ScheduleIn(AtRiseWidth, StandUpSitDown.RiseDuration);
                 Ticks.TickFor(StandUpSitDown.RiseDuration + TimeSpan.FromSeconds(1), Observe);
+                Planner.Goal = Clock.ScheduleIn(Motion.StandingStill, StandUpSitDown.MoveDuration);
+                Ticks.TickFor(SettleDuration, Observe);
             }
         }
 

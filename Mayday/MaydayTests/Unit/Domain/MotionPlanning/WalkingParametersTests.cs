@@ -21,8 +21,7 @@ public class WalkingParametersTests
         // When
         var values = new object[]
         {
-            Math.Round(parameters.StanceWidthRange.Min / Stance.DefaultStanceRadius, 9),
-            Math.Round(parameters.StanceWidthRange.Max / Stance.DefaultStanceRadius, 9), parameters.LiftHeight.Centimeters, parameters.VHalf.CentimetersPerSecond,
+            parameters.StanceWidthRange.Min.Meters, parameters.StanceWidthRange.Max.Meters, parameters.LiftHeight.Centimeters, parameters.VHalf.CentimetersPerSecond,
             parameters.MinimumStep.Centimeters, parameters.MaxStepLength.Centimeters,
             parameters.SettleTolerance.Centimeters, parameters.SwingToDriftRatio,
             parameters.SettleSpeed.CentimetersPerSecond, parameters.MinSwingDuration.TotalSeconds,
@@ -39,7 +38,7 @@ public class WalkingParametersTests
         Assert.Equal(
             new object[]
             {
-                0.8, 1.15, 3.0, 3.0, 2.0, 8.0, 1.0, 2.5, 10.0, 0.3, 0.8, 2, 3.0, Xyz.Zero, 1.0, 20.0, 0.2, 0.3, 5.0, 0.03, 2.0, 0.05,
+                0.21, 0.315, 3.0, 3.0, 2.0, 8.0, 1.0, 2.5, 10.0, 0.3, 0.8, 2, 3.0, Xyz.Zero, 1.0, 20.0, 0.2, 0.3, 5.0, 0.03, 2.0, 0.05,
                 80.0,
             },
             values);

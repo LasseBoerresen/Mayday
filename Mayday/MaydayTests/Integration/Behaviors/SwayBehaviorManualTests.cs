@@ -106,13 +106,13 @@ public class SwayBehaviorManualTests
 
             // Then
             Assert.True(
-                Human.Confirms("Did the body keep moving, shifting up to about 3 cm and tilting and turning up to about 0.03 rev, in changing directions?"),
+                Human.Confirms("Did the body keep moving, shifting up to about 0.016 m and tilting and turning up to about 0.025 rev, in changing directions?"),
                 "The person watching did not see the body shift, tilt and turn.");
             Assert.True(
-                Human.Confirms("Did each leg step about once every 5 s, never two neighbours at once, while the stance widened and narrowed by about 1 cm?"),
+                Human.Confirms("Did each leg step about once every 5 s, never two neighbours at once, while the stance widened by up to about 0.01 m and narrowed by up to about 0.005 m?"),
                 "The person watching did not see the legs step while the stance changed.");
             Assert.True(
-                Human.Confirms("Did it stay where it stood up, its feet stepping around their spots and its body never more than about 7 cm or 0.05 rev from where it started, never walking off to one side?"),
+                Human.Confirms("Did it stay where it stood up, its feet stepping around their spots and its body never more than about 0.05 m or 0.05 rev from where it started, never walking off to one side?"),
                 "The person watching did not see the robot stay where it stood up.");
         }
         finally

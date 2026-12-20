@@ -32,7 +32,7 @@ budget leaves the feet the map's full coverage around them. File:
 | Test | What it checks |
 |---|---|
 | `GivenDefaultMap_WhenStandingStill_ThenEveryLegIsInItsHardRegion` | `Motion.StandingStill` itself puts all six tips in their hard regions. |
-| `GivenDefaultMap_WhenSearchingTheLargestRotationAndShiftAlone_ThenMeasuredBudgetKeepsAMarginBelowThem` | Scans outward along 26 rotation axes (steps of 0.0003 rev) and 26 shift directions (steps of 0.5 mm) to the first lean that puts a tip outside its hard region, prints every result, and asserts R0 and T0 are at most the smallest found less 1/64 m, above the map's lookup error (or about 0.0089 rev at the farthest tip). |
+| `GivenDefaultMap_WhenSearchingTheLargestRotationAndShiftAlone_ThenMeasuredBudgetKeepsAMarginBelowThem` | Scans outward along 26 rotation axes (steps of 0.0003 rev) and 26 shift directions (steps of 0.5 mm) to the first lean that puts a tip outside its hard region, prints every result, and asserts R0 and T0 are at most the smallest found less 1/64 m, above the map's lookup error (or about 0.0101 rev at the farthest tip). |
 | `GivenMeasuredBudget_WhenLeaningAnywhereWithinIt_ThenEveryLegIsInItsHardRegion` | Every rotation axis paired with every shift direction at five splits of the whole budget (3,380 leans on its edge), and 500 seeded random leans on and inside it, leave every tip in its hard region. Names the legs, rotation and shift of the first failures, and prints the lowest leg mount height. |
 
 The 26 directions run from the centre of a 3×3×3 grid to its other cells: the
@@ -40,17 +40,26 @@ The 26 directions run from the centre of a 3×3×3 grid to its other cells: the
 mixing in yaw) and the 8 corner diagonals. They serve as both rotation axes and
 shift directions.
 
+### `StanceLeverTests`
+
+Guards how hard the femurs and tibias work while Mayday stands still at the
+default stance. File: `StanceLeverTests.cs`.
+
+| Test | What it checks |
+|---|---|
+| `GivenDefaultStance_WhenStandingStill_ThenNoFemurOrTibiaHoldsTheWeightOnALeverOver0_09Meters` (theory: each leg) | Poses an echo leg with the default map at its tip under `Motion.StandingStill`, and finds each joint's lever by virtual work: how far the tip rises per radian the joint turns, which is the torque per newton of weight on the tip. Prints the posture and both levers, and asserts neither is over 0.09 m. At the old 0.2675 m stance, 0.08 m tall, the femur levers were about 0.13 m. |
+
 ### `StepRoomTests`
 
 Measures and guards how much room each leg has to step on flat ground at the
-standing lean (ground 8 cm below the thorax), against the default posture map,
+standing lean (ground 0.12 m below the thorax), against the default posture map,
 at the default stance width and across `WalkingParameters.StanceWidthRange`.
 File: `StepRoomTests.cs`.
 
 | Test | What it checks |
 |---|---|
 | `GivenDefaultMap_WhenStandingStill_ThenEveryLegsShareHoldsA6CmStep` | On a 5 mm ground-plane grid, finds each leg's coverage as [`LegRegions`](../../../../Mayday/Domain/MotionPlanning/Internal/Gait/README.md) filters it: tips the map covers, at least 6 cm beyond the coxa mount along the leg's outward direction, with the femur at −0.25 rev or above, and overlaps between legs split by the nearer mount. Prints each leg's area, its largest disc and a coverage map, and asserts every leg's largest disc has a radius of at least 3 cm plus 1/64 m (a 6 cm step in any direction, with margin). |
-| `GivenDefaultMap_WhenStandingStillAtEveryWidthInTheRange_ThenEveryLegHasRoomForTheMinimumStepAtItsFootprint` | On the same coverage, each leg's room at its footprint scaled to a stance width: how far its coverage reaches from the footprint along the heading where it reaches least, on rays every 1/360 rev, to the last covered point within 0.5 mm. Prints the room from 0.8 to 1.2 times the default width, every 0.05 times, and the widest run of those widths around the default where every leg has room; asserts that every width in `WalkingParameters.StanceWidthRange`, every 0.05 times the default and its greatest, leaves every leg at least half the minimum step, plus the soft-region margin, plus one region cell (3.56 cm). |
+| `GivenDefaultMap_WhenStandingStillAtEveryWidthInTheRange_ThenEveryLegHasRoomForTheMinimumStepAtItsFootprint` | On the same coverage, each leg's room at its footprint scaled to a stance width: how far its coverage reaches from the footprint along the heading where it reaches least, on rays every 1/360 rev, to the last covered point within 0.5 mm. Prints the room from 0.19 m to 0.34 m, every 0.005 m, and the widest run of those widths around the default where every leg has room; asserts that every width in `WalkingParameters.StanceWidthRange`, every 0.005 m from its least and its greatest, leaves every leg at least half the minimum step, plus the soft-region margin, plus one region cell (0.0356 m). |
 
 ### `TrackingMaydayMotionPlannerTests`
 
@@ -98,8 +107,8 @@ settling), P11 (idle after the goal is cleared), P12 (the goal timeout), P13
 | `GivenStandingRobot_WhenWalkingAMinuteAtTheCap_ThenEveryPropertyHolds` (theory: forward, backward, sideways, turn in place, a mix) | A simulated minute at the twist (5 cm/s or 0.03 rev/s, the cap), then 8 s at zero twist and 1 s without a goal: P1–P7 and P13 every tick, P8 and P9 while walking, P10 at the end of the settling, P11, and that some leg lifted. Prints lifts, distance and the most lookups. |
 | `GivenWalkingRobot_WhenTheGoalIsNoLongerRenewed_ThenTheTwistIsZeroWithinTheTimeoutAndARampAndTheLeanIsKept` | P12: walking forward, once the goal stops being renewed the twist is zero after 0.5 s, a ramp and a tick, the status reports the timeout and keeps the goal's lean. |
 | `GivenStandingRobot_WhenWalkingForwardTenSeconds_ThenThePoseIsTheSummedAchievedTwist` | P14: the pose is the summed achieved twist within 1%, without yaw. |
-| `GivenSwaysWakeUp_WhenSwayingAMinuteAtZeroTwist_ThenTheBodyLeansAndEveryPropertyHolds` | Sway's stand-up as `StandUpSitDown` does it: `Sitting`, every tip `HoverDepth` (0.030 m) below the coxa mounts over its footprint, then the standing goal arriving in `RiseDuration` (4 s), observed through the rise and 1 s more; then a seeded random `SwayStep` lean every 2 s for a simulated minute: P1–P7 and P13 every tick, P10 at the end, and the body shifts more than 0.01 m from the standing lean during the sway, the rise left out. |
-| `GivenSwaysWakeUp_WhenSwayingThreeMinutesWithTwistAndWidth_ThenItStepsEveryPropertyHoldsAndThePoseStaysNear` | Sway's stand-up, as above, then three simulated minutes of seeded (166) `SwayGoals`, renewed every 0.25 s from the planner's pose as the controller renews them, then 8 s standing still: P1–P7 and P13 every tick, P10 at the end, no goal times out, the body turns, legs lift at least 18 and at most 216 times (12 per leg per minute), and the dead-reckoned pose stays within the sway's range, 0.03 m and 0.02 rev of where the sway started, at every tick. Prints the lifts, the farthest pose and the widths. |
+| `GivenSwaysWakeUp_WhenSwayingAMinuteAtZeroTwist_ThenTheBodyLeansAndEveryPropertyHolds` | Sway's stand-up as `StandUpSitDown` does it: `Sitting`, every tip `HoverDepth` (0.030 m) below the coxa mounts over its footprint at `RiseStanceRadius` (0.25 m), then the standing goal at that width arriving in `RiseDuration` (4 s), observed through the rise and 1 s more, then `Motion.StandingStill`, observed for 8 s while the feet step in to the default width; then a seeded random `SwayStep` lean every 2 s for a simulated minute: P1–P7 and P13 every tick, P10 at the end, and the body shifts more than 0.01 m from the standing lean during the sway, the rise left out. |
+| `GivenSwaysWakeUp_WhenSwayingThreeMinutesWithTwistAndWidth_ThenItStepsEveryPropertyHoldsAndThePoseStaysNear` | Sway's stand-up, as above, then three simulated minutes of seeded (166) `SwayGoals`, renewed every 0.25 s from the planner's pose as the controller renews them, then 8 s standing still: P1–P7 and P13 every tick, P10 at the end, no goal times out, the body turns, legs lift, counted from the end of the stand-up's step-in, at least 18 and at most 234 times (13 per leg per minute; 218 at the 0.215 m stance, 201 at 0.2675 m), and the dead-reckoned pose stays within the sway's range, 0.03 m and 0.02 rev of where the sway started, at every tick. Prints the lifts, the farthest pose and the widths. |
 | `GivenStandingRobot_WhenTheTwistChangesDirectionEverySecond_ThenEveryPropertyHoldsAndTheFeetSettleHome` | Thirty seconds of a twist that changes direction every second, then settling: every per-tick property, and the feet home. |
 | `GivenWalkingRobotWithALegInTheAir_WhenTheGoalIsCleared_ThenItLandsBeforeThePlannerTurnsIdle` | Cleared mid-swing, every tip is on the ground when the planner turns idle, and every per-tick property holds until then. |
 | `GivenWalkingRobot_WhenTheGoalLeansEveryTwoSeconds_ThenTheBodyLeansAndEveryPropertyHolds` | Walking forward at 5 cm/s with a seeded random `SwayStep` lean every 2 s for a minute: every per-tick property, and the body shifts more than 1 cm. |
@@ -120,12 +129,14 @@ the footprints, about 0.002 m, with margin. File: `StandUpSitDownTests.cs`.
 
 | Test | What it checks |
 |---|---|
-| `GivenSittingEchoRobot_WhenStandUp_ThenTheFeetHoverOverTheirFootprintsAndStayThereWhileTheBodyRises` | From `Sitting`, the first tips sent hover `HoverDepth` below the mounts over the footprints, the last stand on the footprints at `Motion.StandingStill`, no foot moves sideways in between, the standing goal stays set, and the applied lean is within 0.001 m of the standing lean. |
+| `GivenSittingEchoRobot_WhenStandUp_ThenTheFeetHoverOverTheirRiseFootprintsStayThereWhileTheBodyRisesAndStepHome` | From `Sitting`, the first tips sent hover `HoverDepth` below the mounts over the footprints at `RiseStanceRadius` (0.25 m), no foot moves sideways from there to the last tips sent at the rise width, the last tips stand on the default footprints at `Motion.StandingStill`, the standing goal stays set, and the applied lean is within 0.001 m of the standing lean. |
+| `GivenDefaultMap_WhenStandingAtTheRiseWidthAtEveryHeightFromHoverToStanding_ThenEveryFootIsInItsHardRegion` | At 21 body heights from `HoverDepth` to the standing lean's 0.12 m, every footprint at `RiseStanceRadius`, and every point 0.003 m from it along each axis, is in its leg's hard region on the default map, so the planner never holds the rise. |
+| `GivenDefaultWalkingParameters_WhenReadingTheRiseWidth_ThenItLiesInsideTheStanceWidthRange` | `RiseStanceRadius` lies inside `WalkingParameters.StanceWidthRange`, so the planner walks it unclamped. |
 | `GivenAPlannerThatTakesOverLongAfterTheStandingGoalIsSet_WhenStandUp_ThenTheBodyRisesOverRiseDuration` | On a fake clock with a planner the test ticks itself, the first tick is held back 12 s after the standing goal is set, as long as the legs' regions take to build on the robot. The body then reaches the standing lean in at least nine tenths of `RiseDuration`'s ticks (79 seen), because the stand-up renews the goal until the planner takes over; a goal already due rises in 49. |
 | `GivenSittingEchoRobot_WhenTheFeetMoveToTheirHoverPointsInJointSpace_ThenNoTipDipsBelowItsSittingHeight` | Without the planner: from `Sitting`, 101 postures evenly between `Sitting` and the looked-up hover postures, as the joint driver turns each joint at a steady rate, keep every tip at or above its sitting height (within 0.0001 m), so the feet stay in the air while the belly carries the body. Prints each leg's lowest tip. |
-| `GivenEchoRobotStandingAtANarrowerWidth_WhenSitDown_ThenTheBodyLowersOverFeetThatStayPutAndTheLegsSit` | Standing at 0.9 times the default width, as after walking: the feet start off their default footprints and first step home to them, then no foot moves sideways while the body lowers and lands, the last tips hover `HoverDepth` below the mounts, every leg ends at `Sitting`, and the planner is idle with no goal. |
+| `GivenEchoRobotStandingWiderThanTheRiseWidth_WhenSitDown_ThenTheFeetStepToTheRiseWidthAndTheBodyLowersOverThemAndTheLegsSit` | Standing at 0.28 m, as after walking wide, with the tips checked on those footprints: the feet start off their rise footprints and first step to them, then no foot moves sideways while the body lowers and lands, the last tips hover `HoverDepth` below the mounts over the rise footprints, every leg ends at `Sitting`, and the planner is idle with no goal. |
 | `GivenAStandUpStoppedBeforeThePlannerTookOver_WhenSitDown_ThenTheLegsSitAndNoGoalIsLeft` | With the tips still on their way to hover and the planner started and holding the standing goal, but still seeding while the tips are on their way, sitting down sets `Sitting` on every leg and leaves the planner idle with no goal. |
-| `GivenEchoRobotThatStoodUpAndSatDown_WhenStandUp_ThenItStandsAgain` | After standing up and sitting down on the same planner, a second `StandUp` reaches the standing lean with every tip on its footprint, and no foot moves sideways while the body rises. |
+| `GivenEchoRobotThatStoodUpAndSatDown_WhenStandUp_ThenItStandsAgain` | After standing up and sitting down on the same planner, a second `StandUp` reaches the rise width and then the standing lean with every tip on its footprint, and no foot moves sideways while the body rises. |
 | `GivenStandingUp_WhenCancelledWhileTheBodyRises_ThenStopsClearsTheGoalAndCanSitDown` | Cancelled once the planner has taken over and the body is more than 0.01 m below the standing lean, `StandUp` throws `OperationCanceledException` and clears the goal, the planner turns idle, and `SitDown` then sets `Sitting` on every leg. |
 | `GivenAPlannerThatNeverTicks_WhenStandUp_ThenTimesOutWithTheStatus` | With the planner not started and a `FakeTimeProvider` advanced 1 s at a time, `StandUp` throws, within 10 simulated minutes, a `TimeoutException` naming the step the planner did not do (`take over`) and its applied lean. |
 
@@ -159,7 +170,7 @@ one posture. File: `StepByStepLearningMaydayDirectMotionCommanderTests.cs`.
 
 Tilts and turns Mayday's body about one axis at a time through
 `TrackingMaydayMotionPlanner` with `ReachBudget.Measured`, in steps of 0.01 rev
-up to 0.03 rev, within R0 (0.033 rev), and back: 0.01, 0.02, 0.03, back through
+up to 0.02 rev, within R0 (0.025 rev), and back: 0.01, 0.02, back through
 the same angles to 0, then the same in the negative direction. File:
 `LeanManualTests.cs`.
 
@@ -174,10 +185,10 @@ Each manual test starts the planner's tracking and stands Mayday up through
 `StandUpSitDown`, as sway does: every foot through the air over its footprint,
 then the planner raises the body over feet that stay put, after first working
 out where each leg can reach (about 12 s, once per process). It then asks the
-human to confirm Mayday stands still and level about 0.08 m above the floor.
+human to confirm Mayday stands still and level about 0.12 m above the floor.
 It sets each step's goal over 2/3 s and waits 1/3 s more, a third of the other manual
 tests' 2 s move and 1 s settle, and after each direction asks what the body
-did, up to about 0.03 rev. It sits down through `StandUpSitDown`: the body
+did, up to about 0.02 rev. It sits down through `StandUpSitDown`: the body
 lowers over feet that stay put, the belly lands and the legs move through the
 air to `Sitting`. The prompt window stays open throughout and shows each move
 as it starts (`Standing up. …`, `Rolling to +0.01 rev.`, …,

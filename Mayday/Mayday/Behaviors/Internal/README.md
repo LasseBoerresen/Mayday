@@ -18,7 +18,7 @@ How the sway picks each part of its goal. Static class. File: `SwayStep.cs`.
 |---|---|
 | `RandomTarget(random, budget)` | Draws a lean from `random`, uniform over all leans within `budget` (`budget.Of(lean)` at most 1): a shift from `budget.Center` and a rotation about a random axis. Most targets use more than 0.8 of the budget; the shift alone reaches up to `MaxShift`, the rotation alone up to `MaxRotation`. The same seed gives the same targets. |
 | `RandomBodyPose(random)` | Draws a body pose on the ground, relative to where the sway started: a shift along the ground and a turn about the vertical, uniform over all poses whose shift's share of `MaxBodyShift` (3 cm) and turn's share of `MaxBodyTurn` (0.02 rev) add up to at most 1, so on average they use 0.75 of it. Height, roll and pitch are zero. |
-| `RandomStanceRadius(random)` | Draws a stance width uniform within `MaxStanceWidthShare` (5%) of `Stance.DefaultStanceRadius` either way, about ±1.3 cm. |
+| `RandomStanceRadius(random)` | Draws a stance width uniform within `MaxStanceWidthShare` (5%) of `Stance.DefaultStanceRadius` either way, about ±0.011 m: 0.204 m to 0.226 m, of which the planner clamps those below `WalkingParameters.StanceWidthRange`'s 0.21 m to it. |
 | `TurnOf(pose)` | The signed turn about the vertical of a pose on the ground, positive to the left, from −0.5 to 0.5 rev. |
 | `TwistToward(pose, target)` | The twist that walks a body at `pose` toward `target`: the gap, in the body's own frame, divided by `BodyTimeConstant` (1 s), scaled down as a whole, keeping its direction, to at most `MaxSpeed` (2 cm/s) and `MaxTurnRate` (0.01 rev/s). Zero at the target. |
 

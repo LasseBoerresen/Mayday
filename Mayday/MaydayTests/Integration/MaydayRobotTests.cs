@@ -93,8 +93,13 @@ public class MaydayRobotTests
             new RecordingFatalErrorHandler());
         var may = new MaydayRobot(sway, cts);
         var startTask = Task.Run(may.Start);
-        // The stand-up sets the standing goal; sway's own goals lean elsewhere.
-        await WaitUntil(() => planner.Goal.Exists(g => g.Target != Motion.StandingStill), StandUpMaxWait);
+        // The stand-up sets its two standing goals, at the rise width and then at the default; sway's own goals lean
+        // elsewhere.
+        await WaitUntil(
+            () => planner.Goal.Exists(g =>
+                g.Target != Motion.StandingStill
+                && g.Target != Motion.StandingStill with { StanceRadius = StandUpSitDown.RiseStanceRadius }),
+            StandUpMaxWait);
 
         // When
         var stopwatch = Stopwatch.StartNew();

@@ -16,7 +16,7 @@ using MaydayTestObjectMother = MaydayTests.Integration.Domain.Base.TestObjectMot
 namespace MaydayTests.Integration.Domain.MotionPlanning;
 
 /// <summary>
-/// Tilts and turns the real Mayday's body about one axis at a time, in 0.01 rev steps up to 0.03 rev and back, through
+/// Tilts and turns the real Mayday's body about one axis at a time, in 0.01 rev steps up to 0.02 rev and back, through
 /// the planner with the measured reach budget, and asks the person watching whether it moved as expected. Each axis
 /// has an echo twin in the gate that sets the same goals and checks the planner keeps them and every leg can reach its
 /// footprint.
@@ -32,8 +32,8 @@ public class LeanManualTests
     static readonly HumanVerifier Human = new(new ConsoleWindowHumanPrompt(timeout: TimeSpan.FromMinutes(10)));
 
     static readonly Angle Step = Angle.FromRevolutions(0.01);
-    // Within the measured budget (R0 = 0.033 rev), so the planner never clamps a step; the echo twin checks it.
-    static readonly Angle TargetRotation = Angle.FromRevolutions(0.03);
+    // Within the measured budget (R0 = 0.025 rev), so the planner never clamps a step; the echo twin checks it.
+    static readonly Angle TargetRotation = Angle.FromRevolutions(0.02);
     static readonly ReachBudget Budget = ReachBudget.Measured;
     static readonly string TargetRotationText = $"{TargetRotation.Revolutions:0.###} rev";
 
@@ -155,7 +155,7 @@ public class LeanManualTests
             standUpSitDown.StandUp(trackingCts.Token);
 
             Assert.True(
-                Human.Confirms("Is Mayday standing still on all six feet, body level, about 8 cm above the floor?"),
+                Human.Confirms("Is Mayday standing still on all six feet, body level, about 0.12 m above the floor?"),
                 "Precondition: Mayday did not stand still and level.");
 
             foreach (var (sign, question) in new[] { (1, positiveQuestion), (-1, negativeQuestion) })

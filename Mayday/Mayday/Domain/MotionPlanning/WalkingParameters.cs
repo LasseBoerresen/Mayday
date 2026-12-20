@@ -15,12 +15,13 @@ public sealed record WalkingParameters
 {
     /// <summary>The parameters Mayday walks with.</summary>
     public static readonly WalkingParameters Default = new(
-        // The widths, of the 0.8 to 1.2 times the default StepRoomTests measures, where every leg has room for the
-        // minimum step around its footprint on the 1/128 m posture map at the standing lean: 0.8 to 1.15 times
-        // (21.40 to 30.77 cm). The least room is the front and back legs' 3.80 cm at 0.8 times and the centre legs'
-        // 4.55 cm at 1.15 times, against the 3.56 cm needed; at 1.2 times the centre legs have only 3.25 cm
-        // (knowledge/findings/leg-step-room.md).
-        stanceWidthRange: (Stance.DefaultStanceRadius * 0.8, Stance.DefaultStanceRadius * 1.15),
+        // The widths, measured by StepRoomTests every 0.005 m from 0.19 m to 0.34 m, where every leg has room for the
+        // minimum step around its footprint on the 1/128 m posture map at the standing lean: 0.21 m to 0.315 m. The
+        // least room is the front and back legs' 0.0375 m at 0.21 m and the centre legs' 0.0395 m at 0.315 m, against
+        // the 0.0356 m needed; at 0.205 m the front and back legs, and at 0.32 m the centre legs, have too little
+        // (knowledge/findings/leg-step-room.md). Lengths, not shares of the default width: the coverage's edges stand
+        // still in the thorax frame when the default width changes.
+        stanceWidthRange: (Length.FromMeters(0.21), Length.FromMeters(0.315)),
         liftHeight: Length.FromCentimeters(3),
         vHalf: Speed.FromCentimetersPerSecond(3),
         minimumStep: Length.FromCentimeters(2),

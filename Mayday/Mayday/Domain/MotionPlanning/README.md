@@ -39,35 +39,44 @@ What the robot should do. Record. File: `Motion.cs`.
 | `Twist` | Movement away from the current spot. |
 | `Lean` | The pose of the thorax relative to the ground. |
 | `StanceRadius` | The stance width: the mean distance of the footprints from the thorax origin. The footprints keep one layout, scaled about the thorax origin to this width. |
-| `StandingStill` | A ready-made motion: no twist, the thorax 0.08 m up (chosen by trial on the robot), and `Stance.DefaultStanceRadius`, about 26.75 cm, so every foot stands at its coverage centre. |
+| `StandingStill` | A ready-made motion: no twist, the thorax 0.12 m up, and `Stance.DefaultStanceRadius`, 0.215 m. The height keeps the femurs of the narrow stance clear of the edge of the legs' hard regions and nearly unloads the tibias. |
 
 #### `Stance`
 
 Where the tips go for a motion's lean and stance width. Static, pure
 geometry; it ignores the twist. File: `Stance.cs`.
 
-The footprints have one layout, for standing and walking: at the default
-width each leg stands at the centre of the largest step disc in its share of
-the default posture map's coverage, at the standing lean
+The footprints have one layout, for standing and walking, scaled about the
+thorax origin to the stance width. At the layout's own width, about 0.2675 m,
+each leg stands at the centre of the largest step disc in its share of the
+default posture map's coverage, with the ground 0.08 m below the thorax
 ([leg step room](../../../../knowledge/findings/leg-step-room.md)):
 
-| Legs | Footprint (x, y) |
-|---|---|
-| Front | (19.5, ±18.5) cm |
-| Centre | (0, ±26.5) cm |
-| Back | (−19.5, ±18.5) cm |
+| Legs | Layout footprint (x, y) | At the default 0.215 m |
+|---|---|---|
+| Front | (0.195, ±0.185) m | (0.157, ±0.149) m |
+| Centre | (0, ±0.265) m | (0, ±0.213) m |
+| Back | (−0.195, ±0.185) m | (−0.157, ±0.149) m |
+
+The default width is narrower than the layout's, because at 0.2675 m, 0.08 m
+tall, the body's weight held each femur on a lever of about 0.13 m and the
+servos failed while standing still
+([MAY-167](https://linear.app/mayday-robot/issue/MAY-167/need-mayday-stance-is-not-as-wide-by-default)).
+At 0.215 m, 0.12 m tall, the femur levers are at most about 0.08 m and the
+tibia levers about 0.01 m. Narrower stances bring the feet near the inner edge
+of the legs' hard regions, where the walking tests fail.
 
 | Member | What it returns |
 |---|---|
-| `DefaultStanceRadius` | The default stance width: the mean distance of that layout's footprints from the thorax origin, about 26.75 cm. |
-| `GetFootprintInGroundFrameFor(legId, stanceRadius)` | Where the leg stands on the ground: its footprint in the layout, scaled about the thorax origin by `stanceRadius` / `DefaultStanceRadius`, with Z zero. The footprints' mean distance from the origin is then `stanceRadius`. |
+| `DefaultStanceRadius` | The stance width Mayday stands and walks at, 0.215 m. |
+| `GetFootprintInGroundFrameFor(legId, stanceRadius)` | Where the leg stands on the ground: its footprint in the layout, scaled about the thorax origin so the footprints' mean distance from the origin is `stanceRadius`, with Z zero. |
 | `GetTipPositionInThoraxFrameFor(legId, motion)` | That footprint seen from the leaned thorax: the footprint minus `motion.Lean`. |
 | `GetTipPositionsInThoraxFrameFor(motion)` | The same for all six legs. |
 
 Production code calls `GetFootprintInGroundFrameFor` (the walking core's
 footprints, and `StandUpSitDown`'s check that the feet are home) and
 `GetTipPositionsInThoraxFrameFor` (`StandUpSitDown`'s hover points over the
-footprints).
+footprints at its rise width).
 
 Rotation follows the right-hand rule about the thorax axes (x forward, y left,
 z up): a positive roll lifts the left side, a positive pitch lowers the front,
@@ -90,7 +99,7 @@ b ≤ 1 is within budget. Record, immutable. File: `ReachBudget.cs`.
 | `Center` | The lean position shifts are measured from. |
 | `Of(lean)` | The lean's b. |
 | `Clamp(motion)` | A `ReachClamp`. A motion within budget (b ≤ 1, within 1e-5 for float rounding) comes back as the same instance. One over budget gets its rotation angle and its shift from `Center` both scaled by 1/b, keeping the rotation axis, shift direction, twist and stance radius, so b = 1. |
-| `Measured` | The budget measured for the default posture map, centred on `Motion.StandingStill`'s lean at its stance width: R0 = 0.033 rev, T0 = 3.1 cm. Within it every leg's tip stays in its hard region of `LegRegions`. How it was measured is in the comment beside it. |
+| `Measured` | The budget measured for the default posture map, centred on `Motion.StandingStill`'s lean at its stance width: R0 = 0.025 rev, T0 = 0.016 m. Within it every leg's tip stays in its hard region of `LegRegions`. How it was measured is in the comment beside it. |
 
 #### `ReachClamp`
 
@@ -115,7 +124,7 @@ File: `WalkingParameters.cs`.
 
 | Member | Default | Meaning |
 |---|---|---|
-| `StanceWidthRange` | 0.8 to 1.15 times `Stance.DefaultStanceRadius` (21.40 to 30.77 cm) | Stance widths the planner walks with, where every leg has room for the minimum step around its footprint, as `StepRoomTests` measures; its least width must be above zero and at most its greatest. |
+| `StanceWidthRange` | 0.21 m to 0.315 m | Stance widths the planner walks with, where every leg has room for the minimum step around its footprint at the standing lean, as `StepRoomTests` measures; lengths, not shares of `Stance.DefaultStanceRadius`, because the legs' coverage does not move with the default. Its least width must be above zero and at most its greatest. |
 | `LiftHeight` | 3 cm | Swing peak height. |
 | `VHalf` | 3 cm/s | Drift speed at which a step is half the longest step the leg has room for. |
 | `MinimumStep` | 2 cm | Shortest step while drifting. |
@@ -262,7 +271,12 @@ carries the body, and the body rises and lowers straight up and down over feet
 that stay where they are. The moves through the air go through the
 `MaydayDirectMotionCommander`; the rise and the lowering go through the
 planner, which keeps grounded feet in place
-([MAY-169](https://linear.app/mayday-robot/issue/MAY-169)). Constructed from
+([MAY-169](https://linear.app/mayday-robot/issue/MAY-169)). The body rises and
+lowers at a stance wider than the default, `RiseStanceRadius`, and the planner
+steps the feet between it and the default width while the body stands: with
+the body as low as the hover height, the legs' hard regions hold the
+footprints only from about 0.245 m wide, and the default 0.215 m footprints
+only from a body about 0.09 m up. Constructed from
 the robot's `MaydayDirectMotionCommander`, its `MaydayMotionPlanner`, which
 must have been started, and a `TimeProvider` that times the moves and waits.
 Sway stands up through it. File: `StandUpSitDown.cs`.
@@ -272,10 +286,11 @@ Sway stands up through it. File: `StandUpSitDown.cs`.
 | `MoveDuration` | 2 s: each move of the legs through the air, and the standing goal's arrival when sitting down. |
 | `RiseDuration` | 4 s: the body's rise from the hover height to standing, counted from when the planner takes over. |
 | `LowerDuration` | 3 s: the planner's lowering of the body. |
-| `LandDuration` | 2 s: the commander's last part of the lowering, which lands the belly. |
+| `LandDuration` | 7.5 s: the commander's last part of the lowering, from the planner's lowest height of 0.105 m to the hover, which lands the belly; 0.01 m/s. |
 | `HoverDepth` | 0.030 m: how far below the coxa mounts the tips hover before the body rises and after it sits. `Sitting` holds the tips 0.034 m below the mounts with the belly on the floor, so these tips are in the air. |
-| `StandUp(ct)` | Blocks until Mayday stands on its footprints at `Motion.StandingStill`. Sets `MaydayLegPosture.Sitting` over `MoveDuration`; moves every tip through the air to `HoverDepth` below the mounts, over its footprint, over `MoveDuration`; then sets the standing goal, arriving `RiseDuration` later, and again every tick until the planner takes over (its first tick waits for the legs' regions, about 12 s); then waits until the planner holds the standing lean. The feet touch down wherever the floor is on the way up. The standing goal stays set. Throws `OperationCanceledException` when `ct` is cancelled, after clearing the goal if it set one; `TimeoutException`, naming the step and the planner's status, when the planner does not take over or the body does not reach the lean within a minute each; `InvalidOperationException` from the commander when the planner is not idle. |
-| `SitDown(ct)` | Blocks until every leg is at `Sitting` and the planner is idle. Sets the standing goal, arriving in `MoveDuration`, and waits until every foot is grounded within `WalkingParameters.SettleTolerance` of its default footprint and the body is at the standing lean; sets a goal that lowers the lean to 0.050 m (the standing height less `ReachBudget.Measured.MaxShift`, plus 0.001 m), arriving in `LowerDuration`, and waits for it; clears the goal and waits for idle; raises every tip straight up, keeping x and y, to `HoverDepth` below the mounts, in one command per 50 ms tick over `LandDuration`, so the belly lands and the feet lift; then sets `Sitting` over `MoveDuration`. If the planner never took over (no applied lean), as after a stand-up stopped before the body rose, it clears any goal, waits for idle and sets `Sitting`. Mayday must be standing, or sitting after a stand-up that failed or was stopped; not sitting down a second time since it last stood. Throws `OperationCanceledException` when `ct` is cancelled; `TimeoutException`, naming the step, when the feet do not settle or the body does not lower within 15 s, or the planner does not turn idle within 5 s. |
+| `RiseStanceRadius` | 0.25 m: the stance width the body rises and lowers at. Its footprints lie at least 0.0055 m inside every leg's hard region at every body height from `HoverDepth` to the standing 0.12 m, so feet the planner seeds within the posture map's error of them are in reach. |
+| `StandUp(ct)` | Blocks until Mayday stands on its footprints at `Motion.StandingStill`. Sets `MaydayLegPosture.Sitting` over `MoveDuration`; moves every tip through the air to `HoverDepth` below the mounts, over its footprint at `RiseStanceRadius`, over `MoveDuration`; then sets the standing goal at that width, arriving `RiseDuration` later, and again every tick until the planner takes over (its first tick waits for the legs' regions, about 12 s); waits until the planner holds the standing lean; then sets the standing goal, arriving in `MoveDuration`, and waits until the planner has stepped every foot to within `WalkingParameters.SettleTolerance` of its default footprint. The feet touch down wherever the floor is on the way up. The standing goal stays set. Throws `OperationCanceledException` when `ct` is cancelled, after clearing the goal if it set one; `TimeoutException`, naming the step and the planner's status, when the planner does not take over or the body does not reach the lean within a minute each, or the feet do not settle within 15 s; `InvalidOperationException` from the commander when the planner is not idle. |
+| `SitDown(ct)` | Blocks until every leg is at `Sitting` and the planner is idle. Sets the standing goal at `RiseStanceRadius`, arriving in `MoveDuration`, and waits until every foot is grounded within `WalkingParameters.SettleTolerance` of its footprint at that width and the body is at the standing lean; sets a goal at that width that lowers the lean to 0.105 m (the standing height less `ReachBudget.Measured.MaxShift`, plus 0.001 m), arriving in `LowerDuration`, and waits for it; clears the goal and waits for idle; raises every tip straight up, keeping x and y, to `HoverDepth` below the mounts, in one command per 50 ms tick over `LandDuration`, so the belly lands and the feet lift; then sets `Sitting` over `MoveDuration`. If the planner never took over (no applied lean), as after a stand-up stopped before the body rose, it clears any goal, waits for idle and sets `Sitting`. Mayday must be standing, or sitting after a stand-up that failed or was stopped; not sitting down a second time since it last stood. Throws `OperationCanceledException` when `ct` is cancelled; `TimeoutException`, naming the step, when the feet do not settle or the body does not lower within 15 s, or the planner does not turn idle within 5 s. |
 
 ### Inverse leg kinematics data
 
@@ -384,7 +399,8 @@ its new footprint at its next step.
 `StandUpSitDown` moves a loaded foot only through the planner, which keeps
 grounded feet in place; the commander moves the feet only while the belly
 carries the body, or, in the sit-down's landing, straight up. On echo joints
-the feet move at most 0.0014 m sideways while the body rises and lowers. It
+the feet move at most 0.0020 m sideways while the body rises and 0.0014 m while
+it lowers. It
 needs a started planner: it waits on `Status`, which only ticks change.
 
 `InverseLegKinematicsInput.ToNdArray` and `InputColumnNames` list the fields in
@@ -401,6 +417,7 @@ lean is done (see Reach budget).
 
 | Limitation today | Planned |
 |---|---|
+| Mayday rests and walks at one stance width, 0.215 m, where standing still loads the femurs. | Under consideration: rest narrower, near 0.13 m, with the femur straight up and the tibia straight down, where the weight puts almost no torque on them, and walk wider. The resting footprints lie outside the legs' hard regions, so the planner would have to step the feet in and out of them. |
 | `DefaultMaydayDirectMotionCommander.MoveTipPositions` throws. | Implement it. |
 | Only the lean of a goal is checked, against a reach budget measured once; joint limits and the reach of other movements are not checked. | Planning checks the reach of every goal, and joint limits. |
 | Planning reports little back: a clamped goal reads back scaled down, and the clamp is only logged. | Planning tells behavior what it found, for example that a motion was impossible, so behavior can decide better. |

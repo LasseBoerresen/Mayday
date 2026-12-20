@@ -34,7 +34,7 @@ public class StanceTests
             new(Id: "RightBack", LegId: RightBack),
         };
 
-    // The footprints at the default stance width, in metres: each leg's coverage centre on the default posture map
+    // The footprints' layout, in metres: each leg's coverage centre on the default posture map
     // (knowledge/findings/leg-step-room.md). Written out here, not read from Stance, so a wrong table there fails.
     static readonly (MaydayLegId LegId, Xyz Footprint)[] TableFootprints =
     [
@@ -43,7 +43,7 @@ public class StanceTests
         (RightCenter, new Xyz(0, -0.265, 0)), (RightBack, new Xyz(-0.195, -0.185, 0)),
     ];
 
-    // The mean distance of the table's footprints from the thorax origin: about 26.75 cm.
+    // The mean distance of the table's footprints from the thorax origin: about 0.2675 m.
     static readonly Length TableMeanDistance = Length.FromMeters(
         TableFootprints.Average(f => f.Footprint.Length.Meters));
 
@@ -60,8 +60,11 @@ public class StanceTests
         return data;
     }
 
-    public static TheoryData<FootprintInput> DataFor_GivenDefaultWidth_WhenGetFootprints_ThenAreTheTableValues() =>
-        TableFootprintsScaledTo(TableMeanDistance);
+    // Written out, not read from Stance, so a changed default width fails.
+    static readonly Length DefaultWidth = Length.FromMeters(0.215);
+
+    public static TheoryData<FootprintInput> DataFor_GivenDefaultWidth_WhenGetFootprints_ThenAreTheTableScaledTo0_215Meters() =>
+        TableFootprintsScaledTo(DefaultWidth);
 
     public static TheoryData<FootprintInput> DataFor_GivenScaledWidth_WhenGetFootprints_ThenAreTheTableScaledAboutTheOrigin() =>
         TableFootprintsScaledTo(StanceRadius);
@@ -77,8 +80,8 @@ public class StanceTests
     }
 
     [Theory]
-    [MemberData(nameof(DataFor_GivenDefaultWidth_WhenGetFootprints_ThenAreTheTableValues))]
-    public void GivenDefaultWidth_WhenGetFootprints_ThenAreTheTableValues(FootprintInput input)
+    [MemberData(nameof(DataFor_GivenDefaultWidth_WhenGetFootprints_ThenAreTheTableScaledTo0_215Meters))]
+    public void GivenDefaultWidth_WhenGetFootprints_ThenAreTheTableScaledTo0_215Meters(FootprintInput input)
     {
         // When
         var footprint = Stance.GetFootprintInGroundFrameFor(input.LegId, Stance.DefaultStanceRadius);
@@ -118,7 +121,7 @@ public class StanceTests
     }
 
     [Theory]
-    [MemberData(nameof(DataFor_GivenDefaultWidth_WhenGetFootprints_ThenAreTheTableValues))]
+    [MemberData(nameof(DataFor_GivenDefaultWidth_WhenGetFootprints_ThenAreTheTableScaledTo0_215Meters))]
     public void GivenMountMovedFurtherFromOrigin_WhenGetFootprint_ThenFootprintIsUnchanged(FootprintInput input)
     {
         // Given
@@ -282,11 +285,11 @@ public class StanceTests
     public void GivenLean_WhenGetTipPosition_ThenMatchesTrigonometry(LeanTipInput input)
     {
         // Given
-        // At the default width, so each foot stands on its table footprint.
+        // At the table's own width, so each foot stands on its table footprint.
         var motion = new Motion(
             Twist.Zero,
             new Transform(input.Shift with { Z = GroundClearance + input.Shift.Z }, Q.FromRpy(input.Rotation)),
-            Stance.DefaultStanceRadius);
+            TableMeanDistance);
 
         // When
         var tip = Stance.GetTipPositionInThoraxFrameFor(input.LegId, motion);

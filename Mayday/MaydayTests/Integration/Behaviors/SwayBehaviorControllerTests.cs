@@ -104,8 +104,8 @@ public class SwayBehaviorControllerTests
             TimeProvider.System,
             new RecordingFatalErrorHandler());
         var startTask = Task.Run(controller.Start);
-        // The stand-up sets the standing goal; sway's own goals lean elsewhere.
-        await WaitUntil(() => planner.Goal.Exists(g => g.Target != Motion.StandingStill), StandUpMaxWait);
+        // The stand-up sets its standing goals; sway's own goals lean elsewhere.
+        await WaitUntil(() => planner.Goal.Exists(g => !IsStandUpGoal(g.Target)), StandUpMaxWait);
         var tipsWhenSwayStarted = structure.GetPositionsOf(LinkName.Tip);
 
         // When
@@ -130,13 +130,10 @@ public class SwayBehaviorControllerTests
     public void GivenStopRequestedAsTheStandUpEnds_WhenStart_ThenReturnsWithoutASwayGoal()
     {
         // Given
-        // The mocked planner already holds the standing lean, so the stand-up ends as soon as it sets the standing
-        // goal; that goal requests the stop, after the stand-up's last check of its token.
+        // The mocked planner already holds the standing lean with every foot home, so the stand-up ends as soon as it
+        // sets its standing goals; the first requests the stop, after the stand-up's last check of its token.
         var planner = new Mock<MaydayMotionPlanner>();
-        planner.Setup(p => p.Status).Returns(MaydayPlannerStatus.Idle with
-        {
-            AppliedLean = Option<Transform>.Some(Motion.StandingStill.Lean),
-        });
+        planner.Setup(p => p.Status).Returns(StandingAtTheFootprints);
         SwayBehaviorController? controller = null;
         planner.SetupSet(p => p.Goal = It.Is<Option<Timed<Motion>>>(g => g.IsSome))
             .Callback(() => controller!.StopAsync(CancellationToken.None));
@@ -152,7 +149,7 @@ public class SwayBehaviorControllerTests
 
         // Then
         planner.VerifySet(
-            p => p.Goal = It.Is<Option<Timed<Motion>>>(g => g.Exists(t => t.Target != Motion.StandingStill)),
+            p => p.Goal = It.Is<Option<Timed<Motion>>>(g => g.Exists(t => !IsStandUpGoal(t.Target))),
             Times.Never);
     }
 
@@ -194,11 +191,9 @@ public class SwayBehaviorControllerTests
         var stopwatch = System.Diagnostics.Stopwatch.StartNew();
         List<(TimeSpan SetAt, Option<Timed<Motion>> Goal)> sets = [];
         var planner = new Mock<MaydayMotionPlanner>();
-        // Already at the standing lean, so the stand-up ends once its feet hover over their footprints.
-        planner.Setup(p => p.Status).Returns(MaydayPlannerStatus.Idle with
-        {
-            AppliedLean = Option<Transform>.Some(Motion.StandingStill.Lean),
-        });
+        // Already at the standing lean with every foot home, so the stand-up ends once its feet hover over their
+        // footprints.
+        planner.Setup(p => p.Status).Returns(StandingAtTheFootprints);
         // Sway's widths stay around the default even when the goal it takes over has another width.
         planner.Setup(p => p.Goal).Returns(
             Option<Timed<Motion>>.Some(
@@ -236,7 +231,8 @@ public class SwayBehaviorControllerTests
             longestGap < TimeSpan.FromSeconds(0.4),
             $"{longestGap.TotalSeconds:F3} s passed between two goals, near the 0.5 s goal timeout.");
         Assert.Contains(goals, g => g.Target.Twist != Twist.Zero);
-        Assert.All(goals, g => Assert.True(
+        // The stand-up's goal at the rise width is not sway's.
+        Assert.All(goals.Where(g => !IsStandUpGoal(g.Target)), g => Assert.True(
             (g.Target.StanceRadius - Stance.DefaultStanceRadius).Abs()
                 <= Stance.DefaultStanceRadius * SwayStep.MaxStanceWidthShare,
             $"Stance width {g.Target.StanceRadius.Centimeters:F2} cm is far from the default."));
@@ -292,6 +288,26 @@ public class SwayBehaviorControllerTests
         Assert.True(stopTask.IsCompletedSuccessfully);
         Assert.True(deadline.IsCancellationRequested);
     }
+
+    // A planner holding the body at the standing lean on feet grounded at their default footprints.
+    static readonly MaydayPlannerStatus StandingAtTheFootprints = MaydayPlannerStatus.Idle with
+    {
+        AppliedLean = Option<Transform>.Some(Motion.StandingStill.Lean),
+        Legs = MaydayStructureSet<MaydayPlannerStatus.LegStatus>.FromLegDict(MaydayLegId.AllLegIds.ToDictionary(
+            l => l,
+            l => new MaydayPlannerStatus.LegStatus(
+                MaydayPlannerStatus.Phase.Grounded,
+                Stance.GetFootprintInGroundFrameFor(l, Stance.DefaultStanceRadius),
+                Length.Zero,
+                0,
+                MaydayPlannerStatus.Block.None,
+                false))),
+    };
+
+    // The goals the stand-up sets: standing at the width the body rises at, then at the default width.
+    static bool IsStandUpGoal(Motion target) =>
+        target == Motion.StandingStill
+        || target == Motion.StandingStill with { StanceRadius = StandUpSitDown.RiseStanceRadius };
 
     // Within the posture map's accuracy of about 1 cm, plus rounding across cells.
     static readonly Length FootprintTolerance = Length.FromCentimeters(1.2);

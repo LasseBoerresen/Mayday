@@ -1,7 +1,9 @@
 using JetBrains.Annotations;
 using LanguageExt;
 using Mayday.Domain;
+using Mayday.Domain.Components;
 using Mayday.Domain.MotionPlanning;
+using Mayday.Domain.MotionPlanning.Internal.Gait;
 using MaydayTests.Integration.Domain.MotionPlanning.Base;
 using Microsoft.Extensions.Time.Testing;
 using RobotDomain.Geometry;
@@ -54,7 +56,7 @@ public class StandUpSitDownTests(ITestOutputHelper output)
     static readonly Length LeanReached = Length.FromMeters(0.001);
 
     [Fact]
-    public void GivenSittingEchoRobot_WhenStandUp_ThenTheFeetHoverOverTheirFootprintsAndStayThereWhileTheBodyRises()
+    public void GivenSittingEchoRobot_WhenStandUp_ThenTheFeetHoverOverTheirRiseFootprintsStayThereWhileTheBodyRisesAndStepHome()
     {
         // Given
         using var robot = new EchoRobot();
@@ -66,9 +68,67 @@ public class StandUpSitDownTests(ITestOutputHelper output)
         Assert.True(robot.Planner.Goal.Exists(g => g.Target == Motion.StandingStill), "The standing goal is not set.");
         AssertAtLean(robot.Planner.Status, Motion.StandingStill.Lean);
         var reached = robot.Structure.ReachedTips;
+        var risen = LastRisen(reached);
+        output.WriteLine($"{reached.Count} tip sets reached; the body stood at the rise width until set {risen}.");
+        Assert.True(risen > 0, "The body never stood at the rise width.");
         AssertTipsNear("hovering", HoverTips(), reached[0]);
+        AssertNoFootMovesSideways("rising", reached.Take(risen + 1).ToList());
         AssertTipsNear("standing", Stance.GetTipPositionsInThoraxFrameFor(Motion.StandingStill), reached[^1]);
-        AssertNoFootMovesSideways("rising", reached);
+    }
+
+    [Fact]
+    public void GivenDefaultMap_WhenStandingAtTheRiseWidthAtEveryHeightFromHoverToStanding_ThenEveryFootIsInItsHardRegion()
+    {
+        // Given
+        var regions = LegRegions.For(new PostureMapLegReach(MaydayTestObjectMother.DefaultLegPostureByPositionMap));
+        var heights = Enumerable.Range(0, HeightSamples + 1)
+            .Select(k => StandUpSitDown.HoverDepth
+                + (Motion.StandingStill.Lean.Xyz.Z - StandUpSitDown.HoverDepth) * k / HeightSamples)
+            .ToList();
+
+        // When
+        var outside = (
+            from height in heights
+            from legId in MaydayLegId.AllLegIds
+            let footprint = Stance.GetFootprintInGroundFrameFor(legId, StandUpSitDown.RiseStanceRadius)
+            from offset in SeedOffsets
+            let point = new Xyz(footprint.X, footprint.Y, -height) + offset
+            where !regions.InHard(legId, point.ViewedFrom(legId))
+            select $"{legId} at {height.Meters:F4} m, {offset} m off").ToList();
+
+        // Then
+        Assert.True(outside.Count == 0, "Outside the hard region: " + string.Join("; ", outside));
+    }
+
+    [Fact]
+    public void GivenDefaultWalkingParameters_WhenReadingTheRiseWidth_ThenItLiesInsideTheStanceWidthRange()
+    {
+        // Given
+        var range = WalkingParameters.Default.StanceWidthRange;
+
+        // When
+        var riseWidth = StandUpSitDown.RiseStanceRadius;
+
+        // Then: the planner walks it unclamped, so no foot steps while the body is low.
+        Assert.InRange(riseWidth, range.Min, range.Max);
+    }
+
+    [Fact]
+    public void GivenTheStandingHeightAndReachBudget_WhenTheCommanderLandsTheBody_ThenItLowersNoFasterThan0_01MetersPerSecond()
+    {
+        // Given: the planner lowers the body as far as the reach budget lets it below the standing lean, less the
+        // 0.001 m StandUpSitDown keeps so rounding never clamps its goal.
+        var lowestPlanned =
+            Motion.StandingStill.Lean.Xyz.Z - ReachBudget.Measured.MaxShift + Length.FromMeters(0.001);
+
+        // When
+        var speed = (lowestPlanned - StandUpSitDown.HoverDepth) / StandUpSitDown.LandDuration;
+
+        // Then: the loaded body comes down as slowly as it did from the old 0.08 m standing height.
+        // A nanometre per second absorbs the floating-point rounding of exactly 0.01 m/s.
+        Assert.True(
+            speed <= Speed.FromMetersPerSecond(0.01 + 1e-9),
+            $"The commander lowers the body at {speed.MetersPerSecond:F5} m/s.");
     }
 
     [Fact]
@@ -150,15 +210,18 @@ public class StandUpSitDownTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void GivenEchoRobotStandingAtANarrowerWidth_WhenSitDown_ThenTheBodyLowersOverFeetThatStayPutAndTheLegsSit()
+    public void GivenEchoRobotStandingWiderThanTheRiseWidth_WhenSitDown_ThenTheFeetStepToTheRiseWidthAndTheBodyLowersOverThemAndTheLegsSit()
     {
         // Given
-        // The feet start off their default footprints, as after walking, so they first step home.
+        // The feet start off both their default and their rise footprints, as after walking wide; no width in the
+        // range is narrower than the default by more than the settle tolerance, so the feet stand wider than the rise
+        // width and first step in to it.
         using var robot = new EchoRobot();
         robot.StandUpSitDown.StandUp(robot.Cancellation.Token);
-        robot.Planner.Goal = TimeProvider.ScheduleIn(
-            Motion.StandingStill with { StanceRadius = Stance.DefaultStanceRadius * 0.9 }, TimeSpan.FromSeconds(1));
+        var wide = Motion.StandingStill with { StanceRadius = WideStanceRadius };
+        robot.Planner.Goal = TimeProvider.ScheduleIn(wide, TimeSpan.FromSeconds(1));
         Thread.Sleep(TimeSpan.FromSeconds(6));
+        AssertTipsNear("standing wide", Stance.GetTipPositionsInThoraxFrameFor(wide), robot.Structure.ReachedTips[^1]);
         var sentBefore = robot.Structure.ReachedTips.Count;
 
         // When
@@ -166,11 +229,13 @@ public class StandUpSitDownTests(ITestOutputHelper output)
 
         // Then
         var reached = robot.Structure.ReachedTips.Skip(sentBefore).ToList();
-        var firstDownAtHome = reached.FindIndex(tips => TipsAreNear(
-            Stance.GetTipPositionsInThoraxFrameFor(Motion.StandingStill), tips));
-        output.WriteLine($"{reached.Count} tip sets sent; the feet were home from set {firstDownAtHome}.");
-        Assert.True(firstDownAtHome > 0, "The feet did not start off their default footprints, or never got there.");
-        AssertNoFootMovesSideways("lowering", reached.Skip(firstDownAtHome).ToList());
+        var firstDownAtRiseWidth = reached.FindIndex(tips => TipsAreNear(
+            Stance.GetTipPositionsInThoraxFrameFor(AtRiseWidth), tips));
+        output.WriteLine(
+            $"{reached.Count} tip sets sent; the feet were at the rise width from set {firstDownAtRiseWidth}.");
+        Assert.True(
+            firstDownAtRiseWidth > 0, "The feet did not start off their rise footprints, or never got there.");
+        AssertNoFootMovesSideways("lowering", reached.Skip(firstDownAtRiseWidth).ToList());
         AssertTipsNear("landed", HoverTips(), reached[^1]);
         Assert.All(robot.Structure.GetPostures(), posture => Assert.Equal(MaydayLegPosture.Sitting, posture));
         Assert.True(robot.Planner.Status.IsIdle, "The planner is not idle after sitting down.");
@@ -193,7 +258,9 @@ public class StandUpSitDownTests(ITestOutputHelper output)
         AssertAtLean(robot.Planner.Status, Motion.StandingStill.Lean);
         var reached = robot.Structure.ReachedTips.Skip(sentBefore).ToList();
         AssertTipsNear("standing again", Stance.GetTipPositionsInThoraxFrameFor(Motion.StandingStill), reached[^1]);
-        AssertNoFootMovesSideways("rising again", reached);
+        var risen = LastRisen(reached);
+        Assert.True(risen > 0, "The body never stood at the rise width again.");
+        AssertNoFootMovesSideways("rising again", reached.Take(risen + 1).ToList());
     }
 
     [Fact]
@@ -269,6 +336,18 @@ public class StandUpSitDownTests(ITestOutputHelper output)
         Assert.Contains("applied lean", exception.Message);
     }
 
+    // Body heights sampled from the hover height to standing: 0.0045 m apart, well within a region cell of 1/64 m.
+    const int HeightSamples = 20;
+
+    // Where the planner may seed a foot around its footprint: the posture map's lookup error in any direction.
+    static readonly Xyz[] SeedOffsets =
+    [
+        Xyz.Zero,
+        new(TipTolerance, Length.Zero, Length.Zero), new(-TipTolerance, Length.Zero, Length.Zero),
+        new(Length.Zero, TipTolerance, Length.Zero), new(Length.Zero, -TipTolerance, Length.Zero),
+        new(Length.Zero, Length.Zero, TipTolerance), new(Length.Zero, Length.Zero, -TipTolerance),
+    ];
+
     // Fine enough that the lowest tip between two samples is within a fraction of a millimetre of the sampled one.
     const int JointPathSamples = 100;
 
@@ -295,11 +374,23 @@ public class StandUpSitDownTests(ITestOutputHelper output)
         Assert.Fail(failure);
     }
 
+    // Standing at the width the body rises and lowers at.
+    static readonly Motion AtRiseWidth = Motion.StandingStill with { StanceRadius = StandUpSitDown.RiseStanceRadius };
+
+    // Inside the stance width range, 0.03 m wider than the rise width: farther than the settle tolerance, so the feet
+    // step, and within one step.
+    static readonly Length WideStanceRadius = Length.FromMeters(0.28);
+
+    // Where the tips hover before the body rises and after it has sat down: over the footprints at the rise width.
     static MaydayStructureSet<Xyz> HoverTips() =>
-        Stance.GetTipPositionsInThoraxFrameFor(Motion.StandingStill with
+        Stance.GetTipPositionsInThoraxFrameFor(AtRiseWidth with
         {
             Lean = Transform.FromXyz(new Xyz(Length.Zero, Length.Zero, StandUpSitDown.HoverDepth)),
         });
+
+    // The last tip set before the feet step in from the rise width: the body has risen, and no foot has lifted yet.
+    static int LastRisen(IReadOnlyList<MaydayStructureSet<Xyz>> reached) =>
+        reached.ToList().FindLastIndex(tips => TipsAreNear(Stance.GetTipPositionsInThoraxFrameFor(AtRiseWidth), tips));
 
     static void AssertAtLean(MaydayPlannerStatus status, Transform lean)
     {

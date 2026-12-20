@@ -27,7 +27,7 @@ Most tests are theories that run once per leg (`DataForEachLeg`, all six
 | Test | What it checks |
 |---|---|
 | `GivenStanceRadius_WhenGetFootprint_ThenIsOnGroundPlane` | `Stance.GetFootprintInGroundFrameFor` returns a footprint with `Z` zero. |
-| `GivenDefaultWidth_WhenGetFootprints_ThenAreTheTableValues` | At `Stance.DefaultStanceRadius` each footprint is its coverage centre from the table: (±19.5, ±18.5) cm for the front and back legs, (0, ±26.5) cm for the centre legs. |
+| `GivenDefaultWidth_WhenGetFootprints_ThenAreTheTableScaledTo0_215Meters` | At `Stance.DefaultStanceRadius` each footprint is its coverage centre from the table, (±0.195, ±0.185) m for the front and back legs and (0, ±0.265) m for the centre legs, scaled about the origin to 0.215 m. |
 | `GivenScaledWidth_WhenGetFootprints_ThenAreTheTableScaledAboutTheOrigin` | At 0.15 m each footprint is the table's, scaled about the origin by 0.15 m over the table's mean distance. |
 | `GivenAnyWidth_WhenGetFootprints_ThenMeanDistanceIsStanceRadius` (0.15, 0.22, 0.3 m) | The footprints' mean distance from the origin is the stance width, within 1 µm. |
 | `GivenScaledWidth_WhenGetTipPositions_ThenTipsStandOnTheScaledTable` | `Stance.GetTipPositionsInThoraxFrameFor` places each tip on its table footprint scaled to the motion's 0.15 m width, the ground clearance below the thorax: the tips follow `Motion.StanceRadius`. |
@@ -36,7 +36,7 @@ Most tests are theories that run once per leg (`DataForEachLeg`, all six
 | `GivenStandingStill_WhenGetTipPositions_ThenTipsAreSymmetricAroundThorax` | The mean of the six tips lies straight below the thorax origin (single `Fact`). |
 | `GivenLeanForward1cm_WhenGetTipPositions_ThenAllTipsMoveBackward1cm` | A lean 1 cm forward moves every tip 1 cm back in the thorax frame. |
 | `GivenLeanUp1cm_WhenGetTipPositions_ThenAllTipsMoveDown1cm` | A lean 1 cm up moves every tip 1 cm down. |
-| `GivenLean_WhenGetTipPosition_ThenMatchesTrigonometry` (theory, 72 rows) | For roll, pitch and yaw at ±0.1 rev, two combined rotations, a 2 cm shift on each axis and a shift with a roll, each leg's tip at the default width, on its table footprint, equals the position computed by plain trigonometry in the test (`TipByTrigonometry`). |
+| `GivenLean_WhenGetTipPosition_ThenMatchesTrigonometry` (theory, 72 rows) | For roll, pitch and yaw at ±0.1 rev, two combined rotations, a 2 cm shift on each axis and a shift with a roll, each leg's tip at the table's own width, on its table footprint, equals the position computed by plain trigonometry in the test (`TipByTrigonometry`). |
 | `GivenPositiveRollLean_WhenGetTipPositions_ThenLeftTipIsFurtherBelowThoraxThanRightTip` | Right-hand rule: a +0.1 rev roll raises the left side, so the left center tip is lower than the right center tip (single `Fact`). |
 | `GivenPositivePitchLean_WhenGetTipPositions_ThenFrontTipIsLessFarBelowThoraxThanBackTip` | Right-hand rule: a +0.1 rev pitch lowers the front, so the left front tip is higher than the left back tip (single `Fact`). |
 | `GivenPositiveYawLean_WhenGetTipPositions_ThenLeftCenterTipIsAheadOfThorax` | Right-hand rule: a +0.1 rev yaw turns the front left, so the left center tip ends up at positive x (single `Fact`). |
