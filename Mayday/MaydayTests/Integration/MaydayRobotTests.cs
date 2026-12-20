@@ -104,11 +104,11 @@ public class MaydayRobotTests
         Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(1), $"StopAsync took {stopwatch.Elapsed}.");
         Assert.True(planner.Goal.IsNone);
         Assert.True(cts.IsCancellationRequested);
-        // The sway loop sees its cancelled token at the end of its 2 s period.
+        // The sway loop sees its cancelled token at the end of its 0.25 s renewal.
         await startTask.WaitAsync(MaxWait);
     }
 
-    // Only guards against a hung test; wake-up takes 3 s and a sway period 2 s.
+    // Only guards against a hung test; wake-up takes 3 s and a sway renewal 0.25 s.
     static readonly TimeSpan MaxWait = TimeSpan.FromSeconds(10);
 
     static async Task WaitUntil(Func<bool> condition)

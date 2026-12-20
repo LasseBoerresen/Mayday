@@ -45,10 +45,12 @@ controllers ([vision](../../VISION.md#can-be-remote-controlled)).
 
 #### `SwayBehaviorController`
 
-Wakes the robot, then sways its thorax around the standing position by
-setting a new random lean goal every 2 seconds, anywhere within the measured
-reach budget: it shifts, tilts and turns the body. File:
-`SwayBehaviorController.cs`.
+Wakes the robot, then sways around where it stood up: every 5 seconds it picks
+a new random lean anywhere within the measured reach budget (it shifts, tilts
+and turns the thorax), a random body pose near where it stood up and a random
+stance width near the default, and it walks the body toward that pose with a
+slight twist. So the robot steps while it sways, but stays where it started.
+File: `SwayBehaviorController.cs`.
 
 Constructor: `(MaydayMotionPlanner motionPlanner, MaydayDirectMotionCommander
 directMotionCommander, CancellationToken ct, TimeProvider timeProvider,
@@ -67,29 +69,41 @@ FatalErrorHandler fatalErrorHandler)`.
    regions, where the planner cannot lift them, so they slide home first.
 3. Returns if a stop was requested during wake-up.
 4. Runs a `PeriodicScheduler` (built with `timeProvider` and
-   `fatalErrorHandler`) that sets `motionPlanner.Goal` once per 2 s period
-   until stopped or `ct` is cancelled, then returns.
+   `fatalErrorHandler`) that sets `motionPlanner.Goal` every 0.25 s
+   (`SwayGoals.RenewalInterval`), well within the planner's 0.5 s goal
+   timeout, until stopped or `ct` is cancelled, then returns.
 
-`StopAsync(deadline)`, under the lock each period takes to set its goal,
+`StopAsync(deadline)`, under the lock each renewal takes to set its goal,
 records the stop and sets `motionPlanner.Goal` to `None`, so the planner plans
 nothing further and no goal is set after it. It then cancels the sway loop's
 own token, linked to `ct`, and polls `motionPlanner.Status.IsIdle` every 50 ms
 on `timeProvider`, completing once the planner is idle (every foot down, the
 body at rest) or when `deadline` is cancelled, without failing. It does not wait
-for `Start()`, which returns at the end of the current 2 s period. The planner
-keeps `ct` and runs until it is cancelled.
+for `Start()`, which returns at the end of the current 0.25 s renewal. The
+planner keeps `ct` and runs until it is cancelled.
 
-Each new goal, a `Timed<Motion>` due 2 s after it is issued (when the next
-one is set, so each move takes the whole period), is the previous goal with its
-lean replaced by `SwayStep.RandomTarget(random, ReachBudget.Measured)`, drawn
-from the controller's own `Random` ([Internal](./Internal/README.md)): a lean
-uniform over all leans within the budget, so most use more than 0.8 of it (up
-to 3.1 cm of shift or 0.033 rev of rotation alone). The previous goal is the
-planner's current `Goal` target, or `Motion.StandingStill` when it has none.
-Each goal writes `Goal lean: <xyz>, rotation <angle> rev` to the console.
+The goals come from a `SwayGoals` ([Internal](./Internal/README.md)) over
+the controller's own unseeded `Random` and `ReachBudget.Measured`. Each
+renewal passes it the clock's time and the planner's dead-reckoned
+`Status.Pose`, and sets the `Timed<Motion>` it returns:
 
-Only `Lean` changes; `Twist` and `StanceRadius` keep the previous goal's
-values.
+- **Every 5 s** (`SwayGoals.Period`) it draws a new target: a lean uniform
+  over all leans within the budget (`SwayStep.RandomTarget`), so most use more
+  than 0.8 of it (up to 3.1 cm of shift or 0.033 rev of rotation alone); a
+  body pose within 3 cm and 0.02 rev of where the sway started
+  (`SwayStep.RandomBodyPose`); and a stance width within 5% of the default
+  (`SwayStep.RandomStanceRadius`). The goal arrives 5 s after the target is
+  drawn, when the next one is, so each lean takes the whole period. Each new
+  target writes `Goal lean: <xyz>, rotation <angle> rev; body: <xyz>, turn
+  <angle> rev; stance width <width> cm` to the console.
+- **Every renewal** the goal holds the target's lean, stance width and
+  arrival time, and the twist that walks the body from its pose toward the
+  target's body pose (`SwayStep.TwistToward`): at most 2 cm/s and 0.01 rev/s,
+  shrinking to zero as the body nears it.
+
+The body pose is the planner's dead-reckoned pose, summed from the twist it
+achieved since it took over from idle at the sway's first goal: it does not
+see a foot that slips.
 
 #### `BabyLegsBehaviorController`
 
@@ -178,7 +192,8 @@ The commands the terminal controller accepts. Enum, file `PostureCommand.cs`.
 ## Key Concepts
 
 Behavior controller, automated vs. terminal-driven behavior, timed posture
-sequencing, sway goal (random lean within the reach budget).
+sequencing, sway goal (random lean within the reach budget, random body pose and stance
+width near the start, twist toward the pose).
 
 ## Dependencies
 
@@ -216,8 +231,8 @@ wake-up. Its wake-up, `TerminalPostureBehaviorController` and
   caller, which cancels it after `StopAsync` completes. Only sway clears a
   planner goal.
 - Every `Start()` blocks the calling thread until its behavior ends. The token
-  and a stop request are checked only between steps: a kick, a sway period
-  (2 s) or a terminal command. The wake-up sequence runs before any check, so
+  and a stop request are checked only between steps: a kick, a sway renewal
+  (0.25 s) or a terminal command. The wake-up sequence runs before any check, so
   after a stop during wake-up `Start()` still blocks until the sequence's
   sleeps end (Sway 3 s, terminal 3 s, baby legs 1 s); the terminal controller
   then also sits (1 s).
@@ -235,6 +250,13 @@ wake-up. Its wake-up, `TerminalPostureBehaviorController` and
   a fresh target drawn within it, so goals never drift. The planner's clamp,
   which would write a console line, is a safety net the sway does not rely on;
   the echo twin below checks that it keeps every goal.
+- The sway does not drift away: each body pose is a fresh target within 3 cm
+  and 0.02 rev of where the sway started, and the twist heads straight at it
+  and slows as it nears it, so the dead-reckoned pose stays within that range
+  (plus the twist ramp's lag). Foot slip, which dead reckoning cannot see, can
+  still move the robot.
+- A sway goal's twist is renewed every 0.25 s, so the planner's 0.5 s goal
+  timeout never zeroes it while the sway runs.
 - `BabyLegsBehaviorController` needs a commander that supports
   `MoveTipPositions`: `DefaultMaydayDirectMotionCommander` throws
   `NotSupportedException`, so the factory gives it a
@@ -254,7 +276,8 @@ wake-up. Its wake-up, `TerminalPostureBehaviorController` and
   timer (on first use of the type). The scheduler busy-waits
   (`Thread.SpinWait`) through each period, so the calling thread keeps a CPU
   core busy for as long as the sway runs, as does the planner's tracking loop.
-  It writes each goal lean to the console, and the scheduler writes
+  It writes each new sway target (lean, body pose and stance width, every
+  5 s) to the console, and the scheduler writes
   `Action exceeded time slot ...` when a period overruns.
 - `BabyLegsBehaviorController` kicks without pausing; any rate limit comes
   from the commander (`StepByStepLearningMaydayDirectMotionCommander` sleeps 1 s after

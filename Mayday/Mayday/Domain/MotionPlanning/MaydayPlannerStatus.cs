@@ -8,7 +8,8 @@ namespace Mayday.Domain.MotionPlanning;
 
 /// <summary>
 /// What a <see cref="MaydayMotionPlanner"/> did on its latest tick: a read-only report, replaced as a whole each
-/// tick. Nothing reads it to decide how to walk, except that callers may wait for <see cref="IsIdle"/>.
+/// tick. The planner never reads it to decide how to walk; callers may wait for <see cref="IsIdle"/> and steer by
+/// <see cref="Pose"/>.
 /// </summary>
 /// <param name="IsIdle">
 /// No goal, every foot down and the body at rest: the planner sends nothing, and direct commands may move the legs.
@@ -46,8 +47,9 @@ namespace Mayday.Domain.MotionPlanning;
 /// <param name="LimitingLeg">The leg that set the body-speed factor; none when nothing slowed the body.</param>
 /// <param name="Legs">Each leg's state after this tick; none before the first tick.</param>
 /// <param name="Pose">
-/// Where the body is, summed from the achieved twist since the planner last took over from idle. It drifts with
-/// foot slip and is for reporting only.
+/// Where the body is, summed from the achieved twist since the planner last took over from idle, relative to where it
+/// was then: a shift along the ground and a turn about the vertical. It drifts with foot slip, which it cannot see, so
+/// it suits reporting, and steering that only has to stay near where the body was, as sway does.
 /// </param>
 /// <param name="TickDuration">How long this tick's computation took.</param>
 /// <param name="PostureLookups">How many posture lookups this tick made.</param>

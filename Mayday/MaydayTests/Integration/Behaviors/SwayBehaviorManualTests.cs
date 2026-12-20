@@ -15,9 +15,11 @@ using MaydayTestObjectMother = MaydayTests.Integration.Domain.Base.TestObjectMot
 namespace MaydayTests.Integration.Behaviors;
 
 /// <summary>
-/// Lets the real Mayday sway, moving its body every 2 s to a random lean anywhere within the measured reach budget,
-/// through the planner, and asks the person watching whether it did. Its echo twin in the gate sets the same kind of
-/// goals and checks the planner keeps them and every leg can reach its footprint.
+/// Lets the real Mayday sway through the planner, moving its body every 5 s to a random lean anywhere within the
+/// measured reach budget, a random body pose near where it started and a random stance width near the default, so it
+/// steps, and asks the person watching whether it did. Its echo twin in the gate sets the same kind of leans and checks
+/// the planner keeps them and every leg can reach its footprint; WalkingPropertyTests sways with twist and width on
+/// echo.
 /// </summary>
 [TestSubject(typeof(SwayBehaviorController))]
 public class SwayBehaviorManualTests
@@ -26,7 +28,7 @@ public class SwayBehaviorManualTests
     static readonly TimeSpan MoveDuration = TimeSpan.FromSeconds(2);
     static readonly TimeSpan SettleTime = TimeSpan.FromSeconds(1);
     static readonly TimeSpan SwayDuration = TimeSpan.FromSeconds(60);
-    // The controller sets a new goal every 2 s; stopping waits for its current wait to end.
+    // The controller renews its goal every 0.25 s; stopping waits for its current wait to end.
     static readonly TimeSpan SwayStopTimeout = TimeSpan.FromSeconds(5);
     static readonly TimeSpan TrackingStopTime = TimeSpan.FromSeconds(1);
     static readonly HumanVerifier Human = new(new ConsoleWindowHumanPrompt(timeout: TimeSpan.FromMinutes(10)));
@@ -62,7 +64,7 @@ public class SwayBehaviorManualTests
     }
 
     [ManualRobotFact]
-    public void GivenSittingRobot_WhenSwayingForAMinute_ThenBodyShiftsTiltsAndTurnsAroundTheCentre()
+    public void GivenSittingRobot_WhenSwayingForAMinute_ThenBodyShiftsTiltsTurnsAndStepsAroundWhereItStarted()
     {
         // Given
         using CancellationTokenSource jointsCts = new();
@@ -92,7 +94,7 @@ public class SwayBehaviorManualTests
                 "Precondition: Mayday was not sitting with clear space around it.");
 
             // When
-            // The controller stands up, then sets a new sway goal every 2 s until cancelled.
+            // The controller stands up, then sways toward a new target every 5 s until cancelled.
             Human.Tell($"Standing up, then swaying for {SwayDuration.TotalSeconds:0} s.");
             swaying = Task.Run(controller.Start);
             Thread.Sleep(SwayDuration);
@@ -105,8 +107,11 @@ public class SwayBehaviorManualTests
                 Human.Confirms("Did the body keep moving, shifting up to about 3 cm and tilting and turning up to about 0.03 rev, in changing directions?"),
                 "The person watching did not see the body shift, tilt and turn.");
             Assert.True(
-                Human.Confirms("Did it stay around the centre, never drifting off to one side?"),
-                "The person watching did not see the body stay around the centre.");
+                Human.Confirms("Did each leg step about once every 5 s, never two neighbours at once, while the stance widened and narrowed by about 1 cm?"),
+                "The person watching did not see the legs step while the stance changed.");
+            Assert.True(
+                Human.Confirms("Did it stay where it stood up, its feet stepping around their spots and its body never more than about 7 cm or 0.05 rev from where it started, never walking off to one side?"),
+                "The person watching did not see the robot stay where it stood up.");
         }
         finally
         {
