@@ -21,7 +21,8 @@ public class WalkingParametersTests
         // When
         var values = new object[]
         {
-            parameters.LiftHeight.Centimeters, parameters.VHalf.CentimetersPerSecond,
+            Math.Round(parameters.StanceWidthRange.Min / Stance.DefaultStanceRadius, 9),
+            Math.Round(parameters.StanceWidthRange.Max / Stance.DefaultStanceRadius, 9), parameters.LiftHeight.Centimeters, parameters.VHalf.CentimetersPerSecond,
             parameters.MinimumStep.Centimeters, parameters.MaxStepLength.Centimeters,
             parameters.SettleTolerance.Centimeters, parameters.SwingToDriftRatio,
             parameters.SettleSpeed.CentimetersPerSecond, parameters.MinSwingDuration.TotalSeconds,
@@ -38,7 +39,7 @@ public class WalkingParametersTests
         Assert.Equal(
             new object[]
             {
-                3.0, 3.0, 2.0, 8.0, 1.0, 2.5, 10.0, 0.3, 0.8, 2, 3.0, Xyz.Zero, 1.0, 20.0, 0.2, 0.3, 5.0, 0.03, 2.0, 0.05,
+                0.8, 1.15, 3.0, 3.0, 2.0, 8.0, 1.0, 2.5, 10.0, 0.3, 0.8, 2, 3.0, Xyz.Zero, 1.0, 20.0, 0.2, 0.3, 5.0, 0.03, 2.0, 0.05,
                 80.0,
             },
             values);
@@ -64,6 +65,17 @@ public class WalkingParametersTests
 
     public static TheoryData<InvalidInput> DataFor_GivenInvalidValue_WhenCreate_ThenThrows() =>
     [
+        new(
+            "zero least stance width",
+            () => Changed(v => v with { StanceWidthRange = (Length.Zero, D.StanceWidthRange.Max) }),
+            "stanceWidthRange"),
+        new(
+            "least stance width above the greatest",
+            () => Changed(v => v with
+            {
+                StanceWidthRange = (D.StanceWidthRange.Max + Length.FromMillimeters(1), D.StanceWidthRange.Max),
+            }),
+            "stanceWidthRange"),
         new(
             "lift height below 3 cm",
             () => Changed(v => v with { LiftHeight = Length.FromCentimeters(2.9) }),
@@ -151,6 +163,7 @@ public class WalkingParametersTests
     // The default parameters as plain values, so a row can change one with `with` and then build them through the
     // validating constructor.
     record Values(
+        (Length Min, Length Max) StanceWidthRange,
         Length LiftHeight,
         Speed VHalf,
         Length MinimumStep,
@@ -173,13 +186,13 @@ public class WalkingParametersTests
         Ratio JointSpeedHeadroom)
     {
         public static Values Default => new(
-            D.LiftHeight, D.VHalf, D.MinimumStep, D.MaxStepLength, D.SettleTolerance, D.SwingToDriftRatio,
+            D.StanceWidthRange, D.LiftHeight, D.VHalf, D.MinimumStep, D.MaxStepLength, D.SettleTolerance, D.SwingToDriftRatio,
             D.SettleSpeed, D.MinSwingDuration, D.MaxSwingDuration, D.MaxLegsInAir, D.StabilityMargin,
             D.SoftRegionMargin, D.AverageLinearAcceleration, D.AverageAngularAcceleration, D.MinRampDuration,
             D.MaxSpeed, D.MaxTurnRate, D.LeanShiftRate, D.LeanRotationRate, D.JointSpeedHeadroom);
 
         public WalkingParameters Create() => new(
-            LiftHeight, VHalf, MinimumStep, MaxStepLength, SettleTolerance, SwingToDriftRatio, SettleSpeed,
+            StanceWidthRange, LiftHeight, VHalf, MinimumStep, MaxStepLength, SettleTolerance, SwingToDriftRatio, SettleSpeed,
             MinSwingDuration, MaxSwingDuration, MaxLegsInAir, StabilityMargin, D.CenterOfMassOffset, SoftRegionMargin,
             AverageLinearAcceleration, AverageAngularAcceleration, MinRampDuration, MaxSpeed, MaxTurnRate, LeanShiftRate,
             LeanRotationRate, JointSpeedHeadroom);

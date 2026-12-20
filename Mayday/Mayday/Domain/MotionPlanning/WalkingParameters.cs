@@ -15,6 +15,12 @@ public sealed record WalkingParameters
 {
     /// <summary>The parameters Mayday walks with.</summary>
     public static readonly WalkingParameters Default = new(
+        // The widths, of the 0.8 to 1.2 times the default StepRoomTests measures, where every leg has room for the
+        // minimum step around its footprint on the 1/128 m posture map at the standing lean: 0.8 to 1.15 times
+        // (21.40 to 30.77 cm). The least room is the front and back legs' 3.80 cm at 0.8 times and the centre legs'
+        // 4.55 cm at 1.15 times, against the 3.56 cm needed; at 1.2 times the centre legs have only 3.25 cm
+        // (knowledge/findings/leg-step-room.md).
+        stanceWidthRange: (Stance.DefaultStanceRadius * 0.8, Stance.DefaultStanceRadius * 1.15),
         liftHeight: Length.FromCentimeters(3),
         vHalf: Speed.FromCentimetersPerSecond(3),
         minimumStep: Length.FromCentimeters(2),
@@ -46,12 +52,14 @@ public sealed record WalkingParameters
 
     /// <summary>Checks every value and builds the parameters.</summary>
     /// <exception cref="ArgumentOutOfRangeException">
-    /// A length, speed, acceleration, rate or duration of zero or less; <paramref name="liftHeight"/> below 3 cm;
+    /// A <paramref name="stanceWidthRange"/> whose least width is zero or less or above its greatest; a length, speed,
+    /// acceleration, rate or duration of zero or less; <paramref name="liftHeight"/> below 3 cm;
     /// <paramref name="maxLegsInAir"/> outside 1 to 3; <paramref name="jointSpeedHeadroom"/> of 0% or less, or above
     /// 100%; <paramref name="minSwingDuration"/> above <paramref name="maxSwingDuration"/>; or
     /// <paramref name="swingToDriftRatio"/> of at most 6 / <paramref name="maxLegsInAir"/> − 1.
     /// </exception>
     public WalkingParameters(
+        (Length Min, Length Max) stanceWidthRange,
         Length liftHeight,
         Speed vHalf,
         Length minimumStep,
@@ -91,6 +99,9 @@ public sealed record WalkingParameters
         RequirePositive(leanShiftRate.MetersPerSecond, nameof(leanShiftRate));
         RequirePositive(leanRotationRate.RadiansPerSecond, nameof(leanRotationRate));
 
+        if (stanceWidthRange.Min <= Length.Zero || stanceWidthRange.Min > stanceWidthRange.Max)
+            throw new ArgumentOutOfRangeException(
+                nameof(stanceWidthRange), stanceWidthRange, "Must be above zero, the least width first.");
         if (liftHeight < LowestLiftHeight)
             throw new ArgumentOutOfRangeException(
                 nameof(liftHeight), liftHeight, $"Must be at least {LowestLiftHeight.Centimeters} cm.");
@@ -113,6 +124,7 @@ public sealed record WalkingParameters
                 swingToDriftRatio,
                 $"Must be above {lowestRatio} for {maxLegsInAir} legs in the air.");
 
+        StanceWidthRange = stanceWidthRange;
         LiftHeight = liftHeight;
         VHalf = vHalf;
         MinimumStep = minimumStep;
@@ -135,6 +147,12 @@ public sealed record WalkingParameters
         LeanRotationRate = leanRotationRate;
         JointSpeedHeadroom = jointSpeedHeadroom;
     }
+
+    /// <summary>
+    /// The least and the greatest stance width, the mean distance of the footprints from the thorax origin, that the
+    /// planner walks with: a goal's width outside it is clamped to it.
+    /// </summary>
+    public (Length Min, Length Max) StanceWidthRange { get; }
 
     /// <summary>The height a swinging foot peaks at, above the ground.</summary>
     public Length LiftHeight { get; }

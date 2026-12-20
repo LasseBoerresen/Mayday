@@ -26,6 +26,22 @@ public class StepRoomTests(ITestOutputHelper output)
     // A 6 cm step in any direction needs a disc of half that, plus 1/64 m of margin for the map's lookup error.
     static readonly Length LeastStepRoomRadius = Length.FromCentimeters(3) + Length.FromMeters(1.0 / 64.0);
 
+    // A step of at least the minimum, from half a step before the footprint to half a step after it, kept the
+    // soft-region margin inside the hard region, which lies one region cell inside the coverage.
+    static readonly Length LeastRoomAtFootprint =
+        WalkingParameters.Default.MinimumStep / 2 + WalkingParameters.Default.SoftRegionMargin + LegRegions.CellSize;
+
+    // The widths measured, as shares of the default width, and the share between two measured widths.
+    const double NarrowestMeasured = 0.8;
+    const double WidestMeasured = 1.2;
+    const double WidthIncrement = 0.05;
+
+    // How finely the room at a footprint is measured: rays this many to a revolution, marched in coarse steps, then
+    // in fine steps.
+    const int RoomHeadings = 360;
+    static readonly Length CoarseRoomStep = Length.FromMillimeters(4);
+    static readonly Length RoomStep = Length.FromMillimeters(0.5);
+
     static readonly Grid TheGrid = new(Length.FromMillimeters(5), Length.FromMeters(0.45));
 
     static readonly Dictionary<MaydayLegId, char> Letters = new()
@@ -72,6 +88,107 @@ public class StepRoomTests(ITestOutputHelper output)
             cramped.Count == 0,
             $"Step room below {LeastStepRoomRadius.Centimeters:F2} cm: "
             + string.Join(", ", cramped.Select(d => $"{d.Key} {d.Value.Radius.Centimeters:F2} cm")));
+    }
+
+    [Fact]
+    public void GivenDefaultMap_WhenStandingStillAtEveryWidthInTheRange_ThenEveryLegHasRoomForTheMinimumStepAtItsFootprint()
+    {
+        // Given
+        var groundBelowThorax = Motion.StandingStill.Lean.Xyz.Z;
+        var range = WalkingParameters.Default.StanceWidthRange;
+
+        // When
+        var rooms = new Dictionary<Length, Dictionary<MaydayLegId, Length>>();
+        Dictionary<MaydayLegId, Length> RoomAt(Length width) =>
+            rooms.TryGetValue(width, out var room) ? room : rooms[width] = RoomAtFootprints(width, groundBelowThorax);
+        var measured = WidthsBetween(
+                Stance.DefaultStanceRadius * NarrowestMeasured, Stance.DefaultStanceRadius * WidestMeasured)
+            .Select(w => (Width: w, Room: RoomAt(w)))
+            .ToList();
+        var inRange = WidthsBetween(range.Min, range.Max)
+            .Select(w => (Width: w, Room: RoomAt(w)))
+            .ToList();
+
+        // Then
+        WriteRoomByWidth(measured);
+        var cramped = inRange
+            .SelectMany(w => w.Room.Where(r => r.Value < LeastRoomAtFootprint).Select(r => (w.Width, Leg: r.Key, r.Value)))
+            .ToList();
+        Assert.True(
+            cramped.Count == 0,
+            $"Room at the footprint below {LeastRoomAtFootprint.Centimeters:F2} cm: "
+            + string.Join(
+                ", ", cramped.Select(c => $"{c.Leg} at {c.Width.Centimeters:F2} cm {c.Value.Centimeters:F2} cm")));
+    }
+
+    // The widths from the least to the greatest, a share of the default width apart, the greatest included.
+    static List<Length> WidthsBetween(Length least, Length greatest)
+    {
+        var increment = Stance.DefaultStanceRadius * WidthIncrement;
+        var count = (int)Math.Floor((greatest - least) / increment + 1e-9);
+        var widths = Enumerable.Range(0, count + 1).Select(k => least + k * increment).ToList();
+        if (greatest - widths[^1] > Length.FromMicrometers(1))
+            widths.Add(greatest);
+        return widths;
+    }
+
+    // Each leg's room at its footprint for the width: how far its coverage reaches from the footprint along the
+    // heading where it reaches least, or zero when the footprint itself is not covered. Rays every 1/360 rev are
+    // about 1.6 mm apart at 9 cm, far closer than a region cell of 1/64 m. Each ray is marched in coarse steps, much
+    // shorter than a region cell, to its first uncovered point, then in fine steps from the last covered one, so the
+    // room is the last covered point, within one fine step below the coverage's edge.
+    static Dictionary<MaydayLegId, Length> RoomAtFootprints(Length width, Length groundBelowThorax) =>
+        MaydayLegId.AllLegIds.ToDictionary(l => l, l =>
+        {
+            var footprint = Stance.GetFootprintInGroundFrameFor(l, width);
+            bool Covered(Length dx, Length dy) => Regions.InCoverage(
+                l, new Xyz(footprint.X + dx, footprint.Y + dy, -groundBelowThorax).ViewedFrom(l));
+
+            if (!Covered(Length.Zero, Length.Zero))
+                return Length.Zero;
+
+            return Enumerable.Range(0, RoomHeadings)
+                .Select(h => Angle.FromRevolutions((double)h / RoomHeadings))
+                .Min(heading =>
+                {
+                    bool CoveredAt(Length reach) =>
+                        Covered(reach * Math.Cos(heading.Radians), reach * Math.Sin(heading.Radians));
+
+                    var reach = Length.Zero;
+                    while (reach < LegRegions.TravelLimit && CoveredAt(reach + CoarseRoomStep))
+                        reach += CoarseRoomStep;
+                    while (CoveredAt(reach + RoomStep))
+                        reach += RoomStep;
+                    return reach;
+                });
+        });
+
+    void WriteRoomByWidth(List<(Length Width, Dictionary<MaydayLegId, Length> Room)> measured)
+    {
+        output.WriteLine(
+            $"Room at each footprint, in cm, at the standing lean; the least allowed is {LeastRoomAtFootprint.Centimeters:F2} cm.");
+        output.WriteLine("Width    Share  " + string.Join(" ", MaydayLegId.AllLegIds.Select(l => $"{Letters[l],6}")));
+        foreach (var (width, room) in measured)
+            output.WriteLine(
+                $"{width.Centimeters,5:F2}  {width / Stance.DefaultStanceRadius,5:F2}  "
+                + string.Join(" ", MaydayLegId.AllLegIds.Select(l => $"{room[l].Centimeters,6:F2}")));
+
+        // The widest run of measured widths around the default where every leg has room.
+        var roomy = measured.Select(m => m.Room.Values.All(r => r >= LeastRoomAtFootprint)).ToList();
+        var middle = measured.FindIndex(m => (m.Width - Stance.DefaultStanceRadius).Abs() < Length.FromMicrometers(1));
+        if (middle < 0 || !roomy[middle])
+        {
+            output.WriteLine("No room at the default width.");
+            return;
+        }
+
+        var (first, last) = (middle, middle);
+        while (first > 0 && roomy[first - 1]) first--;
+        while (last < measured.Count - 1 && roomy[last + 1]) last++;
+        output.WriteLine(
+            $"Widest range measured with room: {measured[first].Width.Centimeters:F2} to "
+            + $"{measured[last].Width.Centimeters:F2} cm ({measured[first].Width / Stance.DefaultStanceRadius:F2} to "
+            + $"{measured[last].Width / Stance.DefaultStanceRadius:F2} times the default).");
     }
 
     static bool[,] CoverageOf(MaydayLegId legId, Length groundBelowThorax)
