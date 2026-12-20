@@ -65,6 +65,40 @@ public class LegRegionsTests(ITestOutputHelper output)
             + string.Join(", ", cramped.Select(c => $"{c.Key} {c.Value.Min().Centimeters:F1} cm")));
     }
 
+    // Such lookups printed 2,370 "No leg posture for cell position" lines per build on this map. The neighbour
+    // lookups that printed the robot's lines are LegPostureByPositionMapDictImplConsoleTests' concern.
+    [Fact]
+    public void GivenDefaultMap_WhenBuild_ThenAsksForNoPostureTheMapDoesNotCover()
+    {
+        // Given
+        var reach = new LookupCountingReach(
+            new PostureMapLegReach(MaydayTestObjectMother.DefaultLegPostureByPositionMap));
+
+        // When
+        LegRegions.Build(reach);
+
+        // Then
+        Assert.Equal(0, reach.UncoveredLookups);
+    }
+
+    // Counts the lookups of tips the reach does not cover.
+    sealed class LookupCountingReach(LegReach reach) : LegReach
+    {
+        int _uncoveredLookups;
+
+        public int UncoveredLookups => _uncoveredLookups;
+
+        public bool Covers(MaydayLegId legId, Xyz legFrameTip) => reach.Covers(legId, legFrameTip);
+
+        public MaydayLegPosture PostureFor(MaydayLegId legId, Xyz legFrameTip, MaydayLegPosture startingPosture)
+        {
+            if (!reach.Covers(legId, legFrameTip))
+                Interlocked.Increment(ref _uncoveredLookups);
+
+            return reach.PostureFor(legId, legFrameTip, startingPosture);
+        }
+    }
+
     static Twist Walking(Angle heading) =>
         new(
             new XyzSpeed(WalkingSpeed * Math.Cos(heading.Radians), WalkingSpeed * Math.Sin(heading.Radians), Speed.Zero),
