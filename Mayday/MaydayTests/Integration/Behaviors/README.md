@@ -17,11 +17,13 @@ Test subject: `SwayBehaviorController`. File: `SwayBehaviorControllerTests.cs`.
 
 | Test | What it checks |
 |---|---|
-| `GivenCancelledToken_WhenStart_ThenWakesUpOntoItsFootprintsAndSetsNoGoal` | On an echo structure with a token cancelled before `Start`, the wake-up still runs (3 s of sleeps) and leaves every tip on its footprint within 1.2 cm, and the planner has no goal. |
-| `GivenCancelledToken_WhenStart_ThenStartsThePlannerBeforeWakingUp` | With a mocked planner and commander, `Start` starts the planner before the wake-up's first posture, so the leg regions are worked out while the robot wakes up. |
-| `GivenStopBeforeStart_WhenStart_ThenWakesUpAndReturnsWithoutSettingAGoal` | After `StopAsync` before `Start`, `Start` still wakes up onto the footprints, then returns without setting a goal on a mocked planner. |
-| `GivenSwaySettingGoals_WhenStopAsync_ThenClearsTheGoalCompletesOnceThePlannerIsIdleAndStartReturns` | With a real `TrackingMaydayMotionPlanner` on an echo structure, once sway has set a goal, `StopAsync` clears the goal at once and completes with the planner idle; `Start` returns within 10 s (the current 0.25 s renewal), no goal is set after the stop and the robot's token stays uncancelled. |
-| `GivenSwayAfterWakeUp_WhenItSetsGoals_ThenRenewsThemWithinTheGoalTimeoutWithATwistAndWidthNearTheDefault` | In `WallClockCollection`, with the class, so no parallel test stalls it. On a mocked planner and commander and the real clock, after the 3 s wake-up, ten goals in a row: none is cleared, less than 0.4 s passes between two (the planner's goal timeout is 0.5 s), some carries a twist, every stance width is within 5% of the default even though the goal sway took over has 0.9 times the default, and some goal renews an earlier one's arrival time. |
+| `GivenCancelledToken_WhenStart_ThenSitsAndReturnsWithoutStandingUpOrSettingAGoal` | On an echo structure with a token cancelled before `Start`, the stand-up sets `Sitting` and ends at its first wait: every leg is at `Sitting` and the planner has no goal. |
+| `GivenCancelledToken_WhenStart_ThenStartsThePlannerBeforeWakingUp` | With a mocked planner and commander and a cancelled token, `Start` starts the planner before the stand-up's `Sitting` posture, its only leg move, so the leg regions are worked out while the robot stands up. |
+| `GivenStopBeforeStart_WhenStart_ThenSitsAndReturnsWithoutStandingUpOrSettingAGoal` | After `StopAsync` before `Start`, `Start` sets every leg of an echo structure to `Sitting`, then returns without standing up and without setting a goal on a mocked planner. |
+| `GivenSwaySettingGoalsAfterStandingUp_WhenStopAsync_ThenClearsTheGoalCompletesOnceThePlannerIsIdleAndStartReturns` | With a real `TrackingMaydayMotionPlanner` on an echo structure, once the stand-up is done and sway has set its own goal, one other than `Motion.StandingStill` (waited for up to 1 min), every tip is on its footprint within 0.012 m; `StopAsync` then clears the goal at once and completes with the planner idle; `Start` returns within 10 s (the current 0.25 s renewal), no goal is set after the stop and the robot's token stays uncancelled. |
+| `GivenSwayStandingUp_WhenStopAsync_ThenTheStandUpEndsWithoutAGoalAndStartReturns` | With a real `TrackingMaydayMotionPlanner` on an echo structure, once the stand-up has set the standing goal, with the feet over their footprints (waited for up to 1 min), `StopAsync` completes within 1 min and `Start` returns within 10 s, leaving the planner without a goal and idle. |
+| `GivenStopRequestedAsTheStandUpEnds_WhenStart_ThenReturnsWithoutASwayGoal` | On a mocked planner already at the standing lean, the stand-up's standing goal requests a stop after the stand-up's last token check; `Start` returns, through its stop check after the stand-up, without setting any goal other than the standing one. |
+| `GivenSwayAfterWakeUp_WhenItSetsGoals_ThenRenewsThemWithinTheGoalTimeoutWithATwistAndWidthNearTheDefault` | In `WallClockCollection`, with the class, so no parallel test stalls it. On a mocked planner, idle and already at the standing lean, and a mocked commander, on the real clock, the stand-up ends once the feet hover over their footprints (2 s to `Sitting`, 2 s to hover); then ten goals in a row (waited for up to 1 min): none is cleared, less than 0.4 s passes between two (the planner's goal timeout is 0.5 s), some carries a twist, every stance width is within 5% of the default even though the goal sway took over has 0.9 times the default, and some goal renews an earlier one's arrival time. |
 | `GivenPlannerStillMovingItsFeet_WhenStopAsync_ThenCompletesOnlyOnceThePlannerIsIdle` | On a mocked planner that is not idle, `StopAsync` clears the goal and is still running after 200 ms; it completes once the status turns idle. |
 | `GivenPlannerThatNeverTurnsIdle_WhenStopAsyncWithADeadline_ThenCompletesAtTheDeadlineWithoutFailing` | On a mocked planner that never turns idle, `StopAsync` with a 200 ms deadline completes successfully once the deadline passes. |
 
@@ -53,7 +55,7 @@ Test subject: `SwayBehaviorController`. File: `SwayBehaviorManualTests.cs`.
 | Test | What it checks |
 |---|---|
 | `GivenMeasuredBudget_WhenSettingTwoHundredSwayTargetsOnEcho_ThenEveryGoalIsKeptAndCovered` | The echo twin: 200 seeded (111) sway goals, `Motion.StandingStill` with its lean from `SwayStep.RandomTarget(random, ReachBudget.Measured)`, set on a `TrackingMaydayMotionPlanner` with `ReachBudget.Measured` over an echo structure with the default map, standing on its footprints. The planner keeps each goal unclamped (same instance), is ticked under a fake clock through each 2 s period, and every leg's tip target is covered by its map. |
-| `GivenSittingRobot_WhenSwayingForAMinute_ThenBodyShiftsTiltsTurnsAndStepsAroundWhereItStarted` (`[ManualRobotFact]`) | Confirms Mayday is sitting with 30 cm of clear space, runs `SwayBehaviorController` (wake-up, then a new target every 5 s, renewed every 0.25 s) for 60 s, and asks whether the body kept moving, shifting up to about 3 cm and tilting and turning up to about 0.03 rev, in changing directions; whether each leg stepped about once every 5 s, never two neighbours at once, while the stance changed by about 1 cm; and whether it stayed where it stood up, its body never more than about 7 cm or 0.05 rev from where it started (the walked body pose plus the lean). |
+| `GivenSittingRobot_WhenSwayingForAMinute_ThenBodyShiftsTiltsTurnsAndStepsAroundWhereItStarted` (`[ManualRobotFact]`) | Confirms Mayday is sitting with 0.3 m of clear space, runs `SwayBehaviorController` (the stand-up of `StandUpSitDown`, then a new target every 5 s, renewed every 0.25 s) for 60 s in all, stops it with `StopAsync`, and asks whether the body kept moving, shifting up to about 0.03 m and tilting and turning up to about 0.03 rev, in changing directions; whether each leg stepped about once every 5 s, never two neighbours at once, while the stance changed by about 0.01 m; and whether it stayed where it stood up, its body never more than about 0.07 m or 0.05 rev from where it started (the walked body pose plus the lean). It then sits the robot down (see Invariants). |
 
 ## Invariants
 
@@ -66,9 +68,16 @@ Test subject: `SwayBehaviorController`. File: `SwayBehaviorManualTests.cs`.
   `MAYDAY_HUMAN_IS_PRESENT` are `True`; it is not `[PhysicalRobotFact]`, so the
   pre-push gate never runs it.
 - In a `finally`, even after a failed assertion or a missing answer, the manual
-  test cancels the sway's token (which also stops the planner's tracking),
-  waits up to 5 s for `Start()` to return, waits 1 s more, sets `Sitting` and
-  cancels the joints' token; `using` disposes the `DynamixelJointFactory`.
+  test stops the sway with `StopAsync`, which clears the goal and keeps the
+  planner tracking, waiting up to 5 s for it and up to 5 s more for `Start()` to
+  return (a `Start()` that failed, as when the stand-up timed out, is written to
+  the console); sits down through `StandUpSitDown.SitDown`, which lowers the body over
+  feet that stay put, then lifts the feet so the belly lands, then sets
+  `Sitting`; then cancels the sway's token (which stops the planner's
+  tracking), waits 1 s and cancels the joints' token; `using` disposes the
+  `DynamixelJointFactory`. A sit-down timeout or invalid operation is written to
+  the console, not thrown, so it does not hide the test's own failure; the
+  robot then stays where it is.
 
 ## Side Effects
 
@@ -76,7 +85,7 @@ Test subject: `SwayBehaviorController`. File: `SwayBehaviorManualTests.cs`.
 - The manual test opens the FTDI adapter and serial port, initializes all 18
   joints, starts the joint loop, the planner's tracking loop and the sway's
   `PeriodicScheduler`, and moves the robot for about 70 s. It writes each sway
-  target to the console and shows its messages and questions in one PowerShell
+  target, and any sit-down failure, to the console and shows its messages and questions in one PowerShell
   prompt window (`ConsoleWindowHumanPrompt`, Windows only, 10 minute timeout).
 
 ## Verification

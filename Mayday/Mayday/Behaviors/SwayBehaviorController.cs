@@ -18,27 +18,32 @@ public class SwayBehaviorController(
     : BehaviorController
 {
     readonly SwayGoals _goals = new(new Random(), ReachBudget.Measured);
+    readonly StandUpSitDown _standUp = new(directMotionCommander, motionPlanner, timeProvider);
 
     // Ends the sway loop on a graceful stop, while the planner keeps the robot's shared token until the hard cancel.
     readonly CancellationTokenSource _loopCancelTokenSource = CancellationTokenSource.CreateLinkedTokenSource(ct);
 
-    // Guards _stopRequested and the goal the loop sets, so no goal is set after a stop has cleared it.
+    // Guards _stopRequested and the goal the loop sets, so no sway goal is set after a stop has cleared it. The
+    // stand-up sets its standing goal outside it: one set just as a stop clears the goal is cleared again when the
+    // stand-up sees its cancelled token, within one 50 ms poll.
     readonly Lock _stopLock = new();
     bool _stopRequested;
     
     /// <summary>
-    /// Blocks while the behavior runs: starts the planner, wakes up to stand on its footprints, then sways until stopped
-    /// or <c>ct</c> is cancelled: every 5 s it picks a new lean, body pose near where it started and stance width, and
-    /// every 0.25 s it sets the goal again with the twist that walks the body toward that pose, so the robot steps
-    /// while it sways but stays where it started. A stop requested during wake-up returns right after it, without
-    /// setting a goal.
+    /// Blocks while the behavior runs: starts the planner, stands up from sitting onto its footprints without dragging
+    /// a loaded foot (<see cref="StandUpSitDown.StandUp"/>), then sways until stopped or <c>ct</c> is cancelled: every
+    /// 5 s it picks a new lean, body pose near where it started and stance width, and every 0.25 s it sets the goal
+    /// again with the twist that walks the body toward that pose, so the robot steps while it sways but stays where it
+    /// started. A stop requested before or during the stand-up ends it where it is and returns without a goal set.
     /// </summary>
     public Unit Start()
     {
-        // The planner first, so it works out the legs' regions during wake-up; without a goal it sends nothing.
+        // The planner first, so it works out the legs' regions while the legs move through the air; without a goal it
+        // sends nothing.
         motionPlanner.Start(ct);
 
-        WakeUp();
+        if (!StoodUp())
+            return Unit.Default;
 
         lock (_stopLock)
         {
@@ -83,26 +88,6 @@ public class SwayBehaviorController(
     // The planner's tick: its status cannot change faster.
     static readonly TimeSpan IdlePollInterval = TimeSpan.FromMilliseconds(50);
 
-    void WakeUp()
-    {
-        // TODO change to setting a movement goal instead of manipulating
-        //  joints directly. This is a better use of the robot structure
-        //  abstraction  
-        var timeStep = TimeSpan.FromSeconds(1.0);
-        directMotionCommander.SetPosture(timeProvider.ScheduleIn(MaydayLegPosture.Sitting, timeStep));
-        Thread.Sleep(timeStep);
-        
-        directMotionCommander.SetPosture(timeProvider.ScheduleIn(MaydayLegPosture.StandingWide, timeStep));
-        Thread.Sleep(timeStep);
-
-        // The planner takes over wherever the feet stand, but StandingWide puts them outside their legs' hard
-        // regions, where they cannot lift to step home. So they slide out to their footprints first, from a standing
-        // leg, as the first sway goal used to do.
-        directMotionCommander.SetTipPositionsForLegs(
-            timeProvider.ScheduleIn(Stance.GetTipPositionsInThoraxFrameFor(Motion.StandingStill), timeStep));
-        Thread.Sleep(timeStep);
-    }
-
     /// <summary>
     /// Sets the goal again, renewing its twist toward the current target's body pose from the pose the planner reports;
     /// every 5 s, a new target with a random lean within the measured reach budget, a random body pose near where the
@@ -123,6 +108,20 @@ public class SwayBehaviorController(
         motionPlanner.Goal = next.Goal;
         if (next.IsNewTarget)
             WriteTarget(next.Target);
+    }
+
+    // True once the robot stands; false when a stop or a cancellation ended the stand-up.
+    bool StoodUp()
+    {
+        try
+        {
+            _standUp.StandUp(_loopCancelTokenSource.Token);
+            return true;
+        }
+        catch (OperationCanceledException) when (_loopCancelTokenSource.IsCancellationRequested)
+        {
+            return false;
+        }
     }
 
     static void WriteTarget(SwayTarget target) =>

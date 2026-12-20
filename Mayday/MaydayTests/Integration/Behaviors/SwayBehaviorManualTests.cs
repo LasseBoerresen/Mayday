@@ -26,7 +26,6 @@ public class SwayBehaviorManualTests
 {
     static readonly TimeProvider TimeProvider = TimeProvider.System;
     static readonly TimeSpan MoveDuration = TimeSpan.FromSeconds(2);
-    static readonly TimeSpan SettleTime = TimeSpan.FromSeconds(1);
     static readonly TimeSpan SwayDuration = TimeSpan.FromSeconds(60);
     // The controller renews its goal every 0.25 s; stopping waits for its current wait to end.
     static readonly TimeSpan SwayStopTimeout = TimeSpan.FromSeconds(5);
@@ -83,10 +82,12 @@ public class SwayBehaviorManualTests
             swayCts.Token,
             TimeProvider,
             new FailFastFatalErrorHandler());
+        var standUpSitDown = new StandUpSitDown(
+            new DefaultMaydayDirectMotionCommander(structure, planner), planner, TimeProvider);
         Task? swaying = null;
 
-        // A failed assertion or an unanswered prompt still stops the sway and sits the robot down before the joints
-        // are released.
+        // A failed assertion or an unanswered prompt still stops the sway, sits the robot down and stops tracking
+        // before the joints are released.
         try
         {
             Assert.True(
@@ -94,11 +95,12 @@ public class SwayBehaviorManualTests
                 "Precondition: Mayday was not sitting with clear space around it.");
 
             // When
-            // The controller stands up, then sways toward a new target every 5 s until cancelled.
-            Human.Tell($"Standing up, then swaying for {SwayDuration.TotalSeconds:0} s.");
+            // The controller stands up, then sways toward a new target every 5 s until stopped. Stopping keeps the
+            // planner ticking, so it can lower the body when the robot sits down.
+            Human.Tell($"Standing up, then swaying, for {SwayDuration.TotalSeconds:0} s in all.");
             swaying = Task.Run(controller.Start);
             Thread.Sleep(SwayDuration);
-            swayCts.Cancel();
+            controller.StopAsync(CancellationToken.None).Wait(SwayStopTimeout);
             swaying.Wait(SwayStopTimeout);
             Human.Tell("Done. Sitting down.");
 
@@ -115,12 +117,35 @@ public class SwayBehaviorManualTests
         }
         finally
         {
+            controller.StopAsync(CancellationToken.None).Wait(SwayStopTimeout);
+            // A stand-up that failed has faulted Start; the robot still sits down.
+            try
+            {
+                swaying?.Wait(SwayStopTimeout);
+            }
+            catch (AggregateException exception)
+            {
+                Console.WriteLine($"Swaying failed: {exception.InnerException?.Message}");
+            }
+
+            SitDown(standUpSitDown);
             swayCts.Cancel();
-            swaying?.Wait(SwayStopTimeout);
             Thread.Sleep(TrackingStopTime);
-            structure.SetPostureForAllLegs(TimeProvider.ScheduleIn(MaydayLegPosture.Sitting, MoveDuration));
-            Thread.Sleep(MoveDuration + SettleTime);
             jointsCts.Cancel();
+        }
+    }
+
+    // Lowers the body over feet that stay put, then moves the legs through the air to sitting. A failure is written
+    // out rather than thrown, so it does not hide the test's own failure; the robot then stays where it is.
+    static void SitDown(StandUpSitDown standUpSitDown)
+    {
+        try
+        {
+            standUpSitDown.SitDown(CancellationToken.None);
+        }
+        catch (Exception exception) when (exception is TimeoutException or InvalidOperationException)
+        {
+            Console.WriteLine($"Sitting down failed: {exception.Message}");
         }
     }
 }
