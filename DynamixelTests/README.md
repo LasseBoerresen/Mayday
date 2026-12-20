@@ -46,6 +46,18 @@ packages of `TestSupport/TestProject.props`.
 
 [Physical runs](../knowledge/pitfalls/physical-runs.md).
 
+## Related Findings
+
+[Dynamixel SDK single read accepts any status packet](../knowledge/findings/dynamixel-sdk-single-read-accepts-any-status-packet.md) (what `FakeDynamixelPort` models of it).
+
+## Related Root Causes
+
+[Late status packet read as a goal position](../knowledge/root-causes/late-status-packet-read-as-goal-position.md) (reproduced in `Unit`).
+
+## Related Lessons Learned
+
+[Decode a garbage value's bytes before guessing its source](../knowledge/lessons-learned/decode-a-garbage-value-before-guessing-its-source.md).
+
 ## Related ADRs
 
 [Local gate](../docs/adr/0006-run-quality-gates-locally.md), [test tiers](../docs/adr/0005-test-tiers-for-physical-and-simulated-runs.md), [projects are deployment units](../docs/adr/0016-projects-are-deployment-units-and-namespaces-are-checked.md).

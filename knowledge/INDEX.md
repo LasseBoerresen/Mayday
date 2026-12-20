@@ -67,6 +67,7 @@ Start here before significant work. Read [CLAUDE.md](../CLAUDE.md), the affected
 - [Physical tests leak the robot's serial adapter](root-causes/physical-tests-leak-the-serial-adapter.md)
 - [The tip position test used the one-posture neutral map](root-causes/tip-position-test-used-neutral-map.md)
 - [Parallel tests stalled the real-clock cadence test](root-causes/real-clock-test-stalled-by-parallel-tests.md)
+- [A late status packet was read as a joint's goal position](root-causes/late-status-packet-read-as-goal-position.md)
 
 ## Frequently Used Findings
 
@@ -85,9 +86,11 @@ Start here before significant work. Read [CLAUDE.md](../CLAUDE.md), the affected
 - [Claude Code background tasks and hooks](findings/claude-code-background-tasks-and-hooks.md)
 - [$PSScriptRoot is empty in a script's parameter defaults under Windows PowerShell](findings/psscriptroot-empty-in-param-defaults.md)
 - [Onboard charger and BMS candidates](findings/onboard-charger-and-bms-candidates.md)
+- [The Dynamixel SDK takes any status packet from a servo as the answer to a single read](findings/dynamixel-sdk-single-read-accepts-any-status-packet.md)
 
 ## Recent Lessons Learned
 
+- [Decode a garbage value's bytes before guessing its source](lessons-learned/decode-a-garbage-value-before-guessing-its-source.md)
 - [A plan re-made from the current state every tick never arrives](lessons-learned/replan-each-tick-never-arrives.md)
 - [A ratchet that reads C# by pattern has a long tail of bypasses](lessons-learned/ratchet-by-pattern-reading-has-a-long-tail.md)
 - [Predict on the echo model before a physical run](lessons-learned/predict-on-echo-before-hardware.md)

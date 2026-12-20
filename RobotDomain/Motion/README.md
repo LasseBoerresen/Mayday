@@ -106,7 +106,7 @@ Periodic cadence and cancellation affect motion safety; review before changing t
 
 ## Related Root Causes
 
-[Interpolation drift](../../knowledge/root-causes/interpolation-baseline-drift.md), [Test host crash](../../knowledge/root-causes/test-host-crash-from-scheduler-failfast.md)
+[Interpolation drift](../../knowledge/root-causes/interpolation-baseline-drift.md), [Test host crash](../../knowledge/root-causes/test-host-crash-from-scheduler-failfast.md), [Late answer read as a goal position](../../knowledge/root-causes/late-status-packet-read-as-goal-position.md)
 
 ## Related Lessons Learned
 
