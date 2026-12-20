@@ -74,7 +74,7 @@ Start here before significant work. Read [CLAUDE.md](../CLAUDE.md), the affected
 - [Building the leg regions takes about 12 s](findings/leg-regions-build-time.md)
 - [The coverage ratchet pairs lines by diff alignment](findings/coverage-ratchet-pairs-lines-by-diff-alignment.md)
 - [Each leg has room to step about 9 cm in every direction on the default map](findings/leg-step-room.md)
-- [Lean reach budget: 0.033 rev and 3.1 cm, set by the posture map](findings/lean-reach-budget.md)
+- [Lean reach budget: 0.025 rev and 0.016 m, set by the posture map](findings/lean-reach-budget.md)
 - [MaydayDomain referenced Dynamixel (resolved)](findings/mayday-domain-hardware-reference.md)
 - [PeriodicScheduler is constructed inside four production classes](findings/scheduler-constructed-inside-domain-classes.md)
 - [PeriodicScheduler.Wait ignores cancellation](findings/periodic-scheduler-wait-ignores-cancellation.md)

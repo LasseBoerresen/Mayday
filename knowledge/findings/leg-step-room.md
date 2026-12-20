@@ -2,7 +2,7 @@
 
 ## Description
 
-At the standing lean (ground 8 cm below the thorax, no tilt), the default
+With the ground 0.08 m below the thorax (the standing lean until MAY-167), no tilt, the default
 posture map gives each leg plenty of room to step on flat ground. Each leg's
 coverage was taken as the ground-plane tip positions that:
 
@@ -20,37 +20,51 @@ the footprints, which stay where the 1/192 rev map put them.
 
 ### Room at the footprint across stance widths
 
-The stance width scales the footprints about the thorax origin, so away from
-the default width (26.75 cm) they leave their disc centres. The room at each
-footprint is how far its leg's coverage reaches from it along the heading
+The stance width scales the footprints about the thorax origin. The room at
+each footprint is how far its leg's coverage reaches from it along the heading
 where it reaches least, measured on rays every 1/360 rev to the last covered
-point within 0.5 mm, on the 1/128 m map at the standing lean (2026-12-20):
+point within 0.5 mm, on the 1/128 m map at the standing lean of the 0.215 m
+stance, the ground 0.12 m below the thorax (2026-12-20):
 
 | Width | Times the default | Front, back legs | Centre legs |
 |---|---|---|---|
-| 21.40 cm | 0.80 | 3.80 cm | 4.80 cm |
-| 22.74 cm | 0.85 | 5.00 cm | 5.95 cm |
-| 24.08 cm | 0.90 | 6.25 cm | 7.20 cm |
-| 25.42 cm | 0.95 | 7.55 cm | 8.50 cm |
-| 26.75 cm | 1.00 | 8.85 cm | 8.55 cm |
-| 28.09 cm | 1.05 | 8.15 cm | 7.20 cm |
-| 29.43 cm | 1.10 | 6.80 cm | 5.90 cm |
-| 30.77 cm | 1.15 | 5.45 cm | 4.55 cm |
-| 32.10 cm | 1.20 | 4.10 cm | 3.25 cm |
+| 0.190 m | 0.88 | 0.0175 m | 0.0280 m |
+| 0.200 m | 0.93 | 0.0275 m | 0.0380 m |
+| 0.205 m | 0.95 | 0.0325 m | 0.0430 m |
+| 0.210 m | 0.98 | 0.0375 m | 0.0480 m |
+| 0.215 m | 1.00 | 0.0425 m | 0.0525 m |
+| 0.230 m | 1.07 | 0.0575 m | 0.0675 m |
+| 0.250 m | 1.16 | 0.0775 m | 0.0845 m |
+| 0.265 m | 1.23 | 0.0930 m | 0.0855 m |
+| 0.280 m | 1.30 | 0.0835 m | 0.0740 m |
+| 0.300 m | 1.40 | 0.0635 m | 0.0545 m |
+| 0.310 m | 1.44 | 0.0530 m | 0.0445 m |
+| 0.315 m | 1.47 | 0.0480 m | 0.0395 m |
+| 0.320 m | 1.49 | 0.0430 m | 0.0345 m |
+| 0.340 m | 1.58 | 0.0230 m | 0.0145 m |
 
-Past the first 0.05 times the default, the room falls by about 1.3 cm per
-0.05 times on either side. The centre legs end with less when widening, the
-front and back legs when narrowing. Every width from 0.8 to 1.15 times the
-default leaves at least the 3.56 cm a step of the minimum 2 cm needs around
-the footprint (half the step, the 1 cm soft-region margin and one 1/64 m
-region cell); the tightest is the front and back legs' 3.80 cm at 0.8 times.
-At 1.2 times the centre legs have only 3.25 cm.
-`WalkingParameters.StanceWidthRange` is 0.8 to 1.15 times the default
-(21.40 to 30.77 cm).
+The room peaks near the coverage centres, about 0.26 m, and falls by about
+0.01 m per 0.01 m of width on either side: narrowing walks every footprint
+straight toward the inner edge of its coverage, which stands still in the
+thorax frame. At 0.17 m and below the front and back footprints lie outside
+their coverage. The centre legs end with less when widening, the front and
+back legs when narrowing. Every width from 0.21 m to 0.315 m leaves at least
+the 0.0356 m a step of the minimum 0.02 m needs around the footprint (half the
+step, the 0.01 m soft-region margin and one 1/64 m region cell); the tightest
+are the front and back legs' 0.0375 m at 0.21 m and the centre legs' 0.0395 m
+at 0.315 m. At 0.205 m the front and back legs have only 0.0325 m, at 0.32 m
+the centre legs 0.0345 m. `WalkingParameters.StanceWidthRange` is 0.21 m to
+0.315 m, in lengths rather than shares of the default width, because the
+coverage edges do not move with it: the 0.8 to 1.15 times measured at the old
+0.2675 m stance became 0.172 m to 0.247 m when the default narrowed to
+0.215 m, and at 0.172 m no leg had room for the minimum step. The default
+width sits 0.005 m above the range's least, so a narrowing sway of up to 0.05
+times the default is clamped at 0.21 m.
 
 Measuring to the nearest uncovered point of a 5 mm grid instead, as the
 largest-disc measurement does, overstated the room by up to one grid step:
-0.3 to 0.45 cm here, enough to make 1.2 times look safe (3.70 cm).
+0.003 to 0.0045 m at the old 0.2675 m stance, enough to make 1.2 times it
+look safe (0.037 m).
 
 ### Earlier maps
 
@@ -65,8 +79,9 @@ through `LegRegions` coverage, which answers exactly as the map's `Covers`:
 
 That allows steps of about 18 cm in any direction before margins, and from
 each disc centre the soft region leaves at least 5 cm of travel along every
-heading. Since MAY-121 Step 5a (2026-12-19) the footprints stand at these disc
-centres (`Stance`); "today's footprint" in the tables is the old 22 cm circle. The holes of the old map cost about 3 cm of radius, and the old discs
+heading. From MAY-121 Step 5a (2026-12-19) the footprints stood at these disc
+centres; since MAY-167 (2026-12-20) `Stance` scales that layout to a
+0.215 m stance, 0.12 m below the thorax, nearer the body than the discs; "today's footprint" in the tables is the old 22 cm circle. The holes of the old map cost about 3 cm of radius, and the old discs
 sat 3–4 cm nearer the body.
 
 On the map built at 1/64 rev joint steps (2026-12-13), which had holes:
@@ -99,14 +114,15 @@ Other observations from the same measurement:
 
 The ground-plane room is larger than the [lean reach budget](lean-reach-budget.md)
 suggests (a 3.10 cm shift edge on the 1/64 rev map; 4.70 cm, T0 = 3.1 cm, at
-the coverage-centred footprints): that budget is set where a diagonal or
+the coverage-centred footprints; 0.032 m, T0 = 0.016 m, at the 0.215 m stance): that budget is set where a diagonal or
 vertical body move first leaves a hard region, not by room on the ground.
 
 ## Why It Matters
 
-- The stance width can change by stepping between 0.8 and 1.15 times the
-  default without a leg running out of room for a minimum step; the narrowest
-  setting is the closest to the limit, so a map change shows there first.
+- The stance width can change by stepping between 0.21 m and 0.315 m without
+  a leg running out of room for a minimum step; the narrowest setting, next to
+  the 0.215 m default, is the closest to the limit, so a map or lean change
+  shows there first.
 
 - Reactive stepping can be designed against today's map: neither extending
   the map nor analytical inverse kinematics
@@ -125,8 +141,9 @@ vertical body move first leaves a hard region, not by room on the ground.
 - Per-width room measured 2026-12-20 on echo by
   `GivenDefaultMap_WhenStandingStillAtEveryWidthInTheRange_ThenEveryLegHasRoomForTheMinimumStepAtItsFootprint`
   in `StepRoomTests`, on the same 5 mm grid and coverage; it guards every
-  width in `WalkingParameters.StanceWidthRange`. With the range widened to
-  1.2 times the default it fails: the centre legs have 3.25 cm at 32.10 cm.
+  width in `WalkingParameters.StanceWidthRange`. With the range's least at
+  0.8 times the 0.215 m default (0.172 m) it fails: the front and back
+  footprints lie outside their coverage.
 
 - Rebuilt-map numbers measured 2026-12-18 by the same test, then reading
   `LegRegions.InCoverage`.
@@ -148,9 +165,10 @@ vertical body move first leaves a hard region, not by room on the ground.
 ## Recommendation
 
 Design stepping against today's map with the outward filter of 6 cm and the
-femur filter. Place footprints near each leg's disc centre. Keep the stance
-width within 0.8 to 1.15 times the default, and re-measure before widening
-the range. Rerun
+femur filter. The 0.215 m default puts the footprints inside the disc centres,
+with about half their room, by choice: it shortens the femurs' lever
+(MAY-167). Keep the stance
+width within 0.21 m to 0.315 m, and re-measure before widening the range. Rerun
 `StepRoomTests` with detailed console output when the map, the leg geometry or
 the standing lean changes, and before relying on these numbers at another
 lean.
