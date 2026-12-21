@@ -248,6 +248,9 @@ the grid is in no region.
 
 | Member | What it does |
 |---|---|
+| `Build(reach)` | `From(Survey(reach))`. |
+| `Survey(reach)` | The slow part, which asks the reach: per leg, the cells that pass the first two coverage conditions, each with the neighbours toward which the reach covers it, as a `LegReachSurvey` ([MotionPlanning](../../README.md)). |
+| `From(survey)` | The fast part, which asks nothing: splits the legs' shares and erodes the hard regions. Throws `KeyNotFoundException` for a survey that lacks a leg. |
 | `InCoverage(legId, legFramePoint)`, `InHard(…)`, `Clearance(…)` | Grid reads. |
 | `RemainingTravel(legId, groundPoint, twist, lean, parameters)` | Marches the point along its drift path every 0.5 cm (`TravelStep`), seen from the leg through `lean`, until it leaves the soft region: zero when it starts outside, `TravelLimit` (50 cm) when it does not drift or does not leave. |
 | `HardTravel(legId, groundPoint, twist, lean)` | The same to the hard region's edge. |
