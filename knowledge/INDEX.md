@@ -26,6 +26,7 @@ Start here before significant work. Read [CLAUDE.md](../CLAUDE.md), the affected
 - [ADR 0020: Fusion 360 is the CAD source; the repository holds exports](../docs/adr/0020-fusion-is-the-cad-source-the-repository-holds-exports.md)
 - [ADR 0021: The C# structure stays the kinematic source](../docs/adr/0021-the-csharp-structure-stays-the-kinematic-source.md)
 - [ADR 0022: Mayday walks by reactive stepping](../docs/adr/0022-mayday-walks-by-reactive-stepping.md)
+- [ADR 0023: Sessions share the robot through a lock](../docs/adr/0023-sessions-share-the-robot-through-a-lock.md) (amends ADR 0011)
 
 ## Architectural Constraints
 
