@@ -32,6 +32,10 @@
 .PARAMETER UpdateBaseline
     Lowers the baseline to the current state: records improvements and drops fixed methods. Refuses, leaving the file
     untouched, when there is a new violation or a regression, so it can never raise the limit.
+
+.PARAMETER BuildCommand
+    Receives the dotnet build arguments, builds and returns the build's output, leaving its exit code in $LASTEXITCODE.
+    Defaults to dotnet build. The tests replace it to report chosen CA1502 warnings without compiling.
 #>
 [CmdletBinding()]
 param(
@@ -39,7 +43,8 @@ param(
     [string] $Target,
     [string] $BaselinePath,
     [switch] $InitBaseline,
-    [switch] $UpdateBaseline
+    [switch] $UpdateBaseline,
+    [scriptblock] $BuildCommand = { param($Arguments) dotnet build @Arguments 2>&1 }
 )
 
 $ErrorActionPreference = 'Stop'
@@ -105,7 +110,7 @@ $buildArguments = @((Get-BuildTarget), '--nologo', '--verbosity', 'quiet', '--no
 if ($baselineMode) { $buildArguments += '-p:WarningsNotAsErrors=CA1502' }
 # dotnet writes notices to stderr, such as that it falls back to an in-process build when several builds start at
 # once. Under the Stop preference such a line would end the gate with exit 1; the exit code decides instead.
-$output = & { $ErrorActionPreference = 'Continue'; dotnet build @buildArguments 2>&1 } | ForEach-Object { "$_" } | Out-String
+$output = & { $ErrorActionPreference = 'Continue'; & $BuildCommand $buildArguments } | ForEach-Object { "$_" } | Out-String
 $buildExit = $LASTEXITCODE
 
 if (-not $baselineMode) {
