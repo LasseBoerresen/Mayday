@@ -22,7 +22,9 @@
     is present and its port opens). After building, it fails when listing the physical tests fails or lists none that
     is not quarantined. Then it runs the
     hardware-free tests, the quarantined hardware-free tests and every physical test method in a process of its own,
-    so a test that leaves the robot's port open cannot fail the next one. It fails when a test that is not quarantined
+    so a test that leaves the robot's port open cannot fail the next one. The connected check and the physical test
+    runs each hold the robot lock (scripts/robot-lock.ps1), shared by every worktree: while another session holds it,
+    the gate waits, saying who holds it, and fails after -RobotLockTimeout. It fails when a test that is not quarantined
     fails, when any test is skipped, when a physical method run executes no test, and when a quarantined test passes:
     its [Quarantine] must then be removed. It
     reports every such test before failing. Mayday/Mayday and EllieMain are never run; manual tests are run by hand.
@@ -98,6 +100,10 @@
     With -Physical: Report (the default) prints the coverage ratchet's violations without failing on them; Enforce fails
     the gate on any.
 
+.PARAMETER RobotLockTimeout
+    With -Physical: how long the gate waits for the robot lock, at the connected check and again before the physical
+    test runs, before it fails naming the holder. Defaults to 15 minutes.
+
 .PARAMETER CoverageCommand
     With -Physical: receives the repository root, the results folder, the test runs (each with its Name, Project,
     Physical, Quarantined and results Folder), the coverage mode and the configuration, and reports and checks the
@@ -115,6 +121,7 @@ param(
     [string] $CoverageMode = 'Report',
     [string] $RepoRoot,
     [string[]] $TestProjects,
+    [TimeSpan] $RobotLockTimeout = [TimeSpan]::FromMinutes(15),
     [scriptblock] $BuildCommand = {
         param($Configuration)
         dotnet build Mayday.sln --configuration $Configuration --nologo --verbosity quiet
@@ -202,6 +209,7 @@ if (-not $PSBoundParameters.ContainsKey('TestProjects')) {
     $TestProjects = $GatedTestProjects
 }
 . (Join-Path $PSScriptRoot 'test-timings.ps1')
+. (Join-Path $PSScriptRoot 'robot-lock.ps1')
 Set-Location $RepoRoot
 
 # git runs hooks of a linked worktree with GIT_DIR (and for some hooks GIT_INDEX_FILE) set to absolute paths. Left
@@ -389,7 +397,12 @@ if ($Physical) {
             $global:LASTEXITCODE = 1
         }
     }
-    Invoke-Step 'Robot connected' { & $ConnectedCommand }
+    Invoke-Step 'Robot connected' {
+        # The check opens the robot's port, which fails while another session drives the robot: wait for it instead.
+        try { $lock = Enter-RobotLock -Purpose 'gate: robot connected check' -RepoRoot $RepoRoot -Timeout $RobotLockTimeout }
+        catch { Write-Host $_.Exception.Message; $global:LASTEXITCODE = 1; return }
+        try { & $ConnectedCommand } finally { Exit-RobotLock $lock }
+    }
 }
 
 Invoke-Step "Build ($Configuration)" { & $BuildCommand $Configuration }
@@ -405,7 +418,8 @@ if ($Physical) {
         $ErrorActionPreference = 'Continue'
         Remove-Item -Recurse -Force -Path $resultsDir -ErrorAction SilentlyContinue
         $script:Runs = @(Get-PhysicalTierRuns)
-        $problems = for ($i = 0; $i -lt $script:Runs.Count; $i++) {
+        $runAt = {
+            param($i)
             $run = $script:Runs[$i]
             Write-Host "-- $($run.Name)"
             # A folder per run, so whatever else a run writes there stays apart from the other runs' results.
@@ -415,6 +429,17 @@ if ($Physical) {
             # Quarantined runs fail by design, so their coverage is never used.
             & $TestRunCommand $run.Project $Configuration $run.Filter $resultsFile (-not $run.Quarantined) | Out-Host
             Get-RunProblems $run $resultsFile $LASTEXITCODE
+        }
+        $indices = @(0..($script:Runs.Count - 1))
+        $problems = @(foreach ($i in $indices) { if (-not $script:Runs[$i].Physical) { & $runAt $i } })
+        # Only the physical runs, which come last, hold the robot lock: the hardware-free runs take minutes and need
+        # no robot, so another session can use it meanwhile.
+        $physicalIndices = @($indices | Where-Object { $script:Runs[$_].Physical })
+        $lock = $null
+        try { $lock = Enter-RobotLock -Purpose "gate: $($physicalIndices.Count) physical test runs" -RepoRoot $RepoRoot -Timeout $RobotLockTimeout }
+        catch { $problems += "Physical tests not run: $($_.Exception.Message)" }
+        if ($lock) {
+            try { $problems += @(foreach ($i in $physicalIndices) { & $runAt $i }) } finally { Exit-RobotLock $lock }
         }
         if ($problems) {
             Write-Host 'Problems:'
