@@ -75,9 +75,18 @@ Describe 'Invoke-CoverageCheck' {
     It 'GivenAMergeBaseTestFailsTwiceInEnforceMode_WhenChecked_ThenWarnsBaselineUnavailablePassesCachesNothingAndRemovesTheWorktree' {
         # Given: line 4 lost its test, which no drop would report
         $global:Base.Outcomes.Enqueue('Failed'); $global:Base.Outcomes.Enqueue('Failed')
+        # A temporary folder of this test's own, so a worktree that other test files create at the same time is not
+        # taken for one this check left behind.
+        $temp = Join-Path $TestDrive "temp-$([guid]::NewGuid().ToString('N'))"
+        New-Item -ItemType Directory -Path $temp | Out-Null
+        $oldTmp = $env:TMP
 
         # When
-        $result = Invoke-Check $script:Root $script:Dropped -Mode Enforce
+        try {
+            $env:TMP = $temp
+            $result = Invoke-Check $script:Root $script:Dropped -Mode Enforce
+        }
+        finally { $env:TMP = $oldTmp }
 
         # Then: degrade, never block (owner decision): the fix for the merge-base is pushed against that merge-base
         $result.ExitCode | Should -Be 0
@@ -85,8 +94,8 @@ Describe 'Invoke-CoverageCheck' {
         $result.Output | Should -Match 'Dropped lines: 0'
         Get-CacheEntries $script:Root | Should -HaveCount 0
         Get-Worktrees $script:Root | Should -HaveCount 1
-        @(Get-ChildItem -Path ([IO.Path]::GetTempPath()) -Filter 'mayday-coverage-baseline-*' -Directory |
-            Where-Object { $_.LastWriteTime -gt (Get-Date).AddMinutes(-1) -and (Test-Path (Join-Path $_.FullName 'Generic/Text.cs')) }) | Should -HaveCount 0
+        $result.Output | Should -Match "build and hardware-free tests in $([regex]::Escape($temp))\\mayday-coverage-baseline-"
+        @(Get-ChildItem -Path $temp -Filter 'mayday-coverage-baseline-*' -Directory) | Should -HaveCount 0
     }
 
     It 'GivenAMergeBaseTestFailsTwiceInReportMode_WhenChecked_ThenPassesSayingBaselineUnavailableAndSkipsNoDrop' {
