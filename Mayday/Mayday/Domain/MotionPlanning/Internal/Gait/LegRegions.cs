@@ -43,7 +43,9 @@ public sealed class LegRegions
     static readonly Dictionary<MaydayLegId, Transform> Mounts =
         MaydayLegId.AllLegIds.ToDictionary(l => l, Thorax.TransformFor);
 
-    static readonly ConditionalWeakTable<LegPostureByPositionMap, LegRegions> ByMap = new();
+    // A lazy value per map, because the table may run its callback once per caller that asks at the same time: planners
+    // started together, as tests running in parallel do, each built the regions, about 12 s of every core.
+    static readonly ConditionalWeakTable<LegPostureByPositionMap, Lazy<LegRegions>> ByMap = new();
 
     readonly Dictionary<MaydayLegId, Grid> _grids;
 
@@ -51,9 +53,10 @@ public sealed class LegRegions
 
     /// <summary>
     /// The regions of <paramref name="reach"/>'s posture map, built on the first call for that map instance and
-    /// shared after.
+    /// shared after. Callers that ask at the same time wait for one build.
     /// </summary>
-    public static LegRegions For(PostureMapLegReach reach) => ByMap.GetValue(reach.LeftLegMap, _ => Build(reach));
+    public static LegRegions For(PostureMapLegReach reach) =>
+        ByMap.GetValue(reach.LeftLegMap, _ => new Lazy<LegRegions>(() => Build(reach))).Value;
 
     /// <summary>
     /// Builds the regions of <paramref name="reach"/>. Per leg, a grid of cells <see cref="CellSize"/> on a side,
