@@ -247,6 +247,26 @@ exit `$LASTEXITCODE
         $result.ExitCode | Should -Be 1
     }
 
+    It 'GivenAFailingPesterTestInEitherFolder_WhenRunWithTheDefaultScriptTestCommand_ThenFailsNamingIt' {
+        # Given: the repository's parallel runner, a passing file in scripts/Tests and a failing one in
+        # quality-gates/Tests
+        New-Item -ItemType Directory -Force -Path (Join-Path $script:Repo 'scripts/Tests'), (Join-Path $script:Repo 'quality-gates/Tests') | Out-Null
+        Copy-Item (Join-Path $PSScriptRoot '..\pester-parallel.ps1') (Join-Path $script:Repo 'scripts')
+        Set-Content -Path (Join-Path $script:Repo 'scripts/Tests/Passing.Tests.ps1') -Value "Describe 'Passing' { It 'Passes' { 1 | Should -Be 1 } }"
+        Set-Content -Path (Join-Path $script:Repo 'quality-gates/Tests/Failing.Tests.ps1') -Value "Describe 'Failing' { It 'Fails' { 1 | Should -Be 2 } }"
+
+        # When
+        $result = Invoke-Wrapper @"
+& '$script:Gate' -RepoRoot '$script:Repo' -TestProjects 'Only/OnlyTests.csproj' -BuildCommand { } -TestCommand { }
+exit `$LASTEXITCODE
+"@
+
+        # Then
+        $result.ExitCode | Should -Be 1
+        $result.Output | Should -Match '== Pester: 2 files, 2 tests, 1 failed'
+        $result.Output | Should -Match 'FAILED quality-gates/Tests/Failing\.Tests\.ps1: Failing\.Fails'
+        $result.Output | Should -Match '== FAILED: Script tests \(Pester\)'
+    }
 }
 
 Describe 'gate.ps1 default clear-to-move check' {

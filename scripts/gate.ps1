@@ -67,7 +67,8 @@
 
 .PARAMETER ScriptTestCommand
     Runs the tests of the scripts themselves, with the same contract as -BuildCommand. Defaults to the Pester
-    tests in scripts/Tests. The script tests replace it with a no-op so the gate does not run itself recursively.
+    tests in scripts/Tests and quality-gates/Tests, run in parallel processes by scripts/pester-parallel.ps1. The
+    script tests replace it with a no-op so the gate does not run itself recursively.
 
 .PARAMETER RatchetCommand
     With -Physical: receives the repository root and checks the quarantine ratchet, with the same contract as
@@ -124,14 +125,7 @@ param(
     },
     [scriptblock] $ScriptTestCommand = {
         param($Configuration)
-        try { Import-Module Pester -MinimumVersion 5.0 -ErrorAction Stop }
-        catch {
-            Write-Host 'Pester 5+ is required: Install-Module Pester -MinimumVersion 5.0 -Scope CurrentUser'
-            $global:LASTEXITCODE = 1
-            return
-        }
-        $result = Invoke-Pester -Path 'scripts/Tests', 'quality-gates/Tests' -Output Minimal -PassThru
-        if ($result.Result -ne 'Passed') { $global:LASTEXITCODE = 1 }
+        & './scripts/pester-parallel.ps1' -Path 'scripts/Tests', 'quality-gates/Tests'
     },
     [scriptblock] $RatchetCommand = {
         param($RepoRoot)
