@@ -16,7 +16,7 @@ For decisions about dependencies, API relationships, or interactions, add or lin
 | [0006 - Run quality gates locally](0006-run-quality-gates-locally.md) | Accepted; pre-push hook superseded by 0011; amended by 0018 | Local gate and hooks; GitHub CI optional |
 | [0007 - Infrastructure code is tested like product code](0007-infrastructure-code-is-tested-like-product-code.md) | Accepted | Tests for scripts, hooks and CI config |
 | [0008 - Cyclomatic complexity gate with CA1502](0008-cyclomatic-complexity-gate-with-ca1502.md) | Accepted | Complexity limit of 12 in the build, hooks, portable folder |
-| [0009 - Manual robot tests confirmed by a human](0009-manual-robot-tests-confirmed-by-a-human.md) | Accepted | Physical tests asserted by the person watching |
+| [0009 - Manual robot tests confirmed by a human](0009-manual-robot-tests-confirmed-by-a-human.md) | Accepted; amended 2026-12-29: comment after the yes or no | Physical tests asserted by the person watching |
 | [0010 - Local Claude review of every pull request](0010-local-claude-review-of-every-pull-request.md) | Accepted; review start amended by 0014; description checks added by 0015; vision checks added by 0017 | Independent, comment-only review by a local headless session; not a gate |
 | [0011 - The pre-push gate drives the robot](0011-pre-push-gate-drives-the-robot.md) | Accepted; amended by 0018 | Physical tier, skips and quarantine on every code push |
 | [0012 - The PR reviewer reads Linear](0012-pr-reviewer-reads-linear.md) | Accepted | Four read-only Linear tools for titled issue links; amends 0010's tool boundary |

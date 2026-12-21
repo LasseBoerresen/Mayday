@@ -9,6 +9,7 @@ using RobotDomain.Time;
 using TestSupport;
 using UnitsNet;
 using Xunit;
+using Xunit.Abstractions;
 using Length = UnitsNet.Length;
 using MaydayTestObjectMother = MaydayTests.Integration.Domain.Base.TestObjectMother;
 
@@ -22,7 +23,7 @@ namespace MaydayTests.Integration.Domain.MotionPlanning;
 /// <see cref="WalkingPropertyTests"/>, walks the same <see cref="WalkingSequence"/>.
 /// </summary>
 [TestSubject(typeof(TrackingMaydayMotionPlanner))]
-public class WalkingManualTests
+public class WalkingManualTests(ITestOutputHelper output)
 {
     static readonly TimeProvider TimeProvider = TimeProvider.System;
     static readonly TimeSpan TrackingStopTime = TimeSpan.FromSeconds(1);
@@ -31,7 +32,9 @@ public class WalkingManualTests
     // How far the robot may walk or turn from the expected distance or angle and still pass: its feet slip and its
     // legs sag, which the echo twin cannot show.
     const double Tolerance = 0.3;
-    static readonly HumanVerifier Human = new(new ConsoleWindowHumanPrompt(timeout: TimeSpan.FromMinutes(10)));
+    // One window for every test in the class; each test's verifier writes the answers to that test's output.
+    static readonly ConsoleWindowHumanPrompt Prompt = new(timeout: TimeSpan.FromMinutes(10));
+    readonly HumanVerifier _human = new(Prompt, output);
 
     [ManualRobotFact]
     public void GivenStandingRobot_WhenWalkingEachWayAndChangingTheStanceWidth_ThenItMovesAsCommanded()
@@ -56,35 +59,34 @@ public class WalkingManualTests
         {
             // As sway stands up: every foot through the air over its footprint, then the planner raises the body over
             // feet that stay put. It returns once the body stands, so the planner has ticked and its pose has started.
-            Human.Tell("Standing up. The planner first works out where each leg can reach, about 12 s.");
+            _human.Tell("Standing up. The planner first works out where each leg can reach, about 12 s.");
             planner.Start(trackingCts.Token);
             standUpSitDown.StandUp(trackingCts.Token);
 
-            Assert.True(
-                Human.Confirms(
-                    "Is Mayday standing still on all six feet on the floor, body level, about "
+            _human.Confirm(
+                "Is Mayday standing still on all six feet on the floor, body level, about "
                     + $"{Motion.StandingStill.Lean.Xyz.Z.Meters:F2} m above it, with at least 0.5 m of clear floor on "
-                    + "every side?"),
+                    + "every side?",
                 "Precondition: Mayday did not stand still and level with room around it.");
 
             foreach (var move in WalkingSequence.Moves)
             {
                 // When
                 var before = planner.Status.Pose;
-                Human.Tell($"{move}: {move.Description} for {WalkingSequence.MoveDuration.TotalSeconds:0} s.");
+                _human.Tell($"{move}: {move.Description} for {WalkingSequence.MoveDuration.TotalSeconds:0} s.");
                 Hold(planner, move.Motion, WalkingSequence.MoveDuration);
                 Hold(planner, move.Settled, WalkingSequence.SettleDuration);
                 var change = planner.Status.Pose - before;
 
                 // Then
-                Human.Tell(
+                _human.Tell(
                     $"The planner reckons the body moved {change.Xyz.Length.Meters:F3} m and turned "
                     + $"{change.Q.Angle.Revolutions:F3} rev.");
                 var question = QuestionFor(move);
-                Assert.True(Human.Confirms(question), $"The person watching did not see: {question}");
+                _human.Confirm(question, $"The person watching did not see: {question}");
             }
 
-            Human.Tell("Done. Sitting down.");
+            _human.Tell("Done. Sitting down.");
         }
         finally
         {

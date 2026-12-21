@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted.
+Accepted. Amended on 2026-12-29: the person may add a comment after the yes or no, and `HumanVerifier.Confirm` asserts (see the amendment).
 
 ## Context
 
@@ -50,3 +50,14 @@ None recorded.
 ## Related Root Causes
 
 None recorded.
+
+## Amendment (2026-12-29): a comment after the yes or no
+
+A bare yes or no told the agent or owner reading the result only pass or fail, not what the person saw: which leg lagged, how far the robot tipped ([MAY-165: Need: manual tests have an option to add extra text after either y or n commenting on what was observed, to be taken as feedback by the agent.](https://linear.app/mayday-robot/issue/MAY-165)).
+
+- The answer's first word is the verdict (`y`/`yes` or `n`/`no`, ignoring case); any text after it, less separating punctuation such as `,` or `:`, is an optional comment, as in `y the rear left leg lagged`. A plain `y` or `n` works as before; a word that merely starts with `y` or `n` is not an answer, and the question is asked again. The question says a comment may follow.
+- `HumanVerifier.Confirm(question, failureMessage)` replaces `Confirms(question)`, which returned a bool. It asserts itself: it returns on yes, and on no fails the test with `failureMessage` followed by the comment. Asserting inside lets the comment reach the failure message without each test repeating it.
+- It writes every question, verdict and comment to the test's `ITestOutputHelper`, the only per-test output xUnit 2 gives, so a pass's comment is kept too. `dotnet test` prints it only at a detailed console verbosity (`--logger "console;verbosity=detailed"`).
+- Because the output helper is per test, each manual test class keeps one `ConsoleWindowHumanPrompt` in a static field, so its tests still share one window, and builds a `HumanVerifier` per test from it and the test's output.
+
+The rest of the decision stands. A comment does not make the verdict less subjective, but it records what the person looked at, so a failure can be diagnosed without repeating the run.
