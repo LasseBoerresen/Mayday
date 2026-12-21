@@ -103,7 +103,9 @@ if ($UpdateBaseline -and -not (Test-Path -LiteralPath $BaselinePath)) { Stop-Gat
 $buildArguments = @((Get-BuildTarget), '--nologo', '--verbosity', 'quiet', '--no-incremental')
 # Projects that treat warnings as errors must not turn the tolerated baseline violations into build failures.
 if ($baselineMode) { $buildArguments += '-p:WarningsNotAsErrors=CA1502' }
-$output = dotnet build @buildArguments 2>&1 | Out-String
+# dotnet writes notices to stderr, such as that it falls back to an in-process build when several builds start at
+# once. Under the Stop preference such a line would end the gate with exit 1; the exit code decides instead.
+$output = & { $ErrorActionPreference = 'Continue'; dotnet build @buildArguments 2>&1 } | ForEach-Object { "$_" } | Out-String
 $buildExit = $LASTEXITCODE
 
 if (-not $baselineMode) {
