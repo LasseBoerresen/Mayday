@@ -38,7 +38,7 @@ PowerShell 5.1, the .NET SDK (CA1502 ships in its analyzers) and Pester 5+ for t
 - No baseline here: this repository has no violations. For a repository that does, use baseline mode below and never raise the threshold.
 - A method that must exceed the limit uses `[SuppressMessage("Maintainability", "CA1502", Justification = "...")]` with a real reason. Generated code is not analyzed.
 - The coverage comparison is pure, so `Tests/CoverageRatchet.Tests.ps1` checks it with data only (one case reads real `git diff` output from a scratch repository).
-- Tests in `Tests` build a scratch project with the real `dotnet build` (gate), replace the gate with a fake (hook) and check the wiring: root config files equal `install/`, the settings hook equals the snippet, hook scripts exist, every CA1502 suppression has a justification. ([ADR 0007](../docs/adr/0007-infrastructure-code-is-tested-like-product-code.md))
+- Tests in `Tests` build a scratch project with the real `dotnet build` (gate), except the baseline tests that only compare, which use a fake build that one test checks against the real one. They replace the gate with a fake (hook) and check the wiring: root config files equal `install/`, the settings hook equals the snippet, hook scripts exist, every CA1502 suppression has a justification. ([ADR 0007](../docs/adr/0007-infrastructure-code-is-tested-like-product-code.md))
 
 ## Related Records
 

@@ -2,8 +2,10 @@
 # Tests for the baseline ("ratchet") mode of quality-gates/complexity-gate.ps1.
 #
 # With complexity-baseline.json present the gate tolerates the recorded violations and fails only on new ones or on a
-# recorded method that got more complex. Each test builds a scratch C# project with the real `dotnet build`, with
-# CA1502 at severity warning as ratchet mode requires. Names follow the repo's Given/When/Then convention.
+# recorded method that got more complex. Each test writes a scratch C# project, with CA1502 at severity warning as
+# ratchet mode requires. The tests of what the analyzer and MSBuild report build it with the real `dotnet build`; the
+# tests of the comparison with the baseline (-FakeBuild) replace the build with one that prints the CA1502 warnings the
+# real build prints for that project, in its format. Names follow the repo's Given/When/Then convention.
 
 BeforeAll {
     $script:Root = Join-Path $PSScriptRoot '..' | Resolve-Path | Select-Object -ExpandProperty Path
@@ -33,6 +35,15 @@ BeforeAll {
             }
             $class = [IO.Path]::GetFileNameWithoutExtension($file)
             Set-Content -Path (Join-Path $dir $file) -Value "public static class $class`n{`n$($bodies -join "`n")`n}"
+            # What dotnet build prints for each method above the threshold of 12: its line, name and complexity.
+            $line = 3
+            foreach ($m in $Methods[$file]) {
+                if ($m.Ifs + 1 -gt 12) {
+                    Add-Content -Path (Join-Path $dir 'fake-build.txt') -Value ("$dir\$file($line,23): warning CA1502: '$($m.Name)' has a cyclomatic complexity of '$($m.Ifs + 1)'. " +
+                        "Rewrite or refactor the code to decrease its complexity below '13'. (https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca1502) [$dir\Fixture.csproj]")
+                }
+                $line += 5 + $m.Ifs
+            }
         }
         $dir
     }
@@ -45,10 +56,44 @@ BeforeAll {
         (Get-Content (Join-Path $Project 'complexity-baseline.json') -Raw | ConvertFrom-Json).methods
     }
 
-    function Invoke-Gate([string] $ProjectRoot, [string[]] $Arguments = @()) {
+    # Runs the gate in a child powershell. With -FakeBuild its build prints the project's fake-build.txt, twice, as
+    # MSBuild repeats its warnings in the summary, and passes.
+    function Invoke-Gate([string] $ProjectRoot, [string[]] $Arguments = @(), [switch] $FakeBuild) {
         $ErrorActionPreference = 'Continue'
-        $output = '' | & powershell -NoProfile -ExecutionPolicy Bypass -File $script:Gate -ProjectRoot $ProjectRoot @Arguments 2>&1 | ForEach-Object { "$_" } | Out-String
+        if ($FakeBuild) {
+            $wrapper = Join-Path $TestDrive "wrapper-$([guid]::NewGuid().ToString('N')).ps1"
+            $fake = Join-Path $ProjectRoot 'fake-build.txt'
+            Set-Content -Path $wrapper -Value @"
+& '$script:Gate' -ProjectRoot '$ProjectRoot' $($Arguments -join ' ') -BuildCommand {
+    if (Test-Path '$fake') { Get-Content '$fake'; 'Build succeeded.'; Get-Content '$fake' } else { 'Build succeeded.' }
+    `$global:LASTEXITCODE = 0
+}
+exit `$LASTEXITCODE
+"@
+            $output = '' | & powershell -NoProfile -ExecutionPolicy Bypass -File $wrapper 2>&1 | ForEach-Object { "$_" } | Out-String
+        }
+        else {
+            $output = '' | & powershell -NoProfile -ExecutionPolicy Bypass -File $script:Gate -ProjectRoot $ProjectRoot @Arguments 2>&1 | ForEach-Object { "$_" } | Out-String
+        }
         [pscustomobject]@{ ExitCode = $LASTEXITCODE; Output = $output }
+    }
+}
+
+Describe 'the fake build' {
+    It 'GivenAProject_WhenBuiltForReal_ThenPrintsTheCA1502WarningsOfItsFakeBuild' {
+        # Given: overloads, two files, and methods on both sides of the threshold
+        $project = New-RatchetProject @{
+            'Branchy.cs' = @(@{ Name = 'Compute'; Ifs = 14 }, @{ Name = 'Small'; Ifs = 3 }, @{ Name = 'Compute'; Ifs = 12 })
+            'Other.cs' = @(@{ Name = 'Fresh'; Ifs = 13 })
+        }
+
+        # When
+        $ErrorActionPreference = 'Continue'
+        $real = & dotnet build (Join-Path $project 'Fixture.csproj') --nologo --verbosity quiet --no-incremental -p:WarningsNotAsErrors=CA1502 2>&1 |
+            ForEach-Object { "$_" } | Where-Object { $_ -match 'CA1502' }
+
+        # Then: the tests with -FakeBuild see what the real build prints
+        @($real | Sort-Object -Unique) | Should -Be @(Get-Content (Join-Path $project 'fake-build.txt') | Sort-Object -Unique)
     }
 }
 
@@ -71,7 +116,7 @@ Describe 'complexity-gate.ps1 with a baseline' {
         Set-Baseline $project @{ 'Branchy.cs::Compute' = @(14) }
 
         # When
-        $result = Invoke-Gate $project
+        $result = Invoke-Gate $project -FakeBuild
 
         # Then
         $result.ExitCode | Should -Be 2
@@ -86,7 +131,7 @@ Describe 'complexity-gate.ps1 with a baseline' {
         Set-Baseline $project @{ 'Branchy.cs::Compute' = @(14) }
 
         # When
-        $result = Invoke-Gate $project
+        $result = Invoke-Gate $project -FakeBuild
 
         # Then
         $result.ExitCode | Should -Be 2
@@ -99,7 +144,7 @@ Describe 'complexity-gate.ps1 with a baseline' {
         Set-Baseline $project @{ 'Branchy.cs::Compute' = @(14) }
 
         # When
-        $result = Invoke-Gate $project
+        $result = Invoke-Gate $project -FakeBuild
 
         # Then
         $result.ExitCode | Should -Be 0
@@ -112,7 +157,7 @@ Describe 'complexity-gate.ps1 with a baseline' {
         Set-Baseline $project @{ 'Branchy.cs::Compute' = @(14, 13) }
 
         # When
-        $result = Invoke-Gate $project
+        $result = Invoke-Gate $project -FakeBuild
 
         # Then
         $result.ExitCode | Should -Be 2
@@ -166,7 +211,7 @@ Describe 'complexity-gate.ps1 baseline maintenance' {
         Set-Baseline $project @{ 'Branchy.cs::Compute' = @(20); 'Branchy.cs::Fixed' = @(15) }
 
         # When
-        $result = Invoke-Gate $project @('-UpdateBaseline')
+        $result = Invoke-Gate $project @('-UpdateBaseline') -FakeBuild
 
         # Then
         $result.ExitCode | Should -Be 0
@@ -180,7 +225,7 @@ Describe 'complexity-gate.ps1 baseline maintenance' {
         Set-Baseline $project @{ 'Branchy.cs::Compute' = @(14) }
 
         # When
-        $result = Invoke-Gate $project @('-UpdateBaseline')
+        $result = Invoke-Gate $project @('-UpdateBaseline') -FakeBuild
 
         # Then
         $result.ExitCode | Should -Be 2
