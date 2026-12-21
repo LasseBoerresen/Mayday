@@ -336,9 +336,13 @@ public sealed class LegRegions
             // cell, a step toward the hard cell is nearer and so would be outside too.
             var hardCells = Cells.Where(c => hard[IndexOf(c)]).ToList();
             var edge = hardCells.SelectMany(FaceNeighbours).Where(n => !IsSet(hard, n)).Distinct().ToList();
+            // Compared as squared distances in whole cells, and only the nearest turned into meters: a hard cell has
+            // hundreds of edge cells, and this loop is most of the work of working regions out of a survey.
             var clearance = new double[_coverage.Length];
+            var cellMeters = CellSize.Meters;
             foreach (var cell in hardCells)
-                clearance[IndexOf(cell)] = edge.Min(e => CentreDistanceMeters(cell, e)) - CellSize.Meters / 2;
+                clearance[IndexOf(cell)] =
+                    cellMeters * Math.Sqrt(edge.Min(e => SquaredCentreDistanceInCells(cell, e))) - cellMeters / 2;
 
             return new Grid(_reached, _coverage, hard, clearance);
         }
@@ -367,8 +371,8 @@ public sealed class LegRegions
 
         static bool IsSet(bool[] cells, (int I, int J, int K) cell) => InBox(cell) && cells[IndexOf(cell)];
 
-        static double CentreDistanceMeters((int I, int J, int K) a, (int I, int J, int K) b) =>
-            CellSize.Meters * Math.Sqrt(Math.Pow(a.I - b.I, 2) + Math.Pow(a.J - b.J, 2) + Math.Pow(a.K - b.K, 2));
+        static int SquaredCentreDistanceInCells((int I, int J, int K) a, (int I, int J, int K) b) =>
+            (a.I - b.I) * (a.I - b.I) + (a.J - b.J) * (a.J - b.J) + (a.K - b.K) * (a.K - b.K);
 
         static double HorizontalDistance(Xyz a, Xyz b) =>
             Math.Sqrt(Math.Pow((a.X - b.X).Meters, 2) + Math.Pow((a.Y - b.Y).Meters, 2));
