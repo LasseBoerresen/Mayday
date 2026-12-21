@@ -20,7 +20,9 @@ marker interface `MaydayTests.Unit.Base.TestObjectMother`. File: `TestObjectMoth
 | `DefaultLegPostureByPositionMap` | The map the robot uses, loaded once from `DefaultLegPostureByPositionMap.json` in `AppContext.BaseDirectory` with `LegPostureByPositionMapFileRepo.ForDefaultMapIn(...).Load()`. |
 | `CreateEchoStructureWithDefaultMap()` | A new `DefaultMaydayStructure` from `MaydayStructureFactory.CreateDefault()` with `EchoJointFactory` joints and the default map. |
 | `CreateEchoLegWithDefaultMap(legId)` | A new `MaydayLeg` for `legId` from `MaydayLegFactory` with `EchoJointFactory` joints and the default map. |
-| `CreatePlannerWithDefaultMap(structure, timeProvider, reachBudget?, fatalErrorHandler?)` | A new `TrackingMaydayMotionPlanner` as the robot builds it, looking postures up in the default map: default walking parameters, `JointLimits.Defaults.SpeedMax`, a 0.5 s goal timeout, `ReachBudget.Measured` unless given, and a new `RecordingFatalErrorHandler` unless given. |
+| `DefaultMapRegionsRepo` | The `InMemoryLegRegionsRepo` ([Unit/Base](../../../Unit/Base/README.md)) every test's regions of the default map are saved in: empty at the start of a test process, so the first test that needs the regions builds them, about 12 s, and stores their survey here. |
+| `DefaultLegRegions` | The legs' regions of the default map, `LegRegions.For` with `DefaultMapRegionsRepo`: built once per test process and shared with every planner on that map. |
+| `CreatePlannerWithDefaultMap(structure, timeProvider, reachBudget?, fatalErrorHandler?)` | A new `TrackingMaydayMotionPlanner` as the robot builds it, looking postures up in the default map, with `DefaultMapRegionsRepo`: default walking parameters, `JointLimits.Defaults.SpeedMax`, a 0.5 s goal timeout, `ReachBudget.Measured` unless given, and a new `RecordingFatalErrorHandler` unless given. |
 | `StandAtFootprints(structure, motion)` | Stands the structure at once (goals already arrived): `StandingWide` on all legs, then every tip on its footprint under the motion's lean. |
 
 All members are `internal static`. Users: the tests in

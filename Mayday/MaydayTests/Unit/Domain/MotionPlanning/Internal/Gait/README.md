@@ -159,6 +159,12 @@ beyond x = 0.22 m (comment in the class).
 | `GivenThoraxShiftedTowardOrAwayFromTheLeg_WhenRemainingTravelTowardTheMount_ThenIsShorterOrLonger` | The lean moves the region. |
 | `GivenFootprint_WhenMaxStep_ThenIsTwiceTheShorterTravelCapped` (theory) | `MaxStep`. |
 | `GivenPostureMapReach_WhenForTwice_ThenBuildsOnceForThatMap` | The cache per map. |
+| `GivenPostureMapReach_WhenForFromSeveralThreadsAtOnce_ThenBuildsOnceForThatMap` | Eight threads asking for one map's regions at once share one build: the map is asked exactly the questions of one build. |
+| `GivenSurveySavedUnderTheBuildKey_WhenFor_ThenWorksTheRegionsOutOfItWithoutAskingTheMap` | `For` with a repo holding a box reach's survey under `BuildKey` gives the box's regions, asks the map nothing and stores nothing. |
+| `GivenSurveySavedUnderAnotherKey_WhenFor_ThenBuildsAndSavesTheSurveyUnderTheBuildKey` | A survey saved under another key is ignored: `For` builds from the map, equal to a fresh `Build`, and stores the new survey under `BuildKey` once. |
+| `GivenReachesThatDifferByAHole_WhenHasSameRegionsAs_ThenFalse` | `HasSameRegionsAs` tells the regions of different reaches apart. |
+| `GivenCultureWithAnotherMinusSign_WhenBuildKey_ThenIsTheInvariantCulturesKey` | `BuildKey` is the same under every culture. |
+| `GivenSurveyWithACellCentreOffTheGrid_WhenFrom_ThenThrowsArgumentException` (theory) | A cell centre between grid cells, or outside the box in x or z. |
 | `GivenBoxReachWithCellsCoveredOnlyInPart_WhenBuild_ThenAsksForPosturesOnlyWhereTheReachCovers` | The build asks the reach for no posture at a tip it does not cover, such as the centres of the bottom cells the box ends 0.4 cells into. |
 
 ## Invariants

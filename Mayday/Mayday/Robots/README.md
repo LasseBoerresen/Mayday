@@ -29,8 +29,11 @@ Creates Mayday robots, each with its own hardware connection. Class in
 namespace `Mayday.Robots`. File: `MaydayRobotFactory.cs`.
 
 Constructor: `(LegPostureByPositionMap LegPostureByPositionMap,
-FatalErrorHandler fatalErrorHandler)`. The map goes to every leg; the handler
-goes to the joint driver and, where it takes one, the planner and behavior.
+LegRegionsRepo legRegionsRepo, FatalErrorHandler fatalErrorHandler)`. The map
+goes to every leg and the planner; the repo, where the regions of that map are
+saved, to the planner; the handler goes to the joint driver and, where it
+takes one, the planner and behavior. `Program.cs` passes the map it loads and
+`LegRegionsFileRepo.ForDefaultMapIn` of the same directory.
 
 Every method returns an `Eff<MaydayRobot>`. Calling the method, before the
 effect runs:
@@ -55,9 +58,9 @@ Running the effect then builds, in order:
    because its direct motion commander refuses commands unless the planner is
    idle; only sway starts it and sets goals. It gets `ReachBudget.Measured`, so
    it clamps lean goals to what the default posture map covers,
-   `WalkingParameters.Default`, the map, the joint speed limit
-   `JointLimits.Defaults.SpeedMax` and a 0.5 s goal timeout. A planner that is
-   never started never builds its leg regions.
+   `WalkingParameters.Default`, the map, the regions repo, the joint speed
+   limit `JointLimits.Defaults.SpeedMax` and a 0.5 s goal timeout. A planner
+   that is never started never loads or builds its leg regions.
 4. A `MaydayRobot` over the controller and the token source.
 
 The token source belongs to the call, not to a run. Running the same effect a

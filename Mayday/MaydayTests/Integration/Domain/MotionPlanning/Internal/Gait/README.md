@@ -14,6 +14,7 @@ on the robot's default posture map (namespace
 | Test | What it checks |
 |---|---|
 | `GivenDefaultMap_WhenStandingAtTheDiscCentres_ThenEveryLegHas3CmOfSoftTravelAlongEveryHeading` | At the centre of each leg's largest step disc on the default map, as `StepRoomTests` measures it ((±19.5, ±18.5) and (0, ±26.5) cm), and the standing lean, the soft travel walking toward and away from each of 8 headings is at least 3 cm, the room the foot-drift cap of Step 5c relies on. Prints the travel per leg and heading and the build time. |
+| `GivenDefaultMapsRegionsSavedToAFile_WhenLoadedBack_ThenEveryLegsRegionsEqualAFreshBuild` | The default map's survey, from the regions the tests share, stored with `LegRegionsFileRepo` in a temporary directory, loaded back and worked out with `LegRegions.From`, gives regions equal to the fresh build in every leg's coverage, hard region and clearance. Prints the file size (about 1.4 MB) and the load time. |
 | `GivenDefaultMap_WhenBuild_ThenAsksForNoPostureTheMapDoesNotCover` | Building the regions on the default map asks for no posture at a tip the map does not cover: before the fix, 2,370 such lookups per build each printed a "No leg posture for cell position" miss. Builds the regions afresh, about 12 s. |
 
 ### `SwingJointSpeedTests`
@@ -30,7 +31,8 @@ coverage (remarks in the class).
 
 ## Side Effects
 
-- Loads the default posture map; prints to the test output.
+- Loads the default posture map; prints to the test output; writes and
+  deletes a temporary directory under the system's temporary path.
 
 ## Verification
 

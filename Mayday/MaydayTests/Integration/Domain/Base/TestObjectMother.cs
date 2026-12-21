@@ -1,6 +1,8 @@
 ﻿using Mayday.DataAccess;
 using Mayday.Domain;
 using Mayday.Domain.MotionPlanning;
+using Mayday.Domain.MotionPlanning.Internal.Gait;
+using MaydayTests.Unit.Base;
 using RobotDomain.Time;
 using TestSupport;
 
@@ -22,6 +24,19 @@ public class TestObjectMother : Unit.Base.TestObjectMother
     /// position but the origin.
     /// </summary>
     internal static LegPostureByPositionMap DefaultLegPostureByPositionMap => DefaultMap.Value;
+
+    /// <summary>
+    /// Where every test's regions of <see cref="DefaultLegPostureByPositionMap"/> are saved: in memory, so the first
+    /// test that needs them builds them, about 12 s, and saves their survey here.
+    /// </summary>
+    internal static readonly InMemoryLegRegionsRepo DefaultMapRegionsRepo = new();
+
+    /// <summary>
+    /// The legs' regions of <see cref="DefaultLegPostureByPositionMap"/>, built once per test process and shared with
+    /// every planner on that map.
+    /// </summary>
+    internal static LegRegions DefaultLegRegions =>
+        LegRegions.For(new PostureMapLegReach(DefaultLegPostureByPositionMap), DefaultMapRegionsRepo);
 
     /// <summary>
     /// A new hardware-free structure of echo joints that looks postures up in <see cref="DefaultLegPostureByPositionMap"/>.
@@ -53,6 +68,7 @@ public class TestObjectMother : Unit.Base.TestObjectMother
             reachBudget ?? ReachBudget.Measured,
             WalkingParameters.Default,
             DefaultLegPostureByPositionMap,
+            DefaultMapRegionsRepo,
             JointLimits.Defaults.SpeedMax,
             TimeSpan.FromSeconds(0.5));
 

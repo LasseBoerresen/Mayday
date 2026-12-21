@@ -11,7 +11,10 @@ using Mayday.Robots.Base;
 
 namespace Mayday.Robots;
 
-public class MaydayRobotFactory(LegPostureByPositionMap LegPostureByPositionMap, FatalErrorHandler fatalErrorHandler)
+public class MaydayRobotFactory(
+    LegPostureByPositionMap LegPostureByPositionMap,
+    LegRegionsRepo legRegionsRepo,
+    FatalErrorHandler fatalErrorHandler)
 {
     public Eff<MaydayRobot> CreateWithTerminalPostureBehaviorController(Terminal terminal, TimeProvider timeProvider) 
     {
@@ -74,6 +77,7 @@ public class MaydayRobotFactory(LegPostureByPositionMap LegPostureByPositionMap,
             ReachBudget.Measured,
             WalkingParameters.Default,
             LegPostureByPositionMap,
+            legRegionsRepo,
             JointLimits.Defaults.SpeedMax,
             GoalTimeout);
 

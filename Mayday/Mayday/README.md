@@ -35,8 +35,10 @@ statements in `Program.cs`. In order, it:
 
 1. Loads `DefaultLegPostureByPositionMap.json` from `AppContext.BaseDirectory`
    with `LegPostureByPositionMapFileRepo.ForDefaultMapIn(...).Load()`, and
-   creates a `MaydayRobotFactory` with that map and a
-   `FailFastFatalErrorHandler`.
+   creates a `MaydayRobotFactory` with that map, a
+   `LegRegionsFileRepo.ForDefaultMapIn(...)` of the same directory, where the
+   planner loads or saves the legs' regions of that map
+   (`DefaultLegRegions.json`), and a `FailFastFatalErrorHandler`.
 2. Reads `StartupMode` from the environment variable `mayday_startup_mode`.
 3. Creates the robot for that mode (table below) with `TimeProvider.System`.
 4. Calls `MaydayRobot.Start()` on a thread-pool task, and waits for whichever
@@ -106,7 +108,7 @@ the output directory of each referencing project.
 ## Dependencies
 
 `Program.cs` uses `Mayday.Robots` (`MaydayRobotFactory`, `MaydayRobot`),
-`Mayday.DataAccess` (`LegPostureByPositionMapFileRepo`), `RobotDomain`
+`Mayday.DataAccess` (`LegPostureByPositionMapFileRepo`, `LegRegionsFileRepo`), `RobotDomain`
 (`FailFastFatalErrorHandler`) and the `LanguageExt.Sys` package.
 `Mayday.csproj` references the projects `Dynamixel`, `Generic` and
 `RobotDomain`, and the packages its namespaces use: `LanguageExt.Sys`,
@@ -178,6 +180,9 @@ Fatal errors in the robot's periodic tasks end the process
 ## Side Effects
 
 - Reads `DefaultLegPostureByPositionMap.json` from disk.
+- A started planner reads `DefaultLegRegions.json` beside it, or, when it is
+  missing or was saved for another map or build, builds the regions (about
+  12 s) and writes it.
 - Both modes open the Dynamixel serial port through
   `DynamixelJointFactory.Create` and initialize every joint, which enables
   actuator torque. A port that cannot be opened fails startup.

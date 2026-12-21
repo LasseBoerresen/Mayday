@@ -1,9 +1,11 @@
 using System.Collections.Concurrent;
+using System.Globalization;
 using JetBrains.Annotations;
 using Mayday.Domain;
 using Mayday.Domain.Components;
 using Mayday.Domain.MotionPlanning;
 using Mayday.Domain.MotionPlanning.Internal.Gait;
+using MaydayTests.Unit.Base;
 using RobotDomain.Geometry;
 using TestSupport;
 using UnitsNet;
@@ -215,12 +217,12 @@ public class LegRegionsTests
         var map = new EmptyMap();
 
         // When
-        var first = LegRegions.For(new PostureMapLegReach(map));
-        var second = LegRegions.For(new PostureMapLegReach(map));
+        var first = LegRegions.For(new PostureMapLegReach(map), new InMemoryLegRegionsRepo());
+        var second = LegRegions.For(new PostureMapLegReach(map), new InMemoryLegRegionsRepo());
 
         // Then
         Assert.Same(first, second);
-        Assert.NotSame(first, LegRegions.For(new PostureMapLegReach(new EmptyMap())));
+        Assert.NotSame(first, LegRegions.For(new PostureMapLegReach(new EmptyMap()), new InMemoryLegRegionsRepo()));
         Assert.False(first.InCoverage(MaydayLegId.LeftCenter, AtCell(9, 0, -4)));
     }
 
@@ -239,7 +241,7 @@ public class LegRegionsTests
             .Select(i => new Thread(() =>
             {
                 go.SignalAndWait();
-                regions[i] = LegRegions.For(new PostureMapLegReach(map));
+                regions[i] = LegRegions.For(new PostureMapLegReach(map), new InMemoryLegRegionsRepo());
             }))
             .ToList();
 
@@ -251,6 +253,102 @@ public class LegRegionsTests
         Assert.All(regions, r => Assert.Same(regions[0], r));
         Assert.NotNull(regions[0]);
         Assert.Equal(single.Calls, map.Calls);
+    }
+
+    [Fact]
+    public void GivenSurveySavedUnderTheBuildKey_WhenFor_ThenWorksTheRegionsOutOfItWithoutAskingTheMap()
+    {
+        // Given
+        var map = new CountingMap();
+        var repo = new InMemoryLegRegionsRepo(LegRegions.BuildKey, LegRegions.Survey(new BoxReach(MaydayLegId.LeftCenter)));
+
+        // When
+        var regions = LegRegions.For(new PostureMapLegReach(map), repo);
+
+        // Then
+        Assert.True(regions.HasSameRegionsAs(BoxRegions));
+        Assert.Equal(0, map.Calls);
+        Assert.Equal(0, repo.Stores);
+    }
+
+    [Fact]
+    public void GivenSurveySavedUnderAnotherKey_WhenFor_ThenBuildsAndSavesTheSurveyUnderTheBuildKey()
+    {
+        // Given
+        // Saved for an older build, from a map that reached a box; the map now reaches nothing.
+        var map = new EmptyMap();
+        var repo = new InMemoryLegRegionsRepo(
+            "LegRegions v0", LegRegions.Survey(new BoxReach(MaydayLegId.LeftCenter)));
+
+        // When
+        var regions = LegRegions.For(new PostureMapLegReach(map), repo);
+
+        // Then
+        var fresh = LegRegions.Build(new PostureMapLegReach(new EmptyMap()));
+        Assert.True(regions.HasSameRegionsAs(fresh));
+        Assert.False(regions.HasSameRegionsAs(BoxRegions));
+        Assert.Equal(1, repo.Stores);
+        var saved = repo.Load(LegRegions.BuildKey);
+        Assert.True(saved.IsSome);
+        Assert.True(LegRegions.From(saved.First()).HasSameRegionsAs(fresh));
+    }
+
+    [Fact]
+    public void GivenReachesThatDifferByAHole_WhenHasSameRegionsAs_ThenFalse()
+    {
+        // Given
+        var withHole = LegRegions.Build(new BoxReach(MaydayLegId.LeftCenter, Hole: (10, 1, -3)));
+
+        // When
+        var same = withHole.HasSameRegionsAs(BoxRegions);
+
+        // Then
+        Assert.False(same);
+    }
+
+    [Fact]
+    public void GivenCultureWithAnotherMinusSign_WhenBuildKey_ThenIsTheInvariantCulturesKey()
+    {
+        // Given
+        // Swedish, for one, writes negative numbers with U+2212. Runs under different cultures must share a key, or
+        // each would replace the other's saved survey.
+        var before = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+            var expected = LegRegions.BuildKey;
+            var culture = (CultureInfo)CultureInfo.InvariantCulture.Clone();
+            culture.NumberFormat.NegativeSign = "\u2212";
+            CultureInfo.CurrentCulture = culture;
+
+            // When
+            var key = LegRegions.BuildKey;
+
+            // Then
+            Assert.Equal(expected, key);
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = before;
+        }
+    }
+
+    [Theory]
+    [InlineData(10.5, 0, -3)]
+    [InlineData(17, 0, -3)]
+    [InlineData(10, 0, 4)]
+    public void GivenSurveyWithACellCentreOffTheGrid_WhenFrom_ThenThrowsArgumentException(double i, double j, double k)
+    {
+        // Given
+        var survey = new LegReachSurvey(MaydayLegId.AllLegIds.ToDictionary(
+            l => l,
+            IReadOnlyList<ReachedCell> (_) => [new ReachedCell(AtCell(i, j, k), 1)]));
+
+        // When
+        var from = () => LegRegions.From(survey);
+
+        // Then
+        Assert.Throws<ArgumentException>(from);
     }
 
     [Fact]

@@ -3,7 +3,8 @@
 ## Overview
 
 Test infrastructure for Mayday's unit tests: the marker interface for test
-object mothers (namespace `MaydayTests.Unit.Base`) and the `FakeJoint` test double.
+object mothers (namespace `MaydayTests.Unit.Base`) and the `FakeJoint` and
+`InMemoryLegRegionsRepo` test doubles.
 It holds no tests and tests no production code.
 
 ## Interface
@@ -36,6 +37,23 @@ Users: `MaydayTests.Unit.Domain.MaydayLegTests` builds a `MaydayLeg` from
 `FakeJoint`s to check that `GetPosture` reads the joints' measured angles and
 `GetGoalPosture` their goals. `MaydayTests.Unit.Domain.DefaultMaydayStructureTests`
 builds six such legs to check the commanded queries against the measured ones.
+
+### `InMemoryLegRegionsRepo`
+
+A `LegRegionsRepo` of [MotionPlanning](../../../Mayday/Domain/MotionPlanning/README.md)
+held in memory, for any map (namespace `MaydayTests.Unit.Base`). Thread-safe.
+File: `InMemoryLegRegionsRepo.cs`.
+
+| Member | What it does |
+|---|---|
+| Constructor `()` | An empty repo: `Load` gives none. |
+| Constructor `(buildKey, survey)` | A repo holding `survey` under `buildKey`. |
+| `Load(buildKey)` | The survey last stored or given, when under the same key; else none. |
+| `Store(buildKey, survey)` | Replaces what it holds and counts the store. |
+| `Stores` | How many times `Store` was called. |
+
+Users: the integration `TestObjectMother`s, whose planners and default-map
+regions save in memory, and the `LegRegions` and planner unit tests.
 
 ## Invariants
 

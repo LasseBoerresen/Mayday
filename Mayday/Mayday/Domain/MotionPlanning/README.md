@@ -18,7 +18,7 @@ Plan hexapod movements and evaluate/learn inverse leg kinematics.
 
 ## Public APIs
 
-`MaydayMotionPlanner`, `TrackingMaydayMotionPlanner`, `MaydayPlannerStatus`, `LegReachSurvey`, `ReachedCell`, `MaydayDirectMotionCommander`, `DefaultMaydayDirectMotionCommander`, `StepByStepLearningMaydayDirectMotionCommander`, `StandUpSitDown`, `ReachBudget`, `ReachClamp`, `WalkingParameters`, inverse-kinematics input/output/evaluators.
+`MaydayMotionPlanner`, `TrackingMaydayMotionPlanner`, `MaydayPlannerStatus`, `LegRegionsRepo`, `LegReachSurvey`, `ReachedCell`, `MaydayDirectMotionCommander`, `DefaultMaydayDirectMotionCommander`, `StepByStepLearningMaydayDirectMotionCommander`, `StandUpSitDown`, `ReachBudget`, `ReachClamp`, `WalkingParameters`, inverse-kinematics input/output/evaluators.
 
 ## Interface
 
@@ -154,12 +154,30 @@ air.
 
 ### Leg regions
 
+The planner walks within each leg's regions (`LegRegions` in
+[Internal/Gait](./Internal/Gait/README.md)), which take about 12 s to build
+from the posture map and about 0.3 s to load.
+
+#### `LegRegionsRepo`
+
+Where the legs' regions worked out from one posture map are saved, as their
+`LegReachSurvey`, so a planner started again on the same map and the same
+build loads them instead of building them. Each implementation is for one
+posture map, the one its planner is given. Interface. File:
+`LegRegionsRepo.cs`. Implemented by `LegRegionsFileRepo` in
+[DataAccess](../../DataAccess/README.md).
+
+| Member | What it does |
+|---|---|
+| `Load(buildKey)` | The survey saved under `buildKey` for the repo's map as it is now; none when nothing is saved, or it was saved under another key or for other map contents. |
+| `Store(buildKey, survey)` | Saves the survey under `buildKey` for the repo's map as it is now, replacing what was saved. |
+
 #### `LegReachSurvey`
 
 Where each leg reaches, as the slow part of working out the legs' regions
-(`LegRegions.Survey` in [Internal/Gait](./Internal/Gait/README.md)) finds it
-by asking the posture map. The regions are worked out from it in
-milliseconds. Record, immutable. File: `LegReachSurvey.cs`.
+(`LegRegions.Survey`) finds it by asking the posture map. The regions are
+worked out from it without asking the map, so it is what a `LegRegionsRepo`
+saves. Record, immutable. File: `LegReachSurvey.cs`.
 
 | Member | Meaning |
 |---|---|
@@ -198,7 +216,8 @@ that only leans sways the body in place. The walking itself is the pure
 the shell around it ([ADR 0022](../../../../docs/adr/0022-mayday-walks-by-reactive-stepping.md)).
 Constructed from a `MaydayStructure`, a `TimeProvider`, a `FatalErrorHandler`,
 a `ReachBudget`, `WalkingParameters`, the left-leg `LegPostureByPositionMap`
-the structure's legs look up in, the joint speed limit and the goal timeout.
+the structure's legs look up in, the `LegRegionsRepo` the regions of that map
+are saved in, the joint speed limit and the goal timeout.
 File: `TrackingMaydayMotionPlanner.cs`.
 
 | Member | What it does |
@@ -207,7 +226,7 @@ File: `TrackingMaydayMotionPlanner.cs`.
 | `Goal` | The motion to walk toward, as clamped to the reach budget. Setting it clamps the goal's lean with `ReachBudget.Clamp`, keeping its times, twist and stance radius, writes one console line with b and the requested and clamped rotation (rev) and shift (cm) when it was clamped, records the clock's time for the goal timeout, replaces `Plan` with a `LinearStepsMotionPlan<Motion>` holding the clamped goal, or with `None`, and clears `Status.IsIdle` at once when the goal is not `None`, and `Status.AppliedLean` too when the planner has not taken over, as it takes over afresh. Setting `None` before the planner has taken over (idle or seeding) makes it idle at once; otherwise it turns idle once swings have landed and the body is at rest. A goal within budget reads back as the same instance; one over budget reads back scaled down. |
 | `Plan` | A plan holding `Goal`, kept for the `MotionPlanner<T>` contract; `None` exactly when `Goal` is. |
 | `Status` | What the latest tick did, a `MaydayPlannerStatus`; `MaydayPlannerStatus.Idle` before the first tick. |
-| `Start(cancellationToken)` | Starts working out the legs' regions in the background, which takes seconds, and calls `TickOnce` every 50 ms on a `PeriodicScheduler` until cancelled. The first tick with a goal waits for the regions, outside the lock, so the goal can still be set or cleared meanwhile. |
+| `Start(cancellationToken)` | Starts working out the legs' regions in the background (`LegRegions.For` with the planner's repo: loaded when saved for the current build and map, under a second, else built, about 12 s, and saved), and calls `TickOnce` every 50 ms on a `PeriodicScheduler` until cancelled. The first tick with a goal waits for the regions, outside the lock, so the goal can still be set or cleared meanwhile. |
 | `TickOnce()` | One tick, under a lock the `Goal` setter also takes. Idle without a goal: does nothing. Idle with a goal: while the legs' commanded goals (`GetCommandedTipPositions`) have not arrived, reports `IsSeeding` and sends nothing; then takes over with every foot grounded where its commanded tip is, under the lean `LeanFit` finds for the tips, and the pose at zero. Each tick then replaces a twist other than zero with zero once the goal was last set longer ago than the goal timeout, calls `WalkingCore.Next` with the time since the previous tick (at most two ticks; one tick after taking over), sends the targets with `MoveTipsTo` timed one tick ahead, writes a console warning naming any leg whose target lies outside its hard region, adds the achieved twist to the pose and replaces `Status`. It turns idle when the core reports idle. Tests call it directly on a planner that was not started, advancing a fake clock between calls. |
 
 #### `MaydayPlannerStatus`
@@ -470,7 +489,9 @@ Under consideration: a sub-namespace of its own, for example
 
 - `TrackingMaydayMotionPlanner.Start` starts a periodic task that calls
   `TickOnce` every 50 ms, and a background task that works out the legs'
-  regions. Each tick that is not idle calls `MaydayStructure.MoveTipsTo`; with
+  regions, which loads them from the planner's `LegRegionsRepo` or builds
+  them and stores them there (a file write with `LegRegionsFileRepo`). A tick
+  with a goal on a planner that was not started does the same. Each tick that is not idle calls `MaydayStructure.MoveTipsTo`; with
   hardware joints this moves the robot. A tick with a target outside its hard
   region writes a warning to the console.
 - `Start` constructs a `PeriodicScheduler`
