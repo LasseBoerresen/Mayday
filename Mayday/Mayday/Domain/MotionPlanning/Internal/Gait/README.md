@@ -218,7 +218,8 @@ below `LowestSafeFemurAngle` is replaced by the one looked up from
 
 Where each leg can put its foot, per leg on a grid of 1/64 m cells (twice the posture map's) in the
 leg's own frame, built once from a `LegReach` (`Build`) or taken from a cache
-per posture map (`For`). Building the default map's regions takes about 12 s.
+per posture map instance (`For`), where callers that ask at the same time wait
+for one build. Building the default map's regions takes about 12 s.
 File: `LegRegions.cs`.
 
 A posture map covers a point when it holds the point's cell and, off the

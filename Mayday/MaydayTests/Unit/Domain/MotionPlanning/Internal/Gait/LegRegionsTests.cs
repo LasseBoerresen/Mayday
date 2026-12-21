@@ -225,6 +225,35 @@ public class LegRegionsTests
     }
 
     [Fact]
+    public void GivenPostureMapReach_WhenForFromSeveralThreadsAtOnce_ThenBuildsOnceForThatMap()
+    {
+        // Given
+        // A build asks an empty map the same questions every time, so one build's count of them tells how many
+        // builds ran. Planners started together, such as tests running in parallel, ask for the regions at once.
+        var single = new CountingMap();
+        LegRegions.Build(new PostureMapLegReach(single));
+        var map = new CountingMap();
+        using var go = new Barrier(8);
+        var regions = new LegRegions?[8];
+        var threads = Enumerable.Range(0, 8)
+            .Select(i => new Thread(() =>
+            {
+                go.SignalAndWait();
+                regions[i] = LegRegions.For(new PostureMapLegReach(map));
+            }))
+            .ToList();
+
+        // When
+        threads.ForEach(t => t.Start());
+        threads.ForEach(t => t.Join());
+
+        // Then
+        Assert.All(regions, r => Assert.Same(regions[0], r));
+        Assert.NotNull(regions[0]);
+        Assert.Equal(single.Calls, map.Calls);
+    }
+
+    [Fact]
     public void GivenBoxReachWithCellsCoveredOnlyInPart_WhenBuild_ThenAsksForPosturesOnlyWhereTheReachCovers()
     {
         // Given
@@ -281,5 +310,25 @@ public class LegRegionsTests
         public MaydayLegPosture GetFor(Xyz tipPosition, MaydayLegPosture currentPosture) => currentPosture;
 
         public bool Covers(Xyz tipPosition) => false;
+    }
+
+    // An empty map that counts the questions it is asked.
+    sealed class CountingMap : LegPostureByPositionMap
+    {
+        int _calls;
+
+        public int Calls => _calls;
+
+        public MaydayLegPosture GetFor(Xyz tipPosition, MaydayLegPosture currentPosture)
+        {
+            Interlocked.Increment(ref _calls);
+            return currentPosture;
+        }
+
+        public bool Covers(Xyz tipPosition)
+        {
+            Interlocked.Increment(ref _calls);
+            return false;
+        }
     }
 }
