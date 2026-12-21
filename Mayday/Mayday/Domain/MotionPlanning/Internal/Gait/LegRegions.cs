@@ -80,10 +80,26 @@ public sealed class LegRegions
     /// at the edge of the reach where a grid cell spans more than one map cell; a hard cell is covered at every point
     /// toward every neighbour.
     /// </remarks>
-    public static LegRegions Build(LegReach reach)
-    {
+    public static LegRegions Build(LegReach reach) => From(Survey(reach));
+
+    /// <summary>
+    /// The slow part of <see cref="Build"/>: per leg, the grid cells that pass the first two of its coverage
+    /// conditions, each with the neighbours toward which <paramref name="reach"/> covers its points. Asks
+    /// <paramref name="reach"/> for a posture only where it covers.
+    /// </summary>
+    public static LegReachSurvey Survey(LegReach reach) =>
         // Legs are independent until their shares are split, and probing the reach is most of the work.
-        var reached = MaydayLegId.AllLegIds.AsParallel().ToDictionary(l => l, l => Grid.Reached(l, reach));
+        new(MaydayLegId.AllLegIds.AsParallel()
+            .ToDictionary(l => l, IReadOnlyList<ReachedCell> (l) => Grid.Reached(l, reach).ReachedCells()));
+
+    /// <summary>
+    /// The regions <see cref="Build"/> gives for a reach whose <see cref="Survey"/> is <paramref name="survey"/>:
+    /// splits the legs' shares and erodes the hard regions, without asking a reach anything.
+    /// </summary>
+    /// <exception cref="KeyNotFoundException">The survey lacks a leg.</exception>
+    public static LegRegions From(LegReachSurvey survey)
+    {
+        var reached = MaydayLegId.AllLegIds.ToDictionary(l => l, l => Grid.FromReachedCells(survey.Legs[l]));
         var grids = MaydayLegId.AllLegIds.ToDictionary(l => l, l => reached[l].SharedWith(l, reached).Eroded());
 
         return new LegRegions(grids);
@@ -237,6 +253,23 @@ public sealed class LegRegions
             var toward = Toward(legId, reach);
             foreach (var cell in Cells.Where(c => toward[IndexOf(c)] != 0 && !PassesFilters(legId, reach, c)))
                 toward[IndexOf(cell)] = 0;
+
+            return new Grid(toward, [.. toward.Select(r => r != 0)], [], []);
+        }
+
+        // The reached cells, each with its neighbour bits.
+        public List<ReachedCell> ReachedCells() =>
+            [
+                .. Cells.Where(c => _reached[IndexOf(c)] != 0)
+                    .Select(c => new ReachedCell(CentreOf(c), _reached[IndexOf(c)])),
+            ];
+
+        // The grid Reached gave for these cells.
+        public static Grid FromReachedCells(IEnumerable<ReachedCell> cells)
+        {
+            var toward = new int[SizeXy * SizeXy * SizeZ];
+            foreach (var reachedCell in cells)
+                toward[IndexOf(CellOf(reachedCell.Centre))] = reachedCell.TowardNeighbours;
 
             return new Grid(toward, [.. toward.Select(r => r != 0)], [], []);
         }

@@ -18,7 +18,7 @@ Plan hexapod movements and evaluate/learn inverse leg kinematics.
 
 ## Public APIs
 
-`MaydayMotionPlanner`, `TrackingMaydayMotionPlanner`, `MaydayPlannerStatus`, `MaydayDirectMotionCommander`, `DefaultMaydayDirectMotionCommander`, `StepByStepLearningMaydayDirectMotionCommander`, `StandUpSitDown`, `ReachBudget`, `ReachClamp`, `WalkingParameters`, inverse-kinematics input/output/evaluators.
+`MaydayMotionPlanner`, `TrackingMaydayMotionPlanner`, `MaydayPlannerStatus`, `LegReachSurvey`, `ReachedCell`, `MaydayDirectMotionCommander`, `DefaultMaydayDirectMotionCommander`, `StepByStepLearningMaydayDirectMotionCommander`, `StandUpSitDown`, `ReachBudget`, `ReachClamp`, `WalkingParameters`, inverse-kinematics input/output/evaluators.
 
 ## Interface
 
@@ -151,6 +151,28 @@ acceleration, rate or duration of zero or less; a `LiftHeight` below 3 cm
 `MaxSwingDuration`; and a `SwingToDriftRatio` of at most
 6 / `MaxLegsInAir` − 1, below which six legs cannot keep `MaxLegsInAir` in the
 air.
+
+### Leg regions
+
+#### `LegReachSurvey`
+
+Where each leg reaches, as the slow part of working out the legs' regions
+(`LegRegions.Survey` in [Internal/Gait](./Internal/Gait/README.md)) finds it
+by asking the posture map. The regions are worked out from it in
+milliseconds. Record, immutable. File: `LegReachSurvey.cs`.
+
+| Member | Meaning |
+|---|---|
+| `Legs` | Per leg, the `ReachedCell`s of the regions' 1/64 m grid that the leg reaches, in no particular order. |
+
+#### `ReachedCell`
+
+One grid cell a leg reaches. Record struct. File: `LegReachSurvey.cs`.
+
+| Member | Meaning |
+|---|---|
+| `Centre` | The cell's centre in the leg's own frame. |
+| `TowardNeighbours` | One bit per neighbour cell, set when the leg reaches the cell's points toward it: bit n for the n-th of the 26 offsets of −1, 0 or 1 cells along x, y and z, the cell itself left out, x varying slowest and z fastest. Never zero. |
 
 ### Planners
 
