@@ -37,8 +37,7 @@ public class WalkingPropertyTests(ITestOutputHelper output)
     static readonly TimeSpan WalkDuration = TimeSpan.FromSeconds(60);
     static readonly TimeSpan SettleDuration = TimeSpan.FromSeconds(8);
 
-    static readonly LegRegions Regions =
-        LegRegions.For(new PostureMapLegReach(MaydayTestObjectMother.DefaultLegPostureByPositionMap));
+    static readonly LegRegions Regions = MaydayTestObjectMother.DefaultLegRegions;
 
     // P1: rigid motions in double keep distances to rounding.
     static readonly Length ShapeTolerance = Length.FromMicrometers(1);

@@ -6,15 +6,19 @@ Mayday's persistence adapter. It implements `Mayday.Domain`'s
 `LegPostureByPositionMapRepo` with a JSON file, and ships the posture map the
 robot uses, `DefaultLegPostureByPositionMap.json`. `Program.cs` loads that map at
 startup and hands it to the `Mayday.Robots` factory; the integration tests load the
-same copy.
+same copy. It also implements `Mayday.Domain.MotionPlanning`'s
+`LegRegionsRepo` with a JSON file beside the map, `DefaultLegRegions.json`,
+which the robot's planner writes on its first start after the map or the
+regions build changed, and loads on every other start.
 
 ## Responsibility
 
-Persist and map Mayday leg posture-by-position data.
+Persist and map Mayday leg posture-by-position data and the legs' regions
+worked out from it.
 
 ## Public APIs
 
-`LegPostureByPositionMapFileRepo` (with `ForDefaultMapIn` for the map the robot uses, `DefaultLegPostureByPositionMap.json`). The DAOs `MaydayLegPostureDao` and `Geometry.XyzDao` are `internal`.
+`LegPostureByPositionMapFileRepo` (with `ForDefaultMapIn` for the map the robot uses, `DefaultLegPostureByPositionMap.json`) and `LegRegionsFileRepo` (with `ForDefaultMapIn` for that map's regions, `DefaultLegRegions.json`). The DAOs `MaydayLegPostureDao`, `LegRegionsDao`, `ReachedCellDao` and `Geometry.XyzDao` are `internal`.
 
 ## Interface
 
@@ -48,6 +52,46 @@ put the tip there, with angles in revolutions:
 }
 ```
 
+### `LegRegionsFileRepo`
+
+Saves the legs' regions of one posture map file as a JSON file.
+`LegRegionsFileRepo(FileInfo regionsFileInfo, FileInfo mapFileInfo)`,
+implements `Mayday.Domain.MotionPlanning.LegRegionsRepo`. What it saves is
+keyed by the build key it is given (`LegRegions.BuildKey`) and the SHA-256 of
+the map file's bytes, so a changed map or a changed build loads nothing, and
+the planner builds the regions anew and saves them over the old ones. File:
+`LegRegionsFileRepo.cs`.
+
+| Member | What it does |
+|---|---|
+| `DefaultRegionsFileName` | `"DefaultLegRegions.json"`. |
+| `ForDefaultMapIn(DirectoryInfo)` | A repo for `DefaultRegionsFileName` beside `DefaultMapFileName`, both in that directory. `Program.cs` passes `AppContext.BaseDirectory`. |
+| `Load(buildKey)` | None when the regions file does not exist, or its key is not `buildKey` with the map file's hash; else its survey. Hashes the map file (about 15 MB) on every call. |
+| `Store(buildKey, survey)` | Writes the survey with that key to `<regions file>.tmp` and moves it over the regions file, so a process stopped while saving leaves the old file whole. |
+
+The regions file is not in the repository: it is about 1.4 MB, rebuilt in
+about 12 s whenever the map or the build changes, and a committed copy would
+go stale with every map rebuild that forgot it. It lives beside the map in
+the output directory (`bin`, ignored by git), so a clean build or a new
+checkout costs one 12 s build on the next start.
+
+### Regions file format
+
+One JSON object, unindented: `Key`, the build key and the map's hash, and
+`Legs`, per leg by name (`LeftFront`, `LeftCenter`, `LeftRear`, `RightFront`,
+`RightCenter`, `RightRear`) the cells it reaches, each its centre in the
+leg's frame in meters and its neighbour bits (`ReachedCell` in
+[MotionPlanning](../Domain/MotionPlanning/README.md)):
+
+```json
+{
+  "Key": "LegRegions v1; cell 0.015625 m; cells x and y -16 to 16, z -12 to 3; beyond mount 0.06 m; lowest femur -0.25 rev; map SHA-256 3F…",
+  "Legs": {
+    "LeftFront": [ { "X": 0.0625, "Y": -0.109375, "Z": -0.125, "TowardNeighbours": 67108863 } ]
+  }
+}
+```
+
 ### Internal types
 
 - `MaydayLegPostureDao(double CoxaAngle, double FemurAngle, double TibiaAngle)`
@@ -55,6 +99,12 @@ put the tip there, with angles in revolutions:
   `MaydayLegPosture.FromRevolutions`; `FromDomain` takes each angle's
   `Revolutions`.
 - `XyzDao`: the position key, documented in [Geometry](./Geometry/README.md).
+- `LegRegionsDao(string Key, Dictionary<string, List<ReachedCellDao>> Legs)`
+  (`LegRegionsDao.cs`): the regions file. `FromDomain(key, survey)` names each
+  leg `<Side><SidePosition>`; `ToDomain()` throws `FormatException` for a name
+  that names no leg.
+- `ReachedCellDao(double X, double Y, double Z, int TowardNeighbours)`
+  (`LegRegionsDao.cs`): one reached cell, its centre in meters.
 
 ### Non-code assets
 
@@ -82,6 +132,12 @@ File formats and DAO conversion stay in persistence, not robot structure abstrac
 ## Invariants
 
 Loading requires a readable, valid map; storing orders coordinates for stable output.
+
+`LegRegionsFileRepo.Load` throws `JsonException` for a regions file that is
+not a regions object, `InvalidOperationException` for JSON `null`, and
+`FormatException` for an unknown leg name; it never treats a file it cannot
+read as missing. Regions it loads are worked out with `LegRegions.From`,
+which throws `ArgumentException` for a cell centre off the grid.
 
 `Load` throws, and returns no map, for these inputs:
 
@@ -114,6 +170,9 @@ and angles.
 - `Load` reads the file; `Store` creates or overwrites it with
   `File.WriteAllText`. Neither locks the file or creates the directory.
 - No other state: the repo holds only its `FileInfo`.
+- `LegRegionsFileRepo.Load` reads the map file and, when it exists, the
+  regions file; `Store` reads the map file, writes `<regions file>.tmp` and
+  moves it over the regions file. Neither creates the directory.
 
 ## Architectural Constraints
 

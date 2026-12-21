@@ -20,8 +20,7 @@ namespace MaydayTests.Integration.Domain.MotionPlanning;
 [TestSubject(typeof(LegRegions))]
 public class StepRoomTests(ITestOutputHelper output)
 {
-    static readonly LegRegions Regions =
-        LegRegions.For(new PostureMapLegReach(MaydayTestObjectMother.DefaultLegPostureByPositionMap));
+    static readonly LegRegions Regions = MaydayTestObjectMother.DefaultLegRegions;
 
     // A 6 cm step in any direction needs a disc of half that, plus 1/64 m of margin for the map's lookup error.
     static readonly Length LeastStepRoomRadius = Length.FromCentimeters(3) + Length.FromMeters(1.0 / 64.0);

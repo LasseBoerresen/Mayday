@@ -81,7 +81,7 @@ public class StandUpSitDownTests(ITestOutputHelper output)
     public void GivenDefaultMap_WhenStandingAtTheRiseWidthAtEveryHeightFromHoverToStanding_ThenEveryFootIsInItsHardRegion()
     {
         // Given
-        var regions = LegRegions.For(new PostureMapLegReach(MaydayTestObjectMother.DefaultLegPostureByPositionMap));
+        var regions = MaydayTestObjectMother.DefaultLegRegions;
         var heights = Enumerable.Range(0, HeightSamples + 1)
             .Select(k => StandUpSitDown.HoverDepth
                 + (Motion.StandingStill.Lean.Xyz.Z - StandUpSitDown.HoverDepth) * k / HeightSamples)

@@ -219,7 +219,8 @@ below `LowestSafeFemurAngle` is replaced by the one looked up from
 Where each leg can put its foot, per leg on a grid of 1/64 m cells (twice the posture map's) in the
 leg's own frame, built once from a `LegReach` (`Build`) or taken from a cache
 per posture map instance (`For`), where callers that ask at the same time wait
-for one build. Building the default map's regions takes about 12 s.
+for one. Building the default map's regions takes about 12 s; working them out
+of a saved survey (`For` with a `LegRegionsRepo` that holds one), about 0.3 s.
 File: `LegRegions.cs`.
 
 A posture map covers a point when it holds the point's cell and, off the
@@ -248,9 +249,13 @@ the grid is in no region.
 
 | Member | What it does |
 |---|---|
+| `BuildVersion` | The version of `Survey`, 1. Bump it whenever the survey of an unchanged posture map can change: the grid, the conditions, the probing, or how `PostureMapLegReach` and the posture map answer. |
+| `BuildKey` | Names everything a survey depends on besides the map's contents: `BuildVersion`, `CellSize`, the grid's box, the 6 cm beyond the mount and `LowestSafeFemurAngle`. The thorax mounts are not in it: `From` applies them, so a saved survey stays right when they move. |
+| `For(reach, repo)` | The regions of the reach's map instance, worked out on the first call and shared after; callers asking at once wait for one. The first call works them out of the survey `repo` holds under `BuildKey`, asking the map nothing; when it holds none, builds them and stores their survey in `repo` under `BuildKey`. Later calls for the same map instance use neither their reach nor their repo. |
 | `Build(reach)` | `From(Survey(reach))`. |
 | `Survey(reach)` | The slow part, which asks the reach: per leg, the cells that pass the first two coverage conditions, each with the neighbours toward which the reach covers it, as a `LegReachSurvey` ([MotionPlanning](../../README.md)). |
-| `From(survey)` | The fast part, which asks nothing: splits the legs' shares and erodes the hard regions. Throws `KeyNotFoundException` for a survey that lacks a leg. |
+| `From(survey)` | The fast part, which asks nothing: splits the legs' shares and erodes the hard regions. Throws `KeyNotFoundException` for a survey that lacks a leg, and `ArgumentException` for a cell centre that is not the centre of a grid cell in the box. |
+| `HasSameRegionsAs(other)` | Whether every leg's coverage, hard region and clearance, and so its soft region, are the same. |
 | `InCoverage(legId, legFramePoint)`, `InHard(…)`, `Clearance(…)` | Grid reads. |
 | `RemainingTravel(legId, groundPoint, twist, lean, parameters)` | Marches the point along its drift path every 0.5 cm (`TravelStep`), seen from the leg through `lean`, until it leaves the soft region: zero when it starts outside, `TravelLimit` (50 cm) when it does not drift or does not leave. |
 | `HardTravel(legId, groundPoint, twist, lean)` | The same to the hard region's edge. |

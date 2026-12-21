@@ -70,8 +70,9 @@ FatalErrorHandler fatalErrorHandler)`.
      footprint at the rise width, 0.25 m (`StandUpSitDown.RiseStanceRadius`)
      (2 s);
    - the standing goal at the rise width, set again every 50 ms until the
-     planner takes over (its first tick waits about 12 s for the legs'
-     regions) and arriving 4 s after that; the planner raises the body over
+     planner takes over (its first tick waits for the legs' regions, under
+     a second when they are saved, about 12 s when they are built) and
+     arriving 4 s after that; the planner raises the body over
      grounded feet that stay put;
    - the standing goal, `Motion.StandingStill`; the planner steps the feet in
      to their footprints at the default width.

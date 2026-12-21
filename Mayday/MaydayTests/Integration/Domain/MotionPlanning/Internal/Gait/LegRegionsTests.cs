@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using JetBrains.Annotations;
+using Mayday.DataAccess;
 using Mayday.Domain;
 using Mayday.Domain.MotionPlanning;
 using Mayday.Domain.MotionPlanning.Internal.Gait;
@@ -39,7 +40,7 @@ public class LegRegionsTests(ITestOutputHelper output)
     {
         // Given
         var stopwatch = Stopwatch.StartNew();
-        var regions = LegRegions.For(new PostureMapLegReach(MaydayTestObjectMother.DefaultLegPostureByPositionMap));
+        var regions = MaydayTestObjectMother.DefaultLegRegions;
         output.WriteLine($"Regions built (or taken from the cache) in {stopwatch.Elapsed.TotalSeconds:F2} s.");
 
         // When
@@ -63,6 +64,39 @@ public class LegRegionsTests(ITestOutputHelper output)
             cramped.Count == 0,
             $"Soft travel below {LeastTravel.Centimeters} cm: "
             + string.Join(", ", cramped.Select(c => $"{c.Key} {c.Value.Min().Centimeters:F1} cm")));
+    }
+
+    [Fact]
+    public void GivenDefaultMapsRegionsSavedToAFile_WhenLoadedBack_ThenEveryLegsRegionsEqualAFreshBuild()
+    {
+        // Given
+        // The regions the tests share are a fresh build in this process, whose survey the shared repo holds.
+        var fresh = MaydayTestObjectMother.DefaultLegRegions;
+        var survey = MaydayTestObjectMother.DefaultMapRegionsRepo.Load(LegRegions.BuildKey).First();
+        var directory = Directory.CreateDirectory(
+            Path.Combine(Path.GetTempPath(), "MaydayTests", nameof(LegRegionsTests), Guid.NewGuid().ToString()));
+        var stopwatch = Stopwatch.StartNew();
+        try
+        {
+            var repo = new LegRegionsFileRepo(
+                new FileInfo(Path.Combine(directory.FullName, LegRegionsFileRepo.DefaultRegionsFileName)),
+                new FileInfo(Path.Combine(AppContext.BaseDirectory, LegPostureByPositionMapFileRepo.DefaultMapFileName)));
+            repo.Store(LegRegions.BuildKey, survey);
+            var file = new FileInfo(Path.Combine(directory.FullName, LegRegionsFileRepo.DefaultRegionsFileName));
+            output.WriteLine($"Saved {file.Length / 1e6:F2} MB in {stopwatch.Elapsed.TotalSeconds:F2} s.");
+
+            // When
+            stopwatch.Restart();
+            var loaded = LegRegions.From(repo.Load(LegRegions.BuildKey).First());
+            output.WriteLine($"Loaded and worked out in {stopwatch.Elapsed.TotalSeconds:F2} s.");
+
+            // Then
+            Assert.True(loaded.HasSameRegionsAs(fresh));
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
     }
 
     // Such lookups printed 2,370 "No leg posture for cell position" lines per build on this map. The neighbour

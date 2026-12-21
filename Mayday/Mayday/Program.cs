@@ -72,5 +72,8 @@ static Eff<MaydayRobotFactory> CreateMaydayRobotFactory<RT>()
     var legPostureByPositionMapFileRepo = LegPostureByPositionMapFileRepo.ForDefaultMapIn(dirInfo);
     var legPostureByPositionMap = legPostureByPositionMapFileRepo.Load();
 
-    return Eff<MaydayRobotFactory>.Pure(new(legPostureByPositionMap, new FailFastFatalErrorHandler()));
+    // The legs' regions of the map are saved beside it, so only a start after the map or the build changed builds them.
+    var legRegionsRepo = LegRegionsFileRepo.ForDefaultMapIn(dirInfo);
+
+    return Eff<MaydayRobotFactory>.Pure(new(legPostureByPositionMap, legRegionsRepo, new FailFastFatalErrorHandler()));
 }

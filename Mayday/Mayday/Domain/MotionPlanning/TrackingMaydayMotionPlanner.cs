@@ -49,8 +49,8 @@ public class TrackingMaydayMotionPlanner
     readonly ReachBudget _reachBudget;
     readonly WalkingParameters _parameters;
     readonly PostureMapLegReach _reach;
-    // Built in the background from Start, or on the first tick with a goal, since it takes seconds; a robot that
-    // never walks never builds it. A tick with a goal waits for it, outside the lock.
+    // Loaded or built in the background from Start, or on the first tick with a goal, since a build takes seconds; a
+    // robot that never walks never builds it. A tick with a goal waits for it, outside the lock.
     readonly Lazy<Task<LegRegions>> _regions;
     readonly RotationalSpeed _jointSpeedLimit;
     readonly TimeSpan _goalTimeout;
@@ -73,6 +73,10 @@ public class TrackingMaydayMotionPlanner
     /// <param name="reachBudget">How far a goal's lean may go; goals beyond it are clamped.</param>
     /// <param name="parameters">How Mayday walks.</param>
     /// <param name="leftLegMap">The posture map built for a left leg, which the structure's legs look up in too.</param>
+    /// <param name="regionsRepo">
+    /// Where the legs' regions of <paramref name="leftLegMap"/> are saved: loaded from it when saved for the current
+    /// build, else built and saved to it.
+    /// </param>
     /// <param name="jointSpeedLimit">The fastest a joint may turn; swings are planned within it.</param>
     /// <param name="goalTimeout">How long a goal's twist lasts unless the goal is set again.</param>
     public TrackingMaydayMotionPlanner(
@@ -82,6 +86,7 @@ public class TrackingMaydayMotionPlanner
         ReachBudget reachBudget,
         WalkingParameters parameters,
         LegPostureByPositionMap leftLegMap,
+        LegRegionsRepo regionsRepo,
         RotationalSpeed jointSpeedLimit,
         TimeSpan goalTimeout)
     {
@@ -90,7 +95,7 @@ public class TrackingMaydayMotionPlanner
         _fatalErrorHandler = fatalErrorHandler;
         _parameters = parameters;
         _reach = new PostureMapLegReach(leftLegMap);
-        _regions = new Lazy<Task<LegRegions>>(() => Task.Run(() => LegRegions.For(_reach)));
+        _regions = new Lazy<Task<LegRegions>>(() => Task.Run(() => LegRegions.For(_reach, regionsRepo)));
         _jointSpeedLimit = jointSpeedLimit;
         _goalTimeout = goalTimeout;
         _reachBudget = reachBudget;

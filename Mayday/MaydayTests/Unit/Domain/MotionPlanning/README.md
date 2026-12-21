@@ -96,6 +96,7 @@ T0 = 4 cm). File:
 | Test | What it checks |
 |---|---|
 | `GivenGoal_WhenStart_ThenSendsTheStandingTipsToTheStructure` | With the legs commanded to stand on their footprints (arrived) and a standing-still goal, the loop's first tick calls `MoveTipsTo` within 30 s with every tip within 0.1 mm of where it stands, and no error reaches the fatal error handler. Runs the real `PeriodicScheduler` on `TimeProvider.System`. |
+| `GivenRegionsSavedForTheCurrentBuild_WhenFirstTickWithAGoal_ThenWalksWithThemWithoutBuilding` | With a repo holding a survey under `LegRegions.BuildKey`, the first tick with a goal takes over and sends the tips once, without asking the map whether it covers a tip, which only a build asks, and without storing anything. |
 
 ## Invariants
 

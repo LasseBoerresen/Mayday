@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Runtime.CompilerServices;
 using Mayday.Domain.Components;
 using RobotDomain.Geometry;
@@ -43,6 +44,27 @@ public sealed class LegRegions
     static readonly Dictionary<MaydayLegId, Transform> Mounts =
         MaydayLegId.AllLegIds.ToDictionary(l => l, Thorax.TransformFor);
 
+    /// <summary>
+    /// The version of <see cref="Survey"/>. Bump it whenever the survey of an unchanged posture map can change: its
+    /// grid, conditions or probing here, or how <see cref="PostureMapLegReach"/> and the posture map it reads answer.
+    /// Saved surveys of another version are then built anew.
+    /// </summary>
+    public const int BuildVersion = 1;
+
+    /// <summary>
+    /// Names everything a <see cref="Survey"/> depends on besides the posture map's contents: the
+    /// <see cref="BuildVersion"/>, the grid and the coverage conditions. A survey saved under another key is not
+    /// loaded.
+    /// </summary>
+    public static string BuildKey => string.Format(
+        CultureInfo.InvariantCulture,
+        "LegRegions v{0}; cell {1} m; {2}; beyond mount {3} m; lowest femur {4} rev",
+        BuildVersion,
+        CellSize.Meters,
+        Grid.Box,
+        LeastDistanceBeyondMount.Meters,
+        LegReach.LowestSafeFemurAngle.Revolutions);
+
     // A lazy value per map, because the table may run its callback once per caller that asks at the same time: planners
     // started together, as tests running in parallel do, each built the regions, about 12 s of every core.
     static readonly ConditionalWeakTable<LegPostureByPositionMap, Lazy<LegRegions>> ByMap = new();
@@ -52,11 +74,22 @@ public sealed class LegRegions
     LegRegions(Dictionary<MaydayLegId, Grid> grids) => _grids = grids;
 
     /// <summary>
-    /// The regions of <paramref name="reach"/>'s posture map, built on the first call for that map instance and
-    /// shared after. Callers that ask at the same time wait for one build.
+    /// The regions of <paramref name="reach"/>'s posture map, worked out on the first call for that map instance and
+    /// shared after; callers that ask at the same time wait for one. The first call works them out from the survey
+    /// <paramref name="repo"/> holds under <see cref="BuildKey"/>, without asking the map; when it holds none, it
+    /// builds them and stores their survey in <paramref name="repo"/> under <see cref="BuildKey"/>. Later calls for
+    /// the same map instance use neither their reach nor their repo.
     /// </summary>
-    public static LegRegions For(PostureMapLegReach reach) =>
-        ByMap.GetValue(reach.LeftLegMap, _ => new Lazy<LegRegions>(() => Build(reach))).Value;
+    public static LegRegions For(PostureMapLegReach reach, LegRegionsRepo repo) =>
+        ByMap.GetValue(reach.LeftLegMap, _ => new Lazy<LegRegions>(() => From(SavedOrNewSurvey(reach, repo)))).Value;
+
+    static LegReachSurvey SavedOrNewSurvey(LegReach reach, LegRegionsRepo repo) =>
+        repo.Load(BuildKey).IfNone(() =>
+        {
+            var survey = Survey(reach);
+            repo.Store(BuildKey, survey);
+            return survey;
+        });
 
     /// <summary>
     /// Builds the regions of <paramref name="reach"/>. Per leg, a grid of cells <see cref="CellSize"/> on a side,
@@ -97,6 +130,7 @@ public sealed class LegRegions
     /// splits the legs' shares and erodes the hard regions, without asking a reach anything.
     /// </summary>
     /// <exception cref="KeyNotFoundException">The survey lacks a leg.</exception>
+    /// <exception cref="ArgumentException">A cell's centre is not the centre of a cell of the grid.</exception>
     public static LegRegions From(LegReachSurvey survey)
     {
         var reached = MaydayLegId.AllLegIds.ToDictionary(l => l, l => Grid.FromReachedCells(survey.Legs[l]));
@@ -104,6 +138,12 @@ public sealed class LegRegions
 
         return new LegRegions(grids);
     }
+
+    /// <summary>
+    /// Whether every leg's coverage, hard region and clearance, and so its soft region, are the same as in
+    /// <paramref name="other"/>.
+    /// </summary>
+    public bool HasSameRegionsAs(LegRegions other) => MaydayLegId.AllLegIds.All(l => _grids[l].IsSameAs(other._grids[l]));
 
     /// <summary>
     /// Whether <paramref name="legFramePoint"/> is in the leg's coverage: at least 6 cm beyond the mount, its cell in
@@ -178,6 +218,10 @@ public sealed class LegRegions
         const int SizeXy = MaxXy - MinXy + 1, SizeZ = MaxZ - MinZ + 1;
 
         const int AllNeighbours = (1 << 26) - 1;
+
+        // The grid's box, as the build key names it.
+        public static string Box => string.Create(
+            CultureInfo.InvariantCulture, $"cells x and y {MinXy} to {MaxXy}, z {MinZ} to {MaxZ}");
 
         // Per cell, one bit per neighbour offset: whether the reach covers the cell's points toward that neighbour,
         // zero for a cell the filters reject. The cells in the leg's share; the hard region; each hard cell's
@@ -269,7 +313,13 @@ public sealed class LegRegions
         {
             var toward = new int[SizeXy * SizeXy * SizeZ];
             foreach (var reachedCell in cells)
-                toward[IndexOf(CellOf(reachedCell.Centre))] = reachedCell.TowardNeighbours;
+            {
+                var cell = CellOf(reachedCell.Centre);
+                if (!InBox(cell) || CentreOf(cell) != reachedCell.Centre)
+                    throw new ArgumentException($"Not the centre of a cell of the grid: {reachedCell.Centre}.");
+
+                toward[IndexOf(cell)] = reachedCell.TowardNeighbours;
+            }
 
             return new Grid(toward, [.. toward.Select(r => r != 0)], [], []);
         }
@@ -346,6 +396,12 @@ public sealed class LegRegions
 
             return new Grid(_reached, _coverage, hard, clearance);
         }
+
+        public bool IsSameAs(Grid other) =>
+            _reached.SequenceEqual(other._reached)
+            && _coverage.SequenceEqual(other._coverage)
+            && _hard.SequenceEqual(other._hard)
+            && _clearanceMeters.SequenceEqual(other._clearanceMeters);
 
         bool Reaches(Xyz point)
         {
