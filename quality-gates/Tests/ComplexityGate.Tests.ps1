@@ -77,4 +77,22 @@ Describe 'complexity-gate.ps1' {
         $result.Output | Should -Match 'Build failed'
         $result.Output | Should -Match 'CS0029'
     }
+
+    It 'GivenDotnetWritesANoticeToStderr_WhenTheBuildPasses_ThenExitsZero' {
+        # Given: when several builds start at once, dotnet says on stderr that it falls back to an in-process build; a
+        # fake dotnet first on the PATH does that and passes
+        $project = New-FixtureProject -Ifs 1
+        $bin = Join-Path $TestDrive "bin-$([guid]::NewGuid().ToString('N'))"
+        New-Item -ItemType Directory -Path $bin | Out-Null
+        Set-Content -Path (Join-Path $bin 'dotnet.cmd') -Value '@echo MSBuild server unavailable: could not connect to the server within the timeout window. Falling back to an in-process build. 1>&2', '@exit /b 0'
+        $path = $env:PATH
+        $env:PATH = "$bin;$path"
+
+        # When
+        try { $result = Invoke-Gate $project }
+        finally { $env:PATH = $path }
+
+        # Then: the exit code decides, not a line on stderr
+        $result.ExitCode | Should -Be 0
+    }
 }
