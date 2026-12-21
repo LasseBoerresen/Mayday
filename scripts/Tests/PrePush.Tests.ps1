@@ -1,22 +1,29 @@
 #Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '5.0.0' }
 # Tests for scripts/pre-push.ps1.
 #
-# Each test gets a scratch git repository with a master branch and a feature branch, and runs the hook in a child
-# PowerShell with a fake gate that records its arguments. Names follow the repo's Given/When/Then convention.
+# Each test gets a copy of a scratch git repository with a master branch and a feature branch, and runs the hook with
+# a fake gate that records its arguments, in this session (ScriptTestSupport.ps1); two run it in a child PowerShell, as
+# git does. Names follow the repo's Given/When/Then convention.
 
 BeforeAll {
     $script:PrePush = Join-Path $PSScriptRoot '..\pre-push.ps1' | Resolve-Path | Select-Object -ExpandProperty Path
+    . (Join-Path $PSScriptRoot 'ScriptTestSupport.ps1')
 
-    function Invoke-PrePush([string[]] $RefLines) {
+    # Runs the hook on the given pushed refs: in this session, or with -InProcess in a child powershell.
+    function Invoke-PrePush([string[]] $RefLines, [switch] $InProcess) {
         $refs = ($RefLines | ForEach-Object { "'$_'" }) -join ', '
         $wrapper = Join-Path $TestDrive "wrapper-$([guid]::NewGuid().ToString('N')).ps1"
         Set-Content -Path $wrapper -Value @"
 & '$script:PrePush' -RepoRoot '$script:Repo' -Upstream master -GateScript '$script:FakeGate' -RefLines @($refs)
 exit `$LASTEXITCODE
 "@
-        $ErrorActionPreference = 'Continue'
-        $output = & powershell -NoProfile -ExecutionPolicy Bypass -File $wrapper 2>&1 | ForEach-Object { "$_" } | Out-String
-        [pscustomobject]@{ ExitCode = $LASTEXITCODE; Output = $output; GateRan = (Test-Path $script:GateLog) }
+        if ($InProcess) {
+            $ErrorActionPreference = 'Continue'
+            $output = & powershell -NoProfile -ExecutionPolicy Bypass -File $wrapper 2>&1 | ForEach-Object { "$_" } | Out-String
+            $result = [pscustomobject]@{ ExitCode = $LASTEXITCODE; Output = $output }
+        }
+        else { $result = Invoke-InSession $wrapper }
+        $result | Add-Member -PassThru -NotePropertyName GateRan -NotePropertyValue (Test-Path $script:GateLog)
     }
 
     # git warns on stderr, about line endings for one; run inside the gate with redirected streams, that line would be
@@ -37,17 +44,23 @@ exit `$LASTEXITCODE
 }
 
 Describe 'pre-push.ps1' {
-    BeforeEach {
-        $script:Repo = Join-Path $TestDrive "repo-$([guid]::NewGuid().ToString('N'))"
-        $script:GateLog = Join-Path $TestDrive "gate-$([guid]::NewGuid().ToString('N')).txt"
-        $script:FakeGate = Join-Path $TestDrive "fake-gate-$([guid]::NewGuid().ToString('N')).ps1"
-        Set-Content -Path $script:FakeGate -Value "Add-Content -Path '$script:GateLog' -Value (`$args -join ' '); exit 0"
+    BeforeAll {
+        # Built once; each test works on a copy.
+        $script:Repo = Join-Path $TestDrive 'fixture'
         New-Item -ItemType Directory -Path $script:Repo | Out-Null
         git -C $script:Repo init -q -b master
         git -C $script:Repo config user.email 'test@example.com'
         git -C $script:Repo config user.name 'Test'
         New-Commit 'Code.cs' | Out-Null
         git -C $script:Repo checkout -q -b feature
+        $script:Fixture = $script:Repo
+    }
+
+    BeforeEach {
+        $script:Repo = Copy-Fixture $script:Fixture (Join-Path $TestDrive "repo-$([guid]::NewGuid().ToString('N'))")
+        $script:GateLog = Join-Path $TestDrive "gate-$([guid]::NewGuid().ToString('N')).txt"
+        $script:FakeGate = Join-Path $TestDrive "fake-gate-$([guid]::NewGuid().ToString('N')).ps1"
+        Set-Content -Path $script:FakeGate -Value "Add-Content -Path '$script:GateLog' -Value (`$args -join ' '); exit 0"
     }
 
     It 'GivenNewBranchChangingOnlyDocumentation_WhenPushed_ThenPassesWithoutRunningTheGate' {
@@ -144,8 +157,8 @@ Describe 'pre-push.ps1' {
         Set-Content -Path $script:FakeGate -Value 'exit 3'
         $sha = New-Commit 'Code.cs' 'changed'
 
-        # When
-        $result = Invoke-PrePush (Get-RefLine $sha)
+        # When: in its own process, as git runs it
+        $result = Invoke-PrePush (Get-RefLine $sha) -InProcess
 
         # Then
         $result.ExitCode | Should -Be 3

@@ -1,13 +1,15 @@
 #Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '5.0.0' }
 # Tests for scripts/coverage-stability.ps1.
 #
-# The script runs in a child PowerShell, because it calls `exit`, against a scratch git repository. Its build is
-# replaced by a command that logs, and its test runs by a fake that logs each call and writes a TRX file and a coverlet
-# report as a scenario says for that run: which lines of Generic/Text.cs it covered and whether the cadence test
-# passed. Names follow the repo's Given/When/Then convention.
+# The script runs through a wrapper script against a scratch git repository, in this session (ScriptTestSupport.ps1);
+# one test runs it in a child PowerShell, as the owner runs it. Its build is replaced by a command that logs, and its
+# test runs by a fake that logs each call and writes a TRX file and a coverlet report as a scenario says for that run:
+# which lines of Generic/Text.cs it covered and whether the cadence test passed. Names follow the repo's
+# Given/When/Then convention.
 
 BeforeAll {
     $script:Script = Join-Path $PSScriptRoot '..\coverage-stability.ps1' | Resolve-Path | Select-Object -ExpandProperty Path
+    . (Join-Path $PSScriptRoot 'ScriptTestSupport.ps1')
     $script:Cadence = 'RobotDomainTests.Unit.Time.PeriodicSchedulerCadenceTests.GivenTheRealClockAnd20MsPeriod_When100PeriodsRun_ThenMeanIsWithin1PercentAnd99PercentAreWithin1Ms'
 
     $script:FakeRun = Join-Path $TestDrive 'fake-run.ps1'
@@ -45,9 +47,7 @@ Set-Content -Path $ResultsFile -Value ('<TestRun xmlns="http://microsoft.com/sch
     -TestRunCommand { param(`$p, `$c, `$f, `$r, `$cov) & '$script:FakeRun' `$p `$c `$f `$r `$cov '$scenarioFile' '$script:Log' '$script:Repo' }
 exit `$LASTEXITCODE
 "@
-        $ErrorActionPreference = 'Continue'
-        $output = '' | & powershell -NoProfile -ExecutionPolicy Bypass -File $wrapper 2>&1 | ForEach-Object { "$_" } | Out-String
-        [pscustomobject]@{ ExitCode = $LASTEXITCODE; Output = $output }
+        Invoke-InSession $wrapper
     }
 
     function Get-Steps { @(Get-Content $script:Log) }

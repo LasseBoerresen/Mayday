@@ -1,20 +1,24 @@
 #Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '5.0.0' }
 # Tests for scripts/review-pr.ps1 (ADR 0010, ADR 0014, ADR 0015).
 #
-# Each review test gets a scratch git repository with one commit and runs the script in a child PowerShell, because
-# the scripts call `exit`. gh and claude are replaced with commands that append to a log, so nothing reaches GitHub
-# or a model. Names follow the repo's Given/When/Then convention.
+# Each review test gets a copy of a scratch git repository with one commit and runs the script through a wrapper
+# script, in this session (ScriptTestSupport.ps1); one runs it in a child PowerShell, as the authoring session does.
+# gh and claude are replaced with commands that append to a log, so nothing reaches GitHub or a model. Names follow
+# the repo's Given/When/Then convention.
 
 BeforeAll {
     $script:ReviewPr = Join-Path $PSScriptRoot '..\review-pr.ps1' | Resolve-Path | Select-Object -ExpandProperty Path
     $script:RepoRoot = Join-Path $PSScriptRoot '..\..' | Resolve-Path | Select-Object -ExpandProperty Path
+    . (Join-Path $PSScriptRoot 'ScriptTestSupport.ps1')
 
-    # Runs powershell on a wrapper script and returns its exit code and combined output.
-    function Invoke-Wrapper([string] $Body, [string] $InputText = '') {
+    # Runs a wrapper script and returns its exit code and combined output: in this session, or with -InProcess in a
+    # child powershell.
+    function Invoke-Wrapper([string] $Body, [switch] $InProcess) {
         $wrapper = Join-Path $TestDrive "wrapper-$([guid]::NewGuid().ToString('N')).ps1"
         Set-Content -Path $wrapper -Value $Body
+        if (-not $InProcess) { return Invoke-InSession $wrapper }
         $ErrorActionPreference = 'Continue'
-        $output = $InputText | & powershell -NoProfile -ExecutionPolicy Bypass -File $wrapper 2>&1 | ForEach-Object { "$_" } | Out-String
+        $output = '' | & powershell -NoProfile -ExecutionPolicy Bypass -File $wrapper 2>&1 | ForEach-Object { "$_" } | Out-String
         [pscustomobject]@{ ExitCode = $LASTEXITCODE; Output = $output }
     }
 
@@ -23,7 +27,8 @@ BeforeAll {
     function Invoke-ReviewPr(
         [string] $PullRequest = '[pscustomobject]@{ number = 7; headRefOid = ''SHA''; baseRefName = ''master''; isDraft = $false; state = ''OPEN'' }',
         [string] $Review = 'param($Prompt, $Directory) Add-Content -Path ''LOG'' -Value "review $(git -C $Directory rev-parse HEAD) reviewer=$env:MAYDAY_CLAUDE_REVIEWER"; Add-Content -Path ''LOG'' -Value "dir $Directory"; Set-Content -Path ''LOG.prompt'' -Value $Prompt; ''Looks fine.''',
-        [switch] $Force) {
+        [switch] $Force,
+        [switch] $InProcess) {
         $forceArg = if ($Force) { '-Force' } else { '' }
         $body = @"
 & '$script:ReviewPr' -RepoRoot '$script:Repo' $forceArg ``
@@ -32,27 +37,33 @@ BeforeAll {
     -PostComment { param(`$Number, `$BodyFile) Add-Content -Path 'LOG' -Value "post `$Number `$(Get-Content `$BodyFile -Raw)" }
 exit `$LASTEXITCODE
 "@.Replace('LOG', $script:Log).Replace('SHA', $script:Sha)
-        Invoke-Wrapper $body
+        Invoke-Wrapper $body -InProcess:$InProcess
     }
 
     function Get-Log { if (Test-Path $script:Log) { @(Get-Content $script:Log) } else { @() } }
 }
 
 Describe 'review-pr.ps1' {
+    BeforeAll {
+        # Built once; each test works on a copy.
+        $script:Fixture = Join-Path $TestDrive 'fixture'
+        New-Item -ItemType Directory -Path $script:Fixture | Out-Null
+        git -C $script:Fixture init -q
+        Set-Content -Path (Join-Path $script:Fixture 'Code.cs') -Value 'class A {}'
+        git -C $script:Fixture add . 2>$null
+        git -C $script:Fixture -c user.name=t -c user.email=t@t commit -q -m init
+        $script:FixtureSha = (git -C $script:Fixture rev-parse HEAD).Trim()
+    }
+
     BeforeEach {
-        $script:Repo = Join-Path $TestDrive "repo-$([guid]::NewGuid().ToString('N'))"
+        $script:Repo = Copy-Fixture $script:Fixture (Join-Path $TestDrive "repo-$([guid]::NewGuid().ToString('N'))")
         $script:Log = Join-Path $TestDrive "log-$([guid]::NewGuid().ToString('N')).txt"
-        New-Item -ItemType Directory -Path $script:Repo | Out-Null
-        git -C $script:Repo init -q
-        Set-Content -Path (Join-Path $script:Repo 'Code.cs') -Value 'class A {}'
-        git -C $script:Repo add . 2>$null
-        git -C $script:Repo -c user.name=t -c user.email=t@t commit -q -m init
-        $script:Sha = (git -C $script:Repo rev-parse HEAD).Trim()
+        $script:Sha = $script:FixtureSha
     }
 
     It 'GivenOpenPullRequest_WhenRun_ThenReviewsItsHeadAndPostsTheReview' {
-        # When
-        $result = Invoke-ReviewPr
+        # When: in its own process, as the authoring session runs it
+        $result = Invoke-ReviewPr -InProcess
 
         # Then
         $result.ExitCode | Should -Be 0
@@ -83,150 +94,150 @@ Describe 'review-pr.ps1' {
         (git -C $script:Repo worktree list | Measure-Object).Count | Should -Be 1
     }
 
-    It 'GivenOpenPullRequest_WhenRun_ThenPromptNamesThePullRequestAndTheRepositoryRules' {
-        # When
-        Invoke-ReviewPr | Out-Null
+    Context 'the prompt of one review' {
+        BeforeAll {
+            # One review, whose prompt every test here reads.
+            $script:Repo = Copy-Fixture $script:Fixture (Join-Path $TestDrive "repo-$([guid]::NewGuid().ToString('N'))")
+            $script:Log = Join-Path $TestDrive "log-$([guid]::NewGuid().ToString('N')).txt"
+            $script:Sha = $script:FixtureSha
+            Invoke-ReviewPr | Out-Null
+            $script:Prompt = Get-Content "$script:Log.prompt" -Raw
+        }
 
-        # Then
-        $prompt = Get-Content "$script:Log.prompt" -Raw
-        $prompt | Should -Match '#7'
-        $prompt | Should -Match 'CLAUDE\.md'
-        $prompt | Should -Match 'docs/adr'
-    }
+        It 'GivenOpenPullRequest_WhenRun_ThenPromptNamesThePullRequestAndTheRepositoryRules' {
+            # When: the review run in BeforeAll
 
-    It 'GivenOpenPullRequest_WhenRun_ThenPromptTreatsUnfoldedFixupsAsFoldBeforeMergeNotFormatViolations' {
-        # Given: CLAUDE.md asks for review fixes as fixup!/amend! commits, folded only once the review is satisfied
+            # Then
+            $prompt = $script:Prompt
+            $prompt | Should -Match '#7'
+            $prompt | Should -Match 'CLAUDE\.md'
+            $prompt | Should -Match 'docs/adr'
+        }
 
-        # When
-        Invoke-ReviewPr | Out-Null
+        It 'GivenOpenPullRequest_WhenRun_ThenPromptTreatsUnfoldedFixupsAsFoldBeforeMergeNotFormatViolations' {
+            # Given: CLAUDE.md asks for review fixes as fixup!/amend! commits, folded only once the review is satisfied
 
-        # Then
-        $prompt = Get-Content "$script:Log.prompt" -Raw
-        $prompt | Should -Match 'fixup!'
-        $prompt | Should -Match 'amend!'
-        $prompt | Should -Match 'fold'
-    }
+            # When: the review run in BeforeAll
 
-    It 'GivenOpenPullRequest_WhenRun_ThenPromptFlagsBareNumbersOutsideTheUnitsBoundariesAndExceptions' {
-        # Given: CLAUDE.md, Hard rules, Units allows plain numbers only at named boundaries and under two exceptions
+            # Then
+            $prompt = $script:Prompt
+            $prompt | Should -Match 'fixup!'
+            $prompt | Should -Match 'amend!'
+            $prompt | Should -Match 'fold'
+        }
 
-        # When
-        Invoke-ReviewPr | Out-Null
+        It 'GivenOpenPullRequest_WhenRun_ThenPromptFlagsBareNumbersOutsideTheUnitsBoundariesAndExceptions' {
+            # Given: CLAUDE.md, Hard rules, Units allows plain numbers only at named boundaries and under two exceptions
 
-        # Then
-        $prompt = Get-Content "$script:Log.prompt" -Raw
-        $prompt | Should -Match 'bare numbers instead of UnitsNet types'
-        $prompt | Should -Match 'UnitsNet types, outside the boundaries'
-        $prompt | Should -Match 'hot path'
-        $prompt | Should -Match 'quantity UnitsNet lacks'
-    }
+            # When: the review run in BeforeAll
 
-    It 'GivenOpenPullRequest_WhenRun_ThenPromptAsksForLinearReferencesAsTitledLinksLookedUpInLinear' {
-        # When
-        Invoke-ReviewPr | Out-Null
+            # Then
+            $prompt = $script:Prompt
+            $prompt | Should -Match 'bare numbers instead of UnitsNet types'
+            $prompt | Should -Match 'UnitsNet types, outside the boundaries'
+            $prompt | Should -Match 'hot path'
+            $prompt | Should -Match 'quantity UnitsNet lacks'
+        }
 
-        # Then
-        $prompt = Get-Content "$script:Log.prompt" -Raw
-        $prompt | Should -Match 'Linear issue or project'
-        $prompt | Should -Match 'ID and title'
-        $prompt | Should -Match 'look (it|them) up'
-    }
+        It 'GivenOpenPullRequest_WhenRun_ThenPromptAsksForLinearReferencesAsTitledLinksLookedUpInLinear' {
+            # When: the review run in BeforeAll
 
-    It 'GivenOpenPullRequest_WhenRun_ThenPromptAsksForMajorOrMinorFindingsUnderAVerdictLine' {
-        # Given: the authoring session fixes Major findings and stops at a review without any
-        # (docs/designs/may-84-review-loop.md)
+            # Then
+            $prompt = $script:Prompt
+            $prompt | Should -Match 'Linear issue or project'
+            $prompt | Should -Match 'ID and title'
+            $prompt | Should -Match 'look (it|them) up'
+        }
 
-        # When
-        Invoke-ReviewPr | Out-Null
+        It 'GivenOpenPullRequest_WhenRun_ThenPromptAsksForMajorOrMinorFindingsUnderAVerdictLine' {
+            # Given: the authoring session fixes Major findings and stops at a review without any
+            # (docs/designs/may-84-review-loop.md)
 
-        # Then
-        $prompt = Get-Content "$script:Log.prompt" -Raw
-        $prompt | Should -Match 'Major'
-        $prompt | Should -Match 'Minor'
-        $prompt | Should -Match ([regex]::Escape('**Verdict:** <n> Major, <m> Minor'))
-    }
+            # When: the review run in BeforeAll
 
-    It 'GivenOpenPullRequest_WhenRun_ThenPromptChecksEachCommitBodyForVerification' {
-        # Given: CLAUDE.md, Commits, asks every commit body except chore for a Verification field
+            # Then
+            $prompt = $script:Prompt
+            $prompt | Should -Match 'Major'
+            $prompt | Should -Match 'Minor'
+            $prompt | Should -Match ([regex]::Escape('**Verdict:** <n> Major, <m> Minor'))
+        }
 
-        # When
-        Invoke-ReviewPr | Out-Null
+        It 'GivenOpenPullRequest_WhenRun_ThenPromptChecksEachCommitBodyForVerification' {
+            # Given: CLAUDE.md, Commits, asks every commit body except chore for a Verification field
 
-        # Then
-        $prompt = Get-Content "$script:Log.prompt" -Raw
-        $prompt | Should -Match 'Problem/Rationale/Impact/Verification bodies'
-        $prompt | Should -Match 'missing Verification field is Minor'
-        $prompt | Should -Match 'Verification field that names a test that does not exist or does not exercise the change is Major'
-    }
+            # When: the review run in BeforeAll
 
-    It 'GivenOpenPullRequest_WhenRun_ThenPromptChecksTheDescriptionAgainstClaudeMdPullRequests' {
-        # Given: CLAUDE.md, Pull requests, sets the description's risk level and Test changes section (ADR 0015)
+            # Then
+            $prompt = $script:Prompt
+            $prompt | Should -Match 'Problem/Rationale/Impact/Verification bodies'
+            $prompt | Should -Match 'missing Verification field is Minor'
+            $prompt | Should -Match 'Verification field that names a test that does not exist or does not exercise the change is Major'
+        }
 
-        # When
-        Invoke-ReviewPr | Out-Null
+        It 'GivenOpenPullRequest_WhenRun_ThenPromptChecksTheDescriptionAgainstClaudeMdPullRequests' {
+            # Given: CLAUDE.md, Pull requests, sets the description's risk level and Test changes section (ADR 0015)
 
-        # Then
-        $prompt = Get-Content "$script:Log.prompt" -Raw
-        $prompt | Should -Match 'description with gh pr view 7\b'
-        $prompt | Should -Match 'CLAUDE\.md, Pull requests'
-        $prompt | Should -Match 'Major: a test weakened[^\r\n]*without a reason'
-        $prompt | Should -Match 'Major: a test added, changed or weakened that the Test changes section does not list'
-        $prompt | Should -Match 'Major: a risk level lower than[^\r\n]*or no risk level'
-        $prompt | Should -Match 'Major: a Critical PR that also carries changes unrelated'
-        $prompt | Should -Match 'Minor: a risk level higher than[^\r\n]*top block over 5 lines'
-    }
+            # When: the review run in BeforeAll
 
-    It 'GivenOpenPullRequest_WhenRun_ThenPromptAsksForARiskLineAfterTheVerdictLine' {
-        # Given: the review comment shows the reviewer's own risk grade under its Verdict line (ADR 0015)
+            # Then
+            $prompt = $script:Prompt
+            $prompt | Should -Match 'description with gh pr view 7\b'
+            $prompt | Should -Match 'CLAUDE\.md, Pull requests'
+            $prompt | Should -Match 'Major: a test weakened[^\r\n]*without a reason'
+            $prompt | Should -Match 'Major: a test added, changed or weakened that the Test changes section does not list'
+            $prompt | Should -Match 'Major: a risk level lower than[^\r\n]*or no risk level'
+            $prompt | Should -Match 'Major: a Critical PR that also carries changes unrelated'
+            $prompt | Should -Match 'Minor: a risk level higher than[^\r\n]*top block over 5 lines'
+        }
 
-        # When
-        Invoke-ReviewPr | Out-Null
+        It 'GivenOpenPullRequest_WhenRun_ThenPromptAsksForARiskLineAfterTheVerdictLine' {
+            # Given: the review comment shows the reviewer's own risk grade under its Verdict line (ADR 0015)
 
-        # Then
-        $prompt = Get-Content "$script:Log.prompt" -Raw
-        $prompt | Should -Match ([regex]::Escape('**Verdict:** <n> Major, <m> Minor') + '[\s\S]*' + [regex]::Escape('**Risk:** <level> (agrees | understated | overstated | missing)'))
-    }
+            # When: the review run in BeforeAll
 
-    It 'GivenOpenPullRequest_WhenRun_ThenPromptAsksToReadTheVisionFiles' {
-        # Given: three vision files say what every change works toward (ADR 0017)
+            # Then
+            $prompt = $script:Prompt
+            $prompt | Should -Match ([regex]::Escape('**Verdict:** <n> Major, <m> Minor') + '[\s\S]*' + [regex]::Escape('**Risk:** <level> (agrees | understated | overstated | missing)'))
+        }
 
-        # When
-        Invoke-ReviewPr | Out-Null
+        It 'GivenOpenPullRequest_WhenRun_ThenPromptAsksToReadTheVisionFiles' {
+            # Given: three vision files say what every change works toward (ADR 0017)
 
-        # Then
-        $prompt = Get-Content "$script:Log.prompt" -Raw
-        $prompt | Should -Match 'read[^\r\n]*VISION\.md, Mayday/VISION\.md and Ellie/VISION\.md'
-    }
+            # When: the review run in BeforeAll
 
-    It 'GivenOpenPullRequest_WhenRun_ThenPromptGradesCheckableVisionDriftAsMajor' {
-        # Given: only drift a reviewer can check in the diff is Major; a missing Vision line is Minor (ADR 0017)
+            # Then
+            $prompt = $script:Prompt
+            $prompt | Should -Match 'read[^\r\n]*VISION\.md, Mayday/VISION\.md and Ellie/VISION\.md'
+        }
 
-        # When
-        Invoke-ReviewPr | Out-Null
+        It 'GivenOpenPullRequest_WhenRun_ThenPromptGradesCheckableVisionDriftAsMajor' {
+            # Given: only drift a reviewer can check in the diff is Major; a missing Vision line is Minor (ADR 0017)
 
-        # Then
-        $prompt = Get-Content "$script:Log.prompt" -Raw
-        $prompt | Should -Match 'CLAUDE\.md, Vision'
-        $prompt | Should -Match 'Major: a change that contradicts a non-goal or a higher-ranked purpose'
-        $prompt | Should -Match 'Major: a change that bypasses or duplicates a seam'
-        $prompt | Should -Match 'a strategy planned in a vision file or an accepted Linear issue'
-        $prompt | Should -Not -Match 'a README or an accepted Linear issue names'
-        $prompt | Should -Match 'Major: a change that hard-codes a mechanism the vision says will be replaced'
-        $prompt | Should -Match 'Major: a change to a VISION\.md together with any other file'
-        $prompt | Should -Match 'Minor: a missing \*\*Vision:\*\* line'
-        $prompt | Should -Match 'a link that will not resolve on master once the pull request merges'
-        $prompt | Should -Match 'Vision drift:'
-    }
+            # When: the review run in BeforeAll
 
-    It 'GivenOpenPullRequest_WhenRun_ThenPromptExemptsAnAllowedSeamFromTheTooBigMajor' {
-        # Given: the seam rule in CLAUDE.md, Vision, allows a seam the task does not strictly need (ADR 0017)
+            # Then
+            $prompt = $script:Prompt
+            $prompt | Should -Match 'CLAUDE\.md, Vision'
+            $prompt | Should -Match 'Major: a change that contradicts a non-goal or a higher-ranked purpose'
+            $prompt | Should -Match 'Major: a change that bypasses or duplicates a seam'
+            $prompt | Should -Match 'a strategy planned in a vision file or an accepted Linear issue'
+            $prompt | Should -Not -Match 'a README or an accepted Linear issue names'
+            $prompt | Should -Match 'Major: a change that hard-codes a mechanism the vision says will be replaced'
+            $prompt | Should -Match 'Major: a change to a VISION\.md together with any other file'
+            $prompt | Should -Match 'Minor: a missing \*\*Vision:\*\* line'
+            $prompt | Should -Match 'a link that will not resolve on master once the pull request merges'
+            $prompt | Should -Match 'Vision drift:'
+        }
 
-        # When
-        Invoke-ReviewPr | Out-Null
+        It 'GivenOpenPullRequest_WhenRun_ThenPromptExemptsAnAllowedSeamFromTheTooBigMajor' {
+            # Given: the seam rule in CLAUDE.md, Vision, allows a seam the task does not strictly need (ADR 0017)
 
-        # Then
-        $prompt = Get-Content "$script:Log.prompt" -Raw
-        $prompt | Should -Match 'a solution clearly bigger than the issue needs \(a seam the seam rule in CLAUDE\.md, Vision, allows is not\)'
+            # When: the review run in BeforeAll
+
+            # Then
+            $prompt = $script:Prompt
+            $prompt | Should -Match 'a solution clearly bigger than the issue needs \(a seam the seam rule in CLAUDE\.md, Vision, allows is not\)'
+        }
     }
 
     It 'GivenHeadAlreadyReviewed_WhenRunAgain_ThenSkips' {
