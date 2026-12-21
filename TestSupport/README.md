@@ -121,20 +121,32 @@ Only the attributes in this directory call it.
 ### `HumanVerifier`
 
 Asks the person watching the robot a yes/no question, for manual tests whose
-outcome only a person can see.
+outcome only a person can see. The person may follow the `y` or `n` with a
+comment on what they saw, such as `y the rear left leg lagged` or
+`n it tipped over`, which reaches whoever reads the test's result: the agent
+or the owner.
 File: `HumanVerifier.cs`.
 
 | Member | What it does |
 |---|---|
-| Constructor `(prompt)` | Takes the `HumanPrompt` to ask through. |
+| Constructor `(prompt, output)` | Takes the `HumanPrompt` to ask through and the test's `ITestOutputHelper`. |
 | `Tell(message)` | Shows `message` through the prompt without asking anything, for example what the robot is doing. |
-| `Confirms(question)` | Asks `"{question} (y/n)"` until the answer, trimmed and lower-cased, is `y`/`yes` (returns true) or `n`/`no` (returns false). Each repeat is prefixed with `Please answer y or n. `. |
-| `NoAnswerException` | Thrown by `Confirms` when the prompt returns null. Message: `No answer was given to: {question}`. |
+| `Confirm(question, failureMessage)` | Asks `"{question} (y/n, optionally followed by a comment on what you saw)"` until the answer, ignoring case and surrounding spaces, starts with the word `y`/`yes` or `n`/`no`. Any text after that word, less separating punctuation (`,.:;!-`), is the comment. Writes `{question} -> yes.` or `-> no.` to the output, followed by ` The person watching commented: {comment}` when there is one. Returns on yes; on no, fails the test (`Assert.Fail`) with `failureMessage`, followed by the same comment sentence. Each repeat of the question is prefixed with `Please answer y or n, optionally followed by a comment. `. |
+| `NoAnswerException` | Thrown by `Confirm` when the prompt returns null. Message: `No answer was given to: {question}`. |
 
-Used with `ConsoleWindowHumanPrompt(timeout: 10 minutes)` by
+Each manual test class keeps one `ConsoleWindowHumanPrompt(timeout: 10 minutes)`
+in a static field, so its tests share a window, and builds a `HumanVerifier`
+per test from it and the test's `ITestOutputHelper`:
 `MaydayTests.Integration.MaydayLegTests`,
-`MaydayTests.Integration.Domain.MaydayStructureManualTests` and
-`MaydayTests.Integration.Domain.MotionPlanning.LeanManualTests`.
+`MaydayTests.Integration.Domain.MaydayStructureManualTests`,
+`MaydayTests.Integration.Domain.MotionPlanning.LeanManualTests`,
+`MaydayTests.Integration.Domain.MotionPlanning.WalkingManualTests` and
+`MaydayTests.Integration.Behaviors.SwayBehaviorManualTests`.
+
+A failure shows the comment in its message. The comments of passed questions
+are in the test's output, which `dotnet test` prints only at a detailed
+console verbosity: run manual tests with
+`--logger "console;verbosity=detailed"` to read them.
 
 ### `HumanPrompt`
 
@@ -263,7 +275,8 @@ method in its own process, and fails on any skipped test outside `Tier=Manual`
 ([ADR 0011](../docs/adr/0011-pre-push-gate-drives-the-robot.md)).
 
 Manual tests (`[ManualRobotFact]`, trait `Tier=Manual`) drive the real robot
-and ask the person watching a yes/no question through `HumanVerifier`. See
+and ask the person watching a yes/no question through `HumanVerifier`; the
+person may add a comment after the yes or no. See
 [ADR 0009](../docs/adr/0009-manual-robot-tests-confirmed-by-a-human.md).
 
 A test known to fail is marked `[Quarantine("reason")]`, on the method or the
@@ -300,8 +313,11 @@ gate fails while a quarantined test passes.
   `TestConfiguration`. Every test project therefore reads the same secrets file.
 - References only `Generic` and `RobotDomain`: no robot project, so a helper
   that needs Mayday or Ellie types belongs in that robot's test project.
-- `HumanVerifier.Confirms` returns only for a clear yes or no; it asks again for
-  anything else, so it can ask several times.
+- `HumanVerifier.Confirm` settles only on a clear yes or no as the answer's
+  first word; it asks again for anything else, so it can ask several times. A
+  word that merely starts with `y` or `n`, such as `yellow`, is not an answer.
+  An answer that begins with the word `no`, such as `no idea`, is a no with a
+  comment; `not sure` is asked again.
 - Physical tests keep `FailFastFatalErrorHandler`; `RecordingFatalErrorHandler`
   is for hardware-free tests only.
 - `TestTerminal` uses an unsynchronized `Queue<string>`.
@@ -321,8 +337,9 @@ gate fails while a quarantined test passes.
   test process, closes the window and deletes the directory.
 - `TestTerminal` writes to the console.
 - `TestObjectFactory`, `TestId` and `EchoJointDriver`: none.
-- `HumanVerifier` and `RecordingFatalErrorHandler`: none beyond their prompt
-  and their own list.
+- `HumanVerifier`: none beyond its prompt and writing each question, verdict
+  and comment to the test's output.
+- `RecordingFatalErrorHandler`: none beyond its own list.
 
 ## Verification
 

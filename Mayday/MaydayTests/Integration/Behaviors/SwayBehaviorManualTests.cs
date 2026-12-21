@@ -10,6 +10,7 @@ using MaydayTests.Integration.Domain.MotionPlanning.Base;
 using RobotDomain.Time;
 using TestSupport;
 using Xunit;
+using Xunit.Abstractions;
 using MaydayTestObjectMother = MaydayTests.Integration.Domain.Base.TestObjectMother;
 
 namespace MaydayTests.Integration.Behaviors;
@@ -22,7 +23,7 @@ namespace MaydayTests.Integration.Behaviors;
 /// echo.
 /// </summary>
 [TestSubject(typeof(SwayBehaviorController))]
-public class SwayBehaviorManualTests
+public class SwayBehaviorManualTests(ITestOutputHelper output)
 {
     static readonly TimeProvider TimeProvider = TimeProvider.System;
     static readonly TimeSpan MoveDuration = TimeSpan.FromSeconds(2);
@@ -30,7 +31,9 @@ public class SwayBehaviorManualTests
     // The controller renews its goal every 0.25 s; stopping waits for its current wait to end.
     static readonly TimeSpan SwayStopTimeout = TimeSpan.FromSeconds(5);
     static readonly TimeSpan TrackingStopTime = TimeSpan.FromSeconds(1);
-    static readonly HumanVerifier Human = new(new ConsoleWindowHumanPrompt(timeout: TimeSpan.FromMinutes(10)));
+    // One window for every test in the class; each test's verifier writes the answers to that test's output.
+    static readonly ConsoleWindowHumanPrompt Prompt = new(timeout: TimeSpan.FromMinutes(10));
+    readonly HumanVerifier _human = new(Prompt, output);
 
     [Fact]
     public void GivenMeasuredBudget_WhenSettingTwoHundredSwayTargetsOnEcho_ThenEveryGoalIsKeptAndCovered()
@@ -90,29 +93,29 @@ public class SwayBehaviorManualTests
         // before the joints are released.
         try
         {
-            Assert.True(
-                Human.Confirms("Is Mayday sitting, with at least 30 cm of clear space around it?"),
+            _human.Confirm(
+                "Is Mayday sitting, with at least 30 cm of clear space around it?",
                 "Precondition: Mayday was not sitting with clear space around it.");
 
             // When
             // The controller stands up, then sways toward a new target every 5 s until stopped. Stopping keeps the
             // planner ticking, so it can lower the body when the robot sits down.
-            Human.Tell($"Standing up, then swaying, for {SwayDuration.TotalSeconds:0} s in all.");
+            _human.Tell($"Standing up, then swaying, for {SwayDuration.TotalSeconds:0} s in all.");
             swaying = Task.Run(controller.Start);
             Thread.Sleep(SwayDuration);
             controller.StopAsync(CancellationToken.None).Wait(SwayStopTimeout);
             swaying.Wait(SwayStopTimeout);
-            Human.Tell("Done. Sitting down.");
+            _human.Tell("Done. Sitting down.");
 
             // Then
-            Assert.True(
-                Human.Confirms("Did the body keep moving, shifting up to about 0.016 m and tilting and turning up to about 0.025 rev, in changing directions?"),
+            _human.Confirm(
+                "Did the body keep moving, shifting up to about 0.016 m and tilting and turning up to about 0.025 rev, in changing directions?",
                 "The person watching did not see the body shift, tilt and turn.");
-            Assert.True(
-                Human.Confirms("Did each leg step about once every 5 s, never two neighbours at once, while the stance widened by up to about 0.01 m and narrowed by up to about 0.005 m?"),
+            _human.Confirm(
+                "Did each leg step about once every 5 s, never two neighbours at once, while the stance widened by up to about 0.01 m and narrowed by up to about 0.005 m?",
                 "The person watching did not see the legs step while the stance changed.");
-            Assert.True(
-                Human.Confirms("Did it stay where it stood up, its feet stepping around their spots and its body never more than about 0.05 m or 0.05 rev from where it started, never walking off to one side?"),
+            _human.Confirm(
+                "Did it stay where it stood up, its feet stepping around their spots and its body never more than about 0.05 m or 0.05 rev from where it started, never walking off to one side?",
                 "The person watching did not see the robot stay where it stood up.");
         }
         finally

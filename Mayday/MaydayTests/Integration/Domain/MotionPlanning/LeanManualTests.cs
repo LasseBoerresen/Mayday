@@ -11,6 +11,7 @@ using RobotDomain.Time;
 using TestSupport;
 using UnitsNet;
 using Xunit;
+using Xunit.Abstractions;
 using MaydayTestObjectMother = MaydayTests.Integration.Domain.Base.TestObjectMother;
 
 namespace MaydayTests.Integration.Domain.MotionPlanning;
@@ -22,14 +23,16 @@ namespace MaydayTests.Integration.Domain.MotionPlanning;
 /// footprint.
 /// </summary>
 [TestSubject(typeof(TrackingMaydayMotionPlanner))]
-public class LeanManualTests
+public class LeanManualTests(ITestOutputHelper output)
 {
     static readonly TimeProvider TimeProvider = TimeProvider.System;
     // Each rotation step takes a third of the 2 s move and 1 s settle of the other manual tests.
     static readonly TimeSpan StepMoveDuration = TimeSpan.FromSeconds(2) / 3;
     static readonly TimeSpan StepSettleTime = TimeSpan.FromSeconds(1) / 3;
     static readonly TimeSpan TrackingStopTime = TimeSpan.FromSeconds(1);
-    static readonly HumanVerifier Human = new(new ConsoleWindowHumanPrompt(timeout: TimeSpan.FromMinutes(10)));
+    // One window for every test in the class; each test's verifier writes the answers to that test's output.
+    static readonly ConsoleWindowHumanPrompt Prompt = new(timeout: TimeSpan.FromMinutes(10));
+    readonly HumanVerifier _human = new(Prompt, output);
 
     static readonly Angle Step = Angle.FromRevolutions(0.01);
     // Within the measured budget (R0 = 0.025 rev), so the planner never clamps a step; the echo twin checks it.
@@ -128,7 +131,7 @@ public class LeanManualTests
             positiveQuestion: $"Did the body turn left (anticlockwise seen from above), up to about {TargetRotationText}?",
             negativeQuestion: $"Did the body turn right (clockwise seen from above), up to about {TargetRotationText}?");
 
-    static void StepTheLeanOnTheRobot(Vector3 axis, string motion, string positiveQuestion, string negativeQuestion)
+    void StepTheLeanOnTheRobot(Vector3 axis, string motion, string positiveQuestion, string negativeQuestion)
     {
         // Given
         using CancellationTokenSource jointsCts = new();
@@ -150,12 +153,12 @@ public class LeanManualTests
         {
             // As sway stands up: every foot through the air over its footprint, then the planner raises the body over
             // feet that stay put. It returns once the body stands, so no step is sent before the planner ticks.
-            Human.Tell("Standing up. The planner first works out where each leg can reach, about 12 s.");
+            _human.Tell("Standing up. The planner first works out where each leg can reach, about 12 s.");
             planner.Start(trackingCts.Token);
             standUpSitDown.StandUp(trackingCts.Token);
 
-            Assert.True(
-                Human.Confirms("Is Mayday standing still on all six feet, body level, about 0.12 m above the floor?"),
+            _human.Confirm(
+                "Is Mayday standing still on all six feet, body level, about 0.12 m above the floor?",
                 "Precondition: Mayday did not stand still and level.");
 
             foreach (var (sign, question) in new[] { (1, positiveQuestion), (-1, negativeQuestion) })
@@ -164,16 +167,16 @@ public class LeanManualTests
                 foreach (var angle in StepsInDirection(TargetRotation, sign))
                 {
                     // The window stays open while the robot moves and shows where it is.
-                    Human.Tell($"{motion} to {angle.Revolutions:+0.00;-0.00;0.00} rev.");
+                    _human.Tell($"{motion} to {angle.Revolutions:+0.00;-0.00;0.00} rev.");
                     planner.Goal = TimeProvider.ScheduleIn(StandingStillRotated(axis, angle), StepMoveDuration);
                     Thread.Sleep(StepMoveDuration + StepSettleTime);
                 }
 
                 // Then
-                Assert.True(Human.Confirms(question), $"The person watching did not see: {question}");
+                _human.Confirm(question, $"The person watching did not see: {question}");
             }
 
-            Human.Tell("Done. Sitting down.");
+            _human.Tell("Done. Sitting down.");
         }
         finally
         {

@@ -12,19 +12,23 @@ instead of a real one.
 
 ### `HumanVerifierTests`
 
-Checks how `HumanVerifier.Confirms` turns typed answers into yes or no.
-File: `HumanVerifierTests.cs`.
+Checks how `HumanVerifier.Confirm` turns typed answers into a pass or a
+failure with the person's comment. File: `HumanVerifierTests.cs`.
 
 | Test | What it checks |
 |---|---|
-| `GivenAnswers_WhenConfirms_ThenReturnsTheFirstClearAnswer` | Theory over `AnswerCases`: `y` and ` YES ` confirm, `n` and `No` deny, each after one question; `maybe`, then an empty answer, then `y` confirms after three questions. |
-| `GivenQuestion_WhenConfirms_ThenAsksItWithTheAllowedAnswers` | The single question asked contains the caller's question and `y/n`. |
-| `GivenHumanGivesNoAnswer_WhenConfirms_ThenThrows` | A null answer throws `HumanVerifier.NoAnswerException`. |
+| `GivenAnswers_WhenConfirm_ThenPassesOnYesAndWritesTheFirstClearAnswerWithItsComment` | Theory over `AnswerCases`: `y`, ` YES ` and `y legs moved but the rear left lagged` pass, `n`, `No` and `No, it tipped over ` fail, each after one question; `maybe`, an empty answer, then `yellow`, then `y` passes after four questions. Each writes one output line with the verdict and, when given, the comment. |
+| `GivenNoWithAComment_WhenConfirm_ThenFailsWithTheFailureMessageAndTheComment` | `n it tipped over` fails with the caller's failure message followed by ` The person watching commented: it tipped over`. |
+| `GivenPlainNo_WhenConfirm_ThenFailsWithTheFailureMessageAlone` | `n` fails with the caller's failure message only. |
+| `GivenQuestion_WhenConfirm_ThenAsksItWithTheAllowedAnswersAndInvitesAComment` | The single question asked contains the caller's question, `y/n` and `comment`. |
+| `GivenUnclearAnswer_WhenConfirm_ThenAsksAgainSayingACommentMayFollow` | The repeated question starts with `Please answer y or n, optionally followed by a comment. `. |
+| `GivenHumanGivesNoAnswer_WhenConfirm_ThenThrows` | A null answer throws `HumanVerifier.NoAnswerException`. |
 | `GivenMessage_WhenTell_ThenShowsItWithoutAsking` | `Tell` passes the message to the prompt and asks nothing. |
 
 `ScriptedHumanPrompt`, nested in the test class, is the `HumanPrompt` double:
 it records each question in `Questions` and each message in `Messages`, and
-returns the next scripted answer.
+returns the next scripted answer. `RecordingTestOutput`, also nested, is the
+`ITestOutputHelper` double: it records each written line in `Lines`.
 
 ### `ConsoleWindowHumanPromptTests`
 

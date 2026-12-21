@@ -18,17 +18,20 @@ namespace MaydayTests.Integration;
 public class MaydayLegTests
 {
     readonly ITestOutputHelper _testOutputHelper;
+    readonly HumanVerifier _human;
 
     public MaydayLegTests(ITestOutputHelper testOutputHelper)
     {
         _testOutputHelper = testOutputHelper;
+        _human = new HumanVerifier(Prompt, testOutputHelper);
     }
 
     static readonly CancellationTokenSource cts = new();
     
     static readonly TimeProvider TimeProvider = TimeProvider.System;
 
-    static readonly HumanVerifier Human = new(new ConsoleWindowHumanPrompt(timeout: TimeSpan.FromMinutes(10)));
+    // One window for every test in the class; each test's verifier writes the answers to that test's output.
+    static readonly ConsoleWindowHumanPrompt Prompt = new(timeout: TimeSpan.FromMinutes(10));
 
     // Physical tests drive a real robot, so they keep the production fail-fast behavior.
     static readonly FatalErrorHandler FatalErrorHandler = new FailFastFatalErrorHandler();
@@ -111,8 +114,8 @@ public class MaydayLegTests
         }
 
         // Then
-        Assert.True(
-            Human.Confirms("Did all six leg tips move straight down about 40 cm and then straight back up, without jerks?"),
+        _human.Confirm(
+            "Did all six leg tips move straight down about 40 cm and then straight back up, without jerks?",
             "The person watching saw a leg tip that did not move straight down and up.");
     }
 }

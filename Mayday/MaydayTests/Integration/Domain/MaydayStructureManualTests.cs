@@ -6,6 +6,7 @@ using RobotDomain.Time;
 using TestSupport;
 using UnitsNet;
 using Xunit;
+using Xunit.Abstractions;
 using Length = UnitsNet.Length;
 using MaydayTestObjectMother = MaydayTests.Integration.Domain.Base.TestObjectMother;
 
@@ -14,12 +15,14 @@ namespace MaydayTests.Integration.Domain;
 /// <summary>
 /// Moves the real Mayday and asks the person watching whether it moved as expected.
 /// </summary>
-public class MaydayStructureManualTests
+public class MaydayStructureManualTests(ITestOutputHelper output)
 {
     static readonly TimeProvider TimeProvider = TimeProvider.System;
     static readonly TimeSpan MoveDuration = TimeSpan.FromSeconds(2);
     static readonly TimeSpan SettleTime = TimeSpan.FromSeconds(1);
-    static readonly HumanVerifier Human = new(new ConsoleWindowHumanPrompt(timeout: TimeSpan.FromMinutes(10)));
+    // One window for every test in the class; each test's verifier writes the answers to that test's output.
+    static readonly ConsoleWindowHumanPrompt Prompt = new(timeout: TimeSpan.FromMinutes(10));
+    readonly HumanVerifier _human = new(Prompt, output);
 
     [ManualRobotFact]
     public void GivenSittingTallRobot_WhenMoveAllTipsForward5cm_ThenAllTipsMoveForward()
@@ -41,8 +44,8 @@ public class MaydayStructureManualTests
             MoveAndSettle(() => structure.SetPostureForAllLegs(
                 TimeProvider.ScheduleIn(MaydayLegPosture.SittingTall, MoveDuration)));
 
-            Assert.True(
-                Human.Confirms("Is Mayday sitting tall, with all six legs pointing straight out from the body?"),
+            _human.Confirm(
+                "Is Mayday sitting tall, with all six legs pointing straight out from the body?",
                 "Precondition: Mayday did not sit tall with straight legs.");
 
             // When
@@ -51,8 +54,8 @@ public class MaydayStructureManualTests
             MoveAndSettle(() => structure.MoveTipsBy(TimeProvider.ScheduleIn(forward5Cm, MoveDuration)));
 
             // Then
-            Assert.True(
-                Human.Confirms("Did all six leg tips move about 5 cm forward, towards Mayday's front?"),
+            _human.Confirm(
+                "Did all six leg tips move about 5 cm forward, towards Mayday's front?",
                 "The person watching saw a leg tip that did not move forward.");
         }
         finally
