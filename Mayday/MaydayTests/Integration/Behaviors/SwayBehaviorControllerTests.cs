@@ -7,7 +7,6 @@ using Mayday.Domain.MotionPlanning;
 using MaydayTests.Integration.Domain.MotionPlanning.Base;
 using Moq;
 using RobotDomain.Geometry;
-using RobotDomain.Motion;
 using RobotDomain.Structures;
 using RobotDomain.Time;
 using TestSupport;
@@ -18,8 +17,6 @@ using MaydayTestObjectMother = MaydayTests.Integration.Domain.Base.TestObjectMot
 
 namespace MaydayTests.Integration.Behaviors;
 
-// Its renewal test times the goals on the real clock, so it runs without parallel tests (WallClockCollection).
-[Collection(nameof(WallClockCollection))]
 [TestSubject(typeof(SwayBehaviorController))]
 public class SwayBehaviorControllerTests
 {
@@ -199,8 +196,8 @@ public class SwayBehaviorControllerTests
         // Given
         // The planner zeroes a twist that is not renewed within its goal timeout of 0.5 s.
         using CancellationTokenSource cts = new();
-        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
-        List<(TimeSpan SetAt, Option<Timed<Motion>> Goal)> sets = [];
+        SimulatedClock clock = new();
+        List<(DateTimeOffset SetAt, Option<Timed<Motion>> Goal)> sets = [];
         var planner = new Mock<MaydayMotionPlanner>();
         // Already at the standing lean with every foot home, so the stand-up ends once its feet hover over their
         // footprints.
@@ -213,25 +210,41 @@ public class SwayBehaviorControllerTests
             .Callback<Option<Timed<Motion>>>(g =>
             {
                 lock (sets)
-                    sets.Add((stopwatch.Elapsed, g));
+                    sets.Add((clock.GetUtcNow(), g));
             });
         var controller = new SwayBehaviorController(
             planner.Object,
             Mock.Of<MaydayDirectMotionCommander>(),
             cts.Token,
-            TimeProvider.System,
+            clock,
             new RecordingFatalErrorHandler());
         var startTask = Task.Run(controller.Start);
 
         // When
-        await WaitUntil(
-            () =>
-            {
-                lock (sets)
-                    return sets.Count >= 10;
-            },
-            StandUpMaxWait);
+        // The stand-up runs through at once; then the clock stands still until the test runs it, one renewal at a time.
+        // A sway that renewed its goal later than that would never set the next one.
+        int SetsSoFar()
+        {
+            lock (sets)
+                return sets.Count;
+        }
+
+        bool SwayHasSetAGoal()
+        {
+            lock (sets)
+                return sets.Any(s => s.Goal.Exists(g => !IsStandUpGoal(g.Target)));
+        }
+
+        await WaitUntil(SwayHasSetAGoal, StandUpMaxWait);
+        for (var renewal = 0; renewal < 10; renewal++)
+        {
+            var before = SetsSoFar();
+            clock.RunFor(SwayGoals.RenewalInterval);
+            await WaitUntil(() => SetsSoFar() > before);
+        }
+
         await cts.CancelAsync();
+        clock.RunFor(SwayGoals.RenewalInterval);
         await startTask.WaitAsync(MaxWait);
 
         // Then
@@ -300,22 +313,6 @@ public class SwayBehaviorControllerTests
         Assert.True(deadline.IsCancellationRequested);
     }
 
-    // The planner, ticked by the simulated clock from when it is started, instead of by its own loop.
-    sealed class PlannerTickedByTheClock(TrackingMaydayMotionPlanner planner, SimulatedClock clock) : MaydayMotionPlanner
-    {
-        public void Start(CancellationToken ct) => clock.Ticked += planner.TickOnce;
-
-        public Option<Timed<Motion>> Goal
-        {
-            get => planner.Goal;
-            set => planner.Goal = value;
-        }
-
-        public Option<MotionPlan<Motion>> Plan => planner.Plan;
-
-        public MaydayPlannerStatus Status => planner.Status;
-    }
-
     // A planner holding the body at the standing lean on feet grounded at their default footprints.
     static readonly MaydayPlannerStatus StandingAtTheFootprints = MaydayPlannerStatus.Idle with
     {
@@ -347,7 +344,7 @@ public class SwayBehaviorControllerTests
     }
 
     // Only guard against a hung test. A sway renewal takes 0.25 s; standing up takes about 8 s once the planner has
-    // worked out the legs' regions, which takes about 12 s.
+    // worked out the legs' regions, which takes about 2 s.
     static readonly TimeSpan MaxWait = TimeSpan.FromSeconds(10);
     static readonly TimeSpan StandUpMaxWait = TimeSpan.FromMinutes(1);
 

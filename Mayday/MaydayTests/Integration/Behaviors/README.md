@@ -16,8 +16,8 @@ robot, judged by the person watching.
 Test subject: `SwayBehaviorController`. File: `SwayBehaviorControllerTests.cs`.
 The tests that stand up run on a
 [`SimulatedClock`](../Domain/MotionPlanning/Base/README.md) that ticks the
-planner, except the goal renewal test, which runs the sway's own
-`PeriodicScheduler` on the real clock.
+planner; the goal renewal test runs the sway's own `PeriodicScheduler` on it,
+one renewal at a time.
 
 | Test | What it checks |
 |---|---|
@@ -27,7 +27,7 @@ planner, except the goal renewal test, which runs the sway's own
 | `GivenSwaySettingGoalsAfterStandingUp_WhenStopAsync_ThenClearsTheGoalCompletesOnceThePlannerIsIdleAndStartReturns` | With a real `TrackingMaydayMotionPlanner` on an echo structure, once the stand-up is done and sway has set its own goal, one other than the stand-up's two standing goals, at `RiseStanceRadius` and at the default width (waited for up to 1 min), every tip is on its footprint within 0.012 m; `StopAsync` then clears the goal at once and completes with the planner idle; `Start` returns once the current 0.25 s renewal has passed, no goal is set after the stop and the robot's token stays uncancelled. |
 | `GivenSwayStandingUp_WhenStopAsync_ThenTheStandUpEndsWithoutAGoalAndStartReturns` | With a real `TrackingMaydayMotionPlanner` on an echo structure, once the stand-up has set the standing goal, with the feet over their footprints, a `StopAsync` during that tick completes and `Start` returns, leaving the planner without a goal and idle. |
 | `GivenStopRequestedAsTheStandUpEnds_WhenStart_ThenReturnsWithoutASwayGoal` | On a mocked planner already at the standing lean, the stand-up's standing goal requests a stop after the stand-up's last token check; `Start` returns, through its stop check after the stand-up, without setting any goal other than the stand-up's two standing goals. |
-| `GivenSwayAfterWakeUp_WhenItSetsGoals_ThenRenewsThemWithinTheGoalTimeoutWithATwistAndWidthNearTheDefault` | In `WallClockCollection`, with the class, so no parallel test stalls it. On a mocked planner, idle, already at the standing lean and with every foot grounded on its footprint, and a mocked commander, on the real clock, the stand-up ends once the feet hover over their footprints (2 s to `Sitting`, 2 s to hover); then ten goals in a row (waited for up to 1 min): none is cleared, less than 0.4 s passes between two (the planner's goal timeout is 0.5 s), some carries a twist, every stance width of sway's own goals is within 5% of the default even though the goal sway took over has 0.9 times the default, and some goal renews an earlier one's arrival time. |
+| `GivenSwayAfterWakeUp_WhenItSetsGoals_ThenRenewsThemWithinTheGoalTimeoutWithATwistAndWidthNearTheDefault` | On a mocked planner, idle, already at the standing lean and with every foot grounded on its footprint, and a mocked commander, on a `SimulatedClock`, the stand-up ends once the feet hover over their footprints (2 s to `Sitting`, 2 s to hover); then the clock runs 0.25 s ten times, each time until sway has set a new goal: none is cleared, less than 0.4 s passes between two (the planner's goal timeout is 0.5 s), some carries a twist, every stance width of sway's own goals is within 5% of the default even though the goal sway took over has 0.9 times the default, and some goal renews an earlier one's arrival time. |
 | `GivenPlannerStillMovingItsFeet_WhenStopAsync_ThenCompletesOnlyOnceThePlannerIsIdle` | On a mocked planner that is not idle, `StopAsync` clears the goal and is still running after 200 ms; it completes once the status turns idle. |
 | `GivenPlannerThatNeverTurnsIdle_WhenStopAsyncWithADeadline_ThenCompletesAtTheDeadlineWithoutFailing` | On a mocked planner that never turns idle, `StopAsync` with a 200 ms deadline completes successfully once the deadline passes. |
 

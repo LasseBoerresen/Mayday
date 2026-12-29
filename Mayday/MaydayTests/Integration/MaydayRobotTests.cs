@@ -1,11 +1,12 @@
-﻿using System.Diagnostics;
-using Generic.Terminals;
+﻿using Generic.Terminals;
 using JetBrains.Annotations;
 using LanguageExt;
 using Mayday.Behaviors;
+using Mayday.Behaviors.Internal;
 using Mayday.Domain.MotionPlanning;
 using Mayday.Robots;
 using Mayday.Robots.Base;
+using MaydayTests.Integration.Domain.MotionPlanning.Base;
 using MaydayTests.Integration.Robots;
 using MaydayTests.Integration.Robots.Base;
 using TestSupport;
@@ -15,7 +16,6 @@ using MaydayTestObjectMother = MaydayTests.Integration.Domain.Base.TestObjectMot
 namespace MaydayTests.Integration;
 
 [TestSubject(typeof(MaydayRobot))]
-[Collection(nameof(WallClockCollection))]
 public class MaydayRobotTests
 {
     static readonly Terminal Terminal = new TestTerminal([]);
@@ -84,12 +84,14 @@ public class MaydayRobotTests
         // Given
         CancellationTokenSource cts = new();
         var structure = MaydayTestObjectMother.CreateEchoStructureWithDefaultMap();
-        var planner = MaydayTestObjectMother.CreatePlannerWithDefaultMap(structure, TimeProvider);
+        SimulatedClock clock = new();
+        var planner = new PlannerTickedByTheClock(
+            MaydayTestObjectMother.CreatePlannerWithDefaultMap(structure, clock), clock);
         var sway = new SwayBehaviorController(
             planner,
             new DefaultMaydayDirectMotionCommander(structure, planner),
             cts.Token,
-            TimeProvider,
+            clock,
             new RecordingFatalErrorHandler());
         var may = new MaydayRobot(sway, cts);
         var startTask = Task.Run(may.Start);
@@ -102,20 +104,22 @@ public class MaydayRobotTests
             StandUpMaxWait);
 
         // When
-        var stopwatch = Stopwatch.StartNew();
+        // Timed on the simulated clock, which runs only while the stop waits for the planner to land its feet.
+        var stopRequested = clock.GetUtcNow();
         await may.StopAsync(TimeSpan.FromSeconds(2));
-        stopwatch.Stop();
+        var stopTook = clock.GetUtcNow() - stopRequested;
 
         // Then
-        Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(1), $"StopAsync took {stopwatch.Elapsed}.");
+        Assert.True(stopTook < TimeSpan.FromSeconds(1), $"StopAsync took {stopTook}.");
         Assert.True(planner.Goal.IsNone);
         Assert.True(cts.IsCancellationRequested);
         // The sway loop sees its cancelled token at the end of its 0.25 s renewal.
+        clock.RunFor(SwayGoals.RenewalInterval);
         await startTask.WaitAsync(MaxWait);
     }
 
     // Only guard against a hung test. A sway renewal takes 0.25 s; standing up takes about 8 s once the planner has
-    // worked out the legs' regions, which takes about 12 s.
+    // worked out the legs' regions, which takes about 2 s.
     static readonly TimeSpan MaxWait = TimeSpan.FromSeconds(10);
     static readonly TimeSpan StandUpMaxWait = TimeSpan.FromMinutes(1);
 

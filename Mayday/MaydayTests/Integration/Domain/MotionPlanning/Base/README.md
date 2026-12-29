@@ -2,10 +2,18 @@
 
 ## Overview
 
-Helpers for the reach, walking and stand-up tests in [Motion planning](../README.md).
-It holds no tests.
+Helpers for the reach, walking and stand-up tests in [Motion planning](../README.md), some
+also used by the behavior and robot tests. It holds no tests.
 
 ## Interface
+
+### `AcceleratedClock`
+
+The real clock, running a given number of times as fast: time passes by itself
+and waits really wait, only shorter. Use it where loops on threads of their own
+must run beside each other as on the robot; `SimulatedClock` takes no time and
+is the same on every run. A loop must still fit its work in the shorter period.
+File: `AcceleratedClock.cs`.
 
 ### `EchoWalk`
 
@@ -13,6 +21,12 @@ An echo robot standing on its footprints, or hovering as sway's stand-up leaves
 it, with the default posture map and a planner that was not started; it walks
 the planner and asserts the properties the
 [walking property tests](../README.md) check. File: `EchoWalk.cs`.
+
+### `PlannerTickedByTheClock`
+
+A `TrackingMaydayMotionPlanner` whose `Start` subscribes its `TickOnce` to a
+`SimulatedClock` instead of starting its own loop. File:
+`PlannerTickedByTheClock.cs`.
 
 ### `ReachSweep`
 

@@ -32,17 +32,16 @@ link transforms read from the structure, or asks the person watching. File:
 Starts and stops a whole Mayday robot. File: `MaydayRobotTests.cs`. Test
 subject: `MaydayRobot`, built with `TestObjectMother.MaydayRobotFactory`
 from [Robots/Base](Robots/Base/README.md), or by hand on an echo structure.
-The class is in `WallClockCollection` (`WallClockCollection.cs`), which xUnit
-runs alone after the parallel tests, because its echo test bounds the stop on
-the real clock and the CPU-heavy echo walks running beside it stretched the
-stop past 1 s about one run in six.
+Its echo test runs on a
+[`SimulatedClock`](Domain/MotionPlanning/Base/README.md) that ticks the
+planner, so the tests running beside it cannot stretch the stop it bounds.
 
 | Test | What it checks |
 |---|---|
 | `GivenMayWithTerminalPostureBehaviorController_WhenStartThenSleepThenStop_ThenSucceeds` (`[PhysicalRobotFact]`) | `CreateWithTerminalPostureBehaviorController` with an empty `TestTerminal`, `Start` on a background task, 0.5 s wait, `await StopAsync(2 s)`: no exception reaches the test. The stop comes during wake-up, so the 2 s deadline passes, with a warning, and the token is cancelled before wake-up ends; the loop then ends on cancellation, without a sleep. |
 | `GivenMayWithBabyLegsBehaviorController_WhenStartThenSleepThenStop_ThenSucceeds` (`[PhysicalRobotFact]`) | The same with `CreateWithBabyLegsBehaviorController`. |
 | `GivenMayWithSwayBehavior_WhenStartThenSleepThenStop_ThenSucceeds` (`[PhysicalRobotFact]`) | The same with `CreateWithSwayBehavior`: the stop comes during the stand-up's first posture, `Sitting`, so the robot only starts toward sitting. |
-| `GivenEchoSwayRobotAfterWakeUp_WhenStopAsync_ThenCompletesWithinASecondWithoutAGoalAndCancelsTheLoops` (`[Fact]`) | A `MaydayRobot` built by hand from a `SwayBehaviorController` over a `TrackingMaydayMotionPlanner` on an echo structure with the default map: once the stand-up is done and sway has set its own goal, one other than `Motion.StandingStill` (waited for up to 1 min), `StopAsync(2 s)` completes within 1 s on the real clock, the planner has no goal and the robot's token is cancelled; `Start` then returns within 10 s. |
+| `GivenEchoSwayRobotAfterWakeUp_WhenStopAsync_ThenCompletesWithinASecondWithoutAGoalAndCancelsTheLoops` (`[Fact]`) | A `MaydayRobot` built by hand from a `SwayBehaviorController` over a `TrackingMaydayMotionPlanner` on an echo structure with the default map: once the stand-up is done and sway has set its own goal, one other than `Motion.StandingStill` (waited for up to 1 min), `StopAsync(2 s)` completes within 1 s on the simulated clock, the planner has no goal and the robot's token is cancelled; `Start` then returns within 10 s. |
 
 The physical tests have no assertion: an exception thrown inside the
 background `Start` is not observed by the test. `MaydayRobot`'s stop order and
