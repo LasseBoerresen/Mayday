@@ -12,6 +12,12 @@ BeforeAll {
 }
 
 Describe 'Mayday namespace rules' {
+    BeforeAll {
+        # dotnet writes notices to stderr, such as that it falls back to an in-process build when several builds start at
+        # once. Under the gate's Stop preference one would fail a test whose command succeeded; the exit code decides.
+        $ErrorActionPreference = 'Continue'
+    }
+
     It 'GivenMaydayProject_WhenItsPackagesAreEvaluated_ThenReferencesNsDepCopWithItsAnalyzers' {
         # When
         $packages = (dotnet msbuild $script:Project -nologo -getItem:PackageReference | ConvertFrom-Json).Items.PackageReference
