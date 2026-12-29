@@ -163,6 +163,34 @@ public class NativeSerialPortCommunicationBusTests
         valuesById.Should().Equal(new Dictionary<Id, uint> { [_id] = 1234, [otherId] = 2345 });
     }
 
+    // The periodic driver loop passes no actuators until the first joint is registered.
+    [Fact]
+    public void GivenNoActuators_WhenGroupRead_ThenReturnsNoValuesAndSendsNothing()
+    {
+        // Given
+        var bus = CreateBus();
+
+        // When
+        var valuesById = bus.Read([], ControlRegister.PresentPosition);
+
+        // Then
+        valuesById.Should().BeEmpty();
+        _port.GroupReadsSent.Should().Be(0);
+    }
+
+    [Fact]
+    public void GivenNoActuators_WhenGroupWrite_ThenSendsNothing()
+    {
+        // Given
+        var bus = CreateBus();
+
+        // When
+        bus.Write(new Dictionary<Id, uint>(), ControlRegister.GoalPosition);
+
+        // Then
+        _port.GroupWritesSent.Should().Be(0);
+    }
+
     [Fact]
     public void GivenOtherActuatorDoesNotAnswer_WhenPing_ThenReturnsTrue()
     {

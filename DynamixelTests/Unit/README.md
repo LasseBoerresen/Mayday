@@ -84,6 +84,8 @@ File: `NativeSerialPortCommunicationBusTests.cs`.
 | `GivenActuatorAnswersWithHardwareAlert_WhenPing_ThenReturnsTrue` | An answer with the hardware alert bit (bit 7) set in its error byte still counts as answered. |
 | `GivenOneOfTwoActuatorsDoesNotAnswer_WhenGroupRead_ThenReturnsTheAnsweringActuatorsValue` | After the group transfer fails, the read returns the answering actuator's value and leaves out the silent one, without throwing. |
 | `GivenEveryActuatorAnswers_WhenGroupRead_ThenReturnsEveryValue` | A successful group read returns each actuator's value. |
+| `GivenNoActuators_WhenGroupRead_ThenReturnsNoValuesAndSendsNothing` | A group read of no actuators, as from the driver loop before the first joint is registered, returns nothing and sends nothing. |
+| `GivenNoActuators_WhenGroupWrite_ThenSendsNothing` | A group write to no actuators sends nothing. |
 | `GivenOtherActuatorDoesNotAnswer_WhenPing_ThenReturnsTrue` | Another silent actuator does not make the ping of an answering one fail. |
 | `GivenActuatorDoesNotAnswer_WhenWriteToIt_ThenDoesNotThrow` | A single write to a silent actuator only logs the failure. |
 | `GivenActuatorDoesNotAnswer_WhenReadFromIt_ThenDoesNotThrow` | A single read from a silent actuator only logs the failure. |
