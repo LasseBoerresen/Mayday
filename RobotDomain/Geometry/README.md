@@ -6,7 +6,7 @@ Provide coordinate, rotation, transform, and intersection abstractions.
 
 ## Interface
 
-- **Positions:** `Xyz(Length X, Length Y, Length Z)`, or `double`s in meters (`Xyz.cs`). Vector arithmetic (`+`, `-`, unary `-`, `* double`), `Length`, distances to a point or line segment, `GetFractionOfProgressBetween(start, end)` as a `Ratio`, and `Sum()`/`Mean()` over a sequence (`XyzExtensions`). `AsVector3Meters()`/`FromVector3Meters(Vector3)` convert to and from `System.Numerics`.
+- **Positions:** `Xyz(Length X, Length Y, Length Z)`, or `double`s in meters (`Xyz.cs`). Vector arithmetic (`+`, `-`, unary `-`, `* double`), `Length`, `GetFractionOfProgressBetween(start, end)` as a `Ratio`, and `Sum()`/`Mean()` over a sequence (`XyzExtensions`). `AsVector3Meters()`/`FromVector3Meters(Vector3)` convert to and from `System.Numerics`.
 - **Rotations:** `Q(double W, double X, double Y, double Z)`, a rotation quaternion (`Q.cs`), built from `Unit`, `FromRpy(Rpy)` or `FromAxisAngle(Vector3, Angle)`. `Rotate(Xyz)` rotates a position; `Angle`, `Axis`, `Inverse(Q)`, `Dot(Q)` and `* double` (scales the angle about the same axis). `Rpy(Angle R, Angle P, Angle Y)`, or `double`s in revolutions, gives Tait-Bryan angles (`Rpy.cs`).
 - **Poses:** `Transform(Xyz Xyz, Q Q)`, a position plus a rotation (`Transform.cs`), built from `Zero`, `FromXyz` or `FromQ`. Composed with `+`/`Add` and `-`/`Subtract` (see Key Concepts); `InDirectionTo(other, factor)` and `HalfWayTo(other)` interpolate between two poses.
 - **Velocities:** `Twist(XyzSpeed Xyz, RpySpeed Rpy)`, built from `XyzSpeed(Speed X, Speed Y, Speed Z)` and `RpySpeed(RotationalSpeed R, P, Y)` (`Twist.cs`, `XyzSpeed.cs`, `RpySpeed.cs`).
@@ -56,7 +56,6 @@ Preserve coordinate and angle conventions for composition and kinematics.
 - `Transform.IsAlmostEqual` passes the angle precision, in revolutions, as the dot-product tolerance of `Q.IsOrientationAlmostEqual`, so it accepts far larger rotation differences than asked: [MAY-91: Need: Transform.IsAlmostEqual compares rotations within the given angle](https://linear.app/mayday-robot/issue/MAY-91).
 - The 5-revolution absurd-value guard in `Rpy` runs after wrapping, so it never fires: [MAY-90: Need: Rpy rejects an angle above 5 revolutions](https://linear.app/mayday-robot/issue/MAY-90).
 - `Ray3` and `Vector3Extensions` are declared in namespace `RobotDomain.Geometry`, not `RobotDomain.Geometry.SystemNumerics`: [MAY-95: Need: Every type in Geometry/SystemNumerics is in namespace RobotDomain.Geometry.SystemNumerics](https://linear.app/mayday-robot/issue/MAY-95).
-- `Xyz.DistanceBetween(a, b)` is an instance method that ignores the instance it is called on.
 
 ## Side Effects
 

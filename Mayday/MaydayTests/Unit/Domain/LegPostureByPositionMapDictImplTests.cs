@@ -25,6 +25,22 @@ public class LegPostureByPositionMapDictImplTests
     }
 
     [Fact]
+    public void GivenTwoMapsOfTheSameDictionary_WhenCompared_ThenAreEqual()
+    {
+        // Given
+        Dictionary<Xyz, List<MaydayLegPosture>> postures = new() { [Xyz.Zero] = [MaydayLegPosture.Neutral] };
+        var map = new LegPostureByPositionMapDictImpl(postures);
+
+        // When
+        var same = new LegPostureByPositionMapDictImpl(postures);
+
+        // Then
+        Assert.Equal(map, same);
+        Assert.Equal(map.GetHashCode(), same.GetHashCode());
+        Assert.NotEqual(map, LegPostureByPositionMapDictImpl.CreateNeutral());
+    }
+
+    [Fact]
     public void GivenNeutralMap_WhenGetForUnmappedPosition_ThenFallsBackToCurrentPosture()
     {
         // Given
