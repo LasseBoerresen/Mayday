@@ -11,3 +11,4 @@ Use [the lesson template](../../templates/lesson-learned-template.md) to capture
 - [A ratchet that reads C# by pattern has a long tail of bypasses](ratchet-by-pattern-reading-has-a-long-tail.md)
 - [A plan re-made from the current state every tick never arrives](replan-each-tick-never-arrives.md)
 - [Decode a garbage value's bytes before guessing its source](decode-a-garbage-value-before-guessing-its-source.md)
+- [In the script tests, setup cost more than the behavior under test](setup-cost-more-than-the-behavior-under-test.md)
