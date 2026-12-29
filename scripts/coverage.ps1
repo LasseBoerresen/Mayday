@@ -285,6 +285,35 @@ function Open-CoverageBaselineLock([string] $Path) {
 
 <#
 .SYNOPSIS
+    Waits while another process, a warm-up, holds the baseline lock at LockFile: returns 'waited' once it is released,
+    'timed out' when Timeout passes first, and nothing when no one held it.
+.DESCRIPTION
+    A lock is released when its measurement ends, whether it cached the baseline or not, and when its process dies, so
+    the caller reads the cache afterwards and measures itself on a miss. It never creates LockFile when it is missing.
+#>
+function Wait-CoverageBaselineLock {
+    param([string] $LockFile, [TimeSpan] $Timeout = [TimeSpan]::FromMinutes(15))
+    if (-not (Test-Path -LiteralPath $LockFile)) { return }
+    $clock = [Diagnostics.Stopwatch]::StartNew()
+    $waited = $false
+    while ($true) {
+        $lock = Open-CoverageBaselineLock $LockFile
+        if ($lock) {
+            $lock.Dispose()
+            if ($waited) { return 'waited' } else { return }
+        }
+        if ($clock.Elapsed -ge $Timeout) { return 'timed out' }
+        if (-not $waited) {
+            Write-Host "   A warm-up is measuring this baseline; waiting up to $([math]::Ceiling($Timeout.TotalMinutes)) min for it."
+        }
+        $waited = $true
+        # A file lock has no wait handle; polling once a second costs nothing beside a measurement of minutes.
+        Start-Sleep -Seconds 1
+    }
+}
+
+<#
+.SYNOPSIS
     The merge-base's hardware-free coverage, from the cache or measured in a temporary worktree without the robot.
 .DESCRIPTION
     Returns { Source; Lines; CoverletVersions; Unavailable }. Source is 'cached' or 'measured'; Lines the merged
@@ -445,7 +474,9 @@ function ConvertFrom-CoverageExemptions([string[]] $Text) {
     The pre-push gate's coverage step: the coverage report, then the ratchet against the merge-base (ADR 0018).
 .DESCRIPTION
     Writes and prints the report of Invoke-CoverageReport. Then compares the branch with the merge-base of HEAD and
-    Upstream: the merge-base's hardware-free set (Get-CoverageBaseline, cached in <git common dir>/coverage-baseline),
+    Upstream: the merge-base's hardware-free set (Get-CoverageBaseline, cached in <git common dir>/coverage-baseline;
+    on a cache miss while a warm-up holds the baseline's lock, it first waits up to BaselineWaitTimeout for that
+    warm-up and measures itself only when the wait times out or the warm-up cached nothing),
     the changed lines of `git diff -M -U0 <merge-base>` against the working tree plus the untracked files, and the
     exempt files of coverage-exemptions.txt on the branch and at the merge-base. It appends every violation to the report
     and prints the ratchet's summary last.
@@ -472,7 +503,8 @@ function Invoke-CoverageCheck {
         [string] $CacheDir,
         [scriptblock] $SdkVersionCommand = { dotnet --version },
         [scriptblock] $BaselineBuildCommand,
-        [scriptblock] $BaselineTestRunCommand
+        [scriptblock] $BaselineTestRunCommand,
+        [TimeSpan] $BaselineWaitTimeout = [TimeSpan]::FromMinutes(15)
     )
     $branch = Invoke-CoverageReport -RepoRoot $RepoRoot -ResultsDir $ResultsDir -Runs $Runs -PassThru -Enforced:($Mode -eq 'Enforce')
     # From here on native commands' stderr carries no verdict; exit codes and explicit throws decide.
@@ -486,6 +518,11 @@ function Invoke-CoverageCheck {
     }
     $key = Get-CoverageBaselineKey -RepoRoot $RepoRoot -MergeBase $mergeBase -Configuration $Configuration `
         -Filter $filter -SdkVersion (& $SdkVersionCommand) -TestProjects $testProjects
+    # A warm-up measuring this very baseline will cache it sooner than a second measurement here would.
+    if (-not (Test-Path -LiteralPath (Join-Path $CacheDir "$($key.Hash).json"))) {
+        $wait = Wait-CoverageBaselineLock -LockFile (Join-Path $CacheDir "$($key.Hash).lock") -Timeout $BaselineWaitTimeout
+        if ($wait -eq 'timed out') { Write-Host "   The warm-up's wait timed out; measuring the baseline here." }
+    }
     $seams = @{}
     if ($BaselineBuildCommand) { $seams.BuildCommand = $BaselineBuildCommand }
     if ($BaselineTestRunCommand) { $seams.TestRunCommand = $BaselineTestRunCommand }
