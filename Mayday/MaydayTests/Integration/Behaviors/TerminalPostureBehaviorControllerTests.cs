@@ -2,6 +2,7 @@
 using Mayday.Behaviors;
 using Mayday.Domain;
 using Mayday.Domain.MotionPlanning;
+using MaydayTests.Integration.Domain.MotionPlanning.Base;
 using RobotDomain.Geometry;
 using RobotDomain.Time;
 using TestSupport;
@@ -20,8 +21,10 @@ public class TerminalPostureBehaviorControllerTests
         var structure = MaydayTestObjectMother.CreateEchoStructureWithDefaultMap();
         var commander = new PostureRecordingCommander(structure);
         var terminal = new TestTerminal(new Queue<string>([nameof(PostureCommand.StandWide)]));
+        SimulatedClock clock = new();
+        var started = clock.GetUtcNow();
         var controller = new TerminalPostureBehaviorController(
-            commander, structure, terminal, CancellationToken.None, TimeProvider.System);
+            commander, structure, terminal, CancellationToken.None, clock);
 
         // When
         controller.Start();
@@ -35,6 +38,8 @@ public class TerminalPostureBehaviorControllerTests
             ],
             commander.LegPostures);
         Assert.All(structure.GetPostures(), posture => Assert.Equal(MaydayLegPosture.Sitting, posture));
+        // It waited 1 s per posture on the clock it was given, not on the real one.
+        Assert.Equal(TimeSpan.FromSeconds(5), clock.GetUtcNow() - started);
     }
 
     // Sets postures on the structure, like DefaultMaydayDirectMotionCommander, and records each leg posture set.

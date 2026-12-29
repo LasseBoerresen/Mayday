@@ -78,6 +78,6 @@ public class TerminalPostureBehaviorController(
     void SchedulePosture(MaydayLegPosture posture)
     {
         directMotionCommander.SetPosture(timeProvider.ScheduleIn(posture, TimeStep));
-        Thread.Sleep(TimeStep);
+        Task.Delay(TimeStep, timeProvider).GetAwaiter().GetResult();
     }
 }

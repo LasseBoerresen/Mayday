@@ -2,6 +2,7 @@
 using Mayday.Behaviors;
 using Mayday.Domain;
 using Mayday.Domain.MotionPlanning;
+using MaydayTests.Integration.Domain.MotionPlanning.Base;
 using Moq;
 using RobotDomain.Geometry;
 using RobotDomain.Time;
@@ -20,7 +21,7 @@ public class BabyLegsBehaviorControllerTests
         using CancellationTokenSource cts = new();
         var structure = MaydayTestObjectMother.CreateEchoStructureWithDefaultMap();
         var commander = new KickRecordingCommander(structure, cts);
-        var controller = new BabyLegsBehaviorController(commander, cts, TimeProvider.System);
+        var controller = new BabyLegsBehaviorController(commander, cts, new SimulatedClock());
 
         // When
         controller.Start();
@@ -43,7 +44,7 @@ public class BabyLegsBehaviorControllerTests
         using CancellationTokenSource cts = new();
         var structure = MaydayTestObjectMother.CreateEchoStructureWithDefaultMap();
         var commander = new KickCountingCommander(structure);
-        var controller = new BabyLegsBehaviorController(commander, cts, TimeProvider.System);
+        var controller = new BabyLegsBehaviorController(commander, cts, new SimulatedClock());
         var startTask = Task.Run(controller.Start);
         Assert.True(commander.Kicked.Wait(MaxWait));
 
@@ -65,7 +66,9 @@ public class BabyLegsBehaviorControllerTests
         using CancellationTokenSource cts = new();
         var structure = MaydayTestObjectMother.CreateEchoStructureWithDefaultMap();
         var commander = new KickCountingCommander(structure);
-        var controller = new BabyLegsBehaviorController(commander, cts, TimeProvider.System);
+        SimulatedClock clock = new();
+        var started = clock.GetUtcNow();
+        var controller = new BabyLegsBehaviorController(commander, cts, clock);
         var stopTask = controller.StopAsync(CancellationToken.None);
         Assert.True(stopTask.IsCompletedSuccessfully);
 
@@ -75,6 +78,8 @@ public class BabyLegsBehaviorControllerTests
         // Then
         Assert.All(structure.GetPostures(), posture => Assert.Equal(MaydayLegPosture.Neutral, posture));
         Assert.Equal(0, commander.Kicks);
+        // It waited for the neutral posture on the clock it was given, not on the real one.
+        Assert.Equal(TimeSpan.FromSeconds(1), clock.GetUtcNow() - started);
     }
 
     [Fact]
@@ -97,7 +102,7 @@ public class BabyLegsBehaviorControllerTests
 
         // Then
         Assert.True(stopTask.IsCompletedSuccessfully);
-        // Start is still in the neutral posture's 1 s sleep, and returns after it without kicking.
+        // Start is still in the neutral posture's 1 s wait, on the real clock, and returns after it without kicking.
         Assert.False(startTask.IsCompleted);
         await startTask.WaitAsync(MaxWait);
         commander.Verify(c => c.MoveTipPositions(It.IsAny<Timed<MaydayStructureSet<Xyz>>>()), Times.Never);

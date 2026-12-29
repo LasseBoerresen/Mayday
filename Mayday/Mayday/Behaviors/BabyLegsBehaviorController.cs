@@ -44,7 +44,7 @@ public class BabyLegsBehaviorController(
         var initTimeStep = TimeSpan.FromSeconds(1.0);
         
         directMotionCommander.SetPosture(timeProvider.ScheduleIn(MaydayLegPosture.Neutral, initTimeStep));
-        Thread.Sleep(initTimeStep);
+        Task.Delay(initTimeStep, timeProvider).GetAwaiter().GetResult();
     
         var kickSize = Length.FromMeters(0.02);
 
