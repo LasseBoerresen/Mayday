@@ -21,23 +21,21 @@ namespace MaydayTests.Integration.Domain.MotionPlanning;
 /// <summary>
 /// Stands an echo Mayday up and sits it down, and checks from the tips the looked-up postures reach that no foot moves
 /// sideways while it may carry weight: the feet move only straight up and down over their footprints, apart from the
-/// move through the air from sitting. One stand-up runs through a started planner on the real clock; the others run on
-/// a <see cref="SimulatedClock"/> that ticks the planner.
+/// move through the air from sitting. One stand-up runs through a started planner on an <see cref="AcceleratedClock"/>; the
+/// others run on a <see cref="SimulatedClock"/> that ticks the planner.
 /// </summary>
-// One planner ticks on the real clock, so these run without parallel tests (WallClockCollection).
+// One planner ticks on a clock that runs by itself, so these run without parallel tests (WallClockCollection).
 [Collection(nameof(WallClockCollection))]
 [TestSubject(typeof(StandUpSitDown))]
 public class StandUpSitDownTests(ITestOutputHelper output)
 {
-    static readonly TimeProvider TimeProvider = TimeProvider.System;
-
     // The posture map's lookup error at the footprints, about 0.002 m on echo, with margin.
     static readonly Length LargestSideways = Length.FromMeters(0.003);
 
     // The FK of the looked-up postures misses a target by the map's error.
     static readonly Length TipTolerance = Length.FromMeters(0.003);
 
-    // Only guards against a hung test: standing up takes about 8 s once the planner's regions are built, about 12 s.
+    // Only guards against a hung test: standing up takes about 8 s once the planner's regions are built, about 2 s.
     static readonly TimeSpan MaxWait = TimeSpan.FromMinutes(1);
 
     static readonly TimeSpan Tick = TrackingMaydayMotionPlanner.Tick;
@@ -60,7 +58,7 @@ public class StandUpSitDownTests(ITestOutputHelper output)
     {
         // Given
         // The one stand-up here whose planner runs its own loop, beside the thread that stands up, as on the robot.
-        using var robot = new EchoRobot(TimeProvider);
+        using var robot = new EchoRobot(new AcceleratedClock(speed: 5));
 
         // When
         robot.StandUpSitDown.StandUp(robot.Cancellation.Token);
