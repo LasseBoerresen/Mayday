@@ -86,18 +86,16 @@ Other members:
 | Member | What it does |
 |---|---|
 | `TransformFor(legId)` | The mount of that leg. Throws `ArgumentOutOfRangeException` for an ID that is not one of the six `MaydayLegId` values. |
-| `ViewedAs(legId)` | A function that converts a transform in the thorax frame to the same transform in the leg's own frame: `t - TransformFor(legId)`. Needed because a tip goal is given in the thorax frame, while a leg sets its tip position in its own frame; `DefaultMaydayStructure.MoveTipsTo` converts each goal this way before handing it to the leg. |
-| `XyzViewedAs(legId)` | The same for a position. |
+| `XyzViewedAs(legId)` | A function that converts a position in the thorax frame to the same position in the leg's own frame. Needed because a tip goal is given in the thorax frame, while a leg sets its tip position in its own frame; `DefaultMaydayStructure.MoveTipsTo` converts each goal this way before handing it to the leg. |
 | `Origin` | `Transform.Zero`. The only instance member. |
 
 #### `ThoraxExtensions`
 
-Shorthand for the two conversions above. File: `Thorax.cs`.
+Shorthand for the conversion above. File: `Thorax.cs`.
 
 | Method | What it does |
 |---|---|
 | `xyz.ViewedFrom(legId)` | Applies `Thorax.XyzViewedAs(legId)`. |
-| `transform.ViewedFrom(legId)` | Applies `Thorax.ViewedAs(legId)`. |
 
 ## Key Concepts
 

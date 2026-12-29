@@ -59,7 +59,7 @@ public class WalkingManualTests(ITestOutputHelper output)
         {
             // As sway stands up: every foot through the air over its footprint, then the planner raises the body over
             // feet that stay put. It returns once the body stands, so the planner has ticked and its pose has started.
-            _human.Tell("Standing up. The planner first works out where each leg can reach, about 12 s.");
+            _human.Tell("Standing up. The planner first works out where each leg can reach, about 2 s.");
             planner.Start(trackingCts.Token);
             standUpSitDown.StandUp(trackingCts.Token);
 

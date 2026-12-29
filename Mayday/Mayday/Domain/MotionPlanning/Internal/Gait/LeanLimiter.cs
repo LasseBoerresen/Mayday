@@ -1,5 +1,4 @@
 using LanguageExt;
-using Mayday.Domain.Components;
 using RobotDomain.Geometry;
 using UnitsNet;
 using Length = UnitsNet.Length;
@@ -86,9 +85,10 @@ public static class LeanLimiter
     {
         // A leg is either grounded or swinging.
         var inReach = legs.All(l => l.Value is GroundedLeg g
-            ? regions.InHard(l.Key, InLegFrame(l.Key, g.Position, lean))
+            ? regions.InHard(l.Key, LegFrame.ViewOf(l.Key, lean)(g.Position))
             : ((SwingingLeg)l.Value).Swing.PositionsFrom(((SwingingLeg)l.Value).SinceLift, sampleInterval)
-                .All(p => regions.InHard(l.Key, InLegFrame(l.Key, p, lean))));
+                .Select(LegFrame.ViewOf(l.Key, lean))
+                .All(p => regions.InHard(l.Key, p)));
         if (!inReach)
             return false;
 
@@ -100,8 +100,4 @@ public static class LeanLimiter
         return margin >= parameters.StabilityMargin
             || margin > support.SignedDistance(Stability.CenterOfMass(applied, parameters));
     }
-
-    // The thorax-frame point is the ground point less the lean, then it is seen from the leg.
-    static Xyz InLegFrame(MaydayLegId legId, Xyz groundPoint, Transform lean) =>
-        (Transform.FromXyz(groundPoint) - lean).Xyz.ViewedFrom(legId);
 }

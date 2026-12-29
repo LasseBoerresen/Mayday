@@ -124,6 +124,15 @@ circle when turning. File: `GroundMotion.cs`.
 | `March(start, twist, step)` | The points along the drift path every `step` of arc, lazily and without end; empty when the point does not drift. |
 | `Reversed(twist)` | The opposite twist, whose drift path runs backward. |
 
+### `LegFrame`
+
+Ground points seen from a leg, the frame `LegRegions` and `LegReach` are asked
+in. File: `LegFrame.cs`.
+
+| Member | What it does |
+|---|---|
+| `ViewOf(legId, lean)` | A function from ground-frame points to the leg's frame, the thorax at `lean`. Make one for all the points seen from the same leg and lean. |
+
 ### `StepLength`
 
 The step length for a drift speed: growing toward the longest step the leg
@@ -219,7 +228,7 @@ below `LowestSafeFemurAngle` is replaced by the one looked up from
 Where each leg can put its foot, per leg on a grid of 1/64 m cells (twice the posture map's) in the
 leg's own frame, built once from a `LegReach` (`Build`) or taken from a cache
 per posture map instance (`For`), where callers that ask at the same time wait
-for one. Building the default map's regions takes about 12 s; working them out
+for one. Building the default map's regions takes about 2 s; working them out
 of a saved survey (`For` with a `LegRegionsRepo` that holds one), about 0.3 s.
 File: `LegRegions.cs`.
 

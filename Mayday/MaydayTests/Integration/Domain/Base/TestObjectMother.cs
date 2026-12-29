@@ -27,7 +27,7 @@ public class TestObjectMother : Unit.Base.TestObjectMother
 
     /// <summary>
     /// Where every test's regions of <see cref="DefaultLegPostureByPositionMap"/> are saved: in memory, so the first
-    /// test that needs them builds them, about 12 s, and saves their survey here.
+    /// test that needs them builds them, about 2 s, and saves their survey here.
     /// </summary>
     internal static readonly InMemoryLegRegionsRepo DefaultMapRegionsRepo = new();
 

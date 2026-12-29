@@ -182,7 +182,7 @@ Fatal errors in the robot's periodic tasks end the process
 - Reads `DefaultLegPostureByPositionMap.json` from disk.
 - A started planner reads `DefaultLegRegions.json` beside it, or, when it is
   missing or was saved for another map or build, builds the regions (about
-  12 s) and writes it.
+  2 s) and writes it.
 - Both modes open the Dynamixel serial port through
   `DynamixelJointFactory.Create` and initialize every joint, which enables
   actuator torque. A port that cannot be opened fails startup.

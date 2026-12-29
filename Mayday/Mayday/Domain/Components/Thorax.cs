@@ -4,12 +4,12 @@ namespace Mayday.Domain.Components;
 
 public record Thorax
 {
-    public static Transform LeftFrontTransform   => new(new Xyz(0.085, 0.075, 0), Q.FromRpy(new Rpy(0, 0, 0.125)));
-    public static Transform LeftCenterTransform  => new(new Xyz(0.000, 0.100, 0), Q.FromRpy(new Rpy(0, 0, 0.25)));
-    public static Transform LeftBackTransform    => new(new Xyz(-0.085, 0.075, 0), Q.FromRpy(new Rpy(0, 0, 0.375)));
-    public static Transform RightFrontTransform  => new(new Xyz(0.085, -0.075, 0), Q.FromRpy(new Rpy(0, 0, -0.125)));
-    public static Transform RightCenterTransform => new(new Xyz(0.000, -0.100, 0), Q.FromRpy(new Rpy(0, 0, -0.25)));
-    public static Transform RightBackTransform   => new(new Xyz(-0.085, -0.075, 0), Q.FromRpy(new Rpy(0, 0, -0.375)));
+    public static Transform LeftFrontTransform   { get; } = new(new Xyz(0.085, 0.075, 0), Q.FromRpy(new Rpy(0, 0, 0.125)));
+    public static Transform LeftCenterTransform  { get; } = new(new Xyz(0.000, 0.100, 0), Q.FromRpy(new Rpy(0, 0, 0.25)));
+    public static Transform LeftBackTransform    { get; } = new(new Xyz(-0.085, 0.075, 0), Q.FromRpy(new Rpy(0, 0, 0.375)));
+    public static Transform RightFrontTransform  { get; } = new(new Xyz(0.085, -0.075, 0), Q.FromRpy(new Rpy(0, 0, -0.125)));
+    public static Transform RightCenterTransform { get; } = new(new Xyz(0.000, -0.100, 0), Q.FromRpy(new Rpy(0, 0, -0.25)));
+    public static Transform RightBackTransform   { get; } = new(new Xyz(-0.085, -0.075, 0), Q.FromRpy(new Rpy(0, 0, -0.375)));
 
     public static Transform TransformFor(MaydayLegId legId)
     {
@@ -24,11 +24,13 @@ public record Thorax
     }
 
     public static Func<Xyz, Xyz> XyzViewedAs(MaydayLegId legId)
-        => xyz => ViewedAs(legId)(Transform.FromXyz(xyz)).Xyz;
+    {
+        // The mount is inverted once: walking and the tests view a point from a leg for every one they check.
+        var mount = TransformFor(legId);
+        var toLeg = Q.Inverse(mount.Q);
+        return xyz => toLeg.Rotate(xyz - mount.Xyz);
+    }
 
-    public static Func<Transform, Transform> ViewedAs(MaydayLegId legId)
-        => t => t - TransformFor(legId);
-    
     public Transform Origin => Transform.Zero;    
 }
 
@@ -37,10 +39,5 @@ public static class ThoraxExtensions
     public static Xyz ViewedFrom(this Xyz xyz, MaydayLegId legId)
     {
         return Thorax.XyzViewedAs(legId)(xyz);
-    }
-
-    public static Transform ViewedFrom(this Transform t, MaydayLegId legId)
-    {
-        return Thorax.ViewedAs(legId)(t);
     }
 }

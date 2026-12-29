@@ -62,7 +62,7 @@ public class StandUpSitDown(
     static readonly Length LowestPlannedHeight =
         Motion.StandingStill.Lean.Xyz.Z - ReachBudget.Measured.MaxShift + Length.FromMeters(0.001);
 
-    // The planner's first tick with a goal waits for the legs' regions, which takes about 12 s.
+    // The planner's first tick with a goal waits for the legs' regions, which takes up to about 2 s.
     static readonly TimeSpan PlannerTimeout = TimeSpan.FromMinutes(1);
     static readonly TimeSpan SettleTimeout = TimeSpan.FromSeconds(15);
     static readonly TimeSpan IdleTimeout = TimeSpan.FromSeconds(5);
