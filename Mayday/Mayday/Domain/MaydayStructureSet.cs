@@ -1,5 +1,6 @@
 using System.Collections;
 using Generic;
+using RobotDomain.Structures;
 using RobotDomain.Time;
 using static Mayday.Domain.MaydayLegId;
 
@@ -75,7 +76,7 @@ public record MaydayStructureSet<T>(T RF, T RC, T RB, T LF, T LC, T LB) : IEnume
 
     public MaydayStructureSet<U> Map<U>(Func<T, U> mapper)
     {
-        return MaydayStructureSet<U>.FromLegDict(ToLegDict().MapValue(mapper));
+        return new MaydayStructureSet<U>(mapper(RF), mapper(RC), mapper(RB), mapper(LF), mapper(LC), mapper(LB));
     }
 
     public MaydayStructureSet<U> Map<U>(Func<LegProperty<T>, LegProperty<U>> mapper)
@@ -98,7 +99,12 @@ public record MaydayStructureSet<T>(T RF, T RC, T RB, T LF, T LC, T LB) : IEnume
 
     public IEnumerator<T> GetEnumerator()
     {
-        return ToLegProperties().Select(lp => lp.Value).GetEnumerator();
+        yield return RF;
+        yield return RC;
+        yield return RB;
+        yield return LF;
+        yield return LC;
+        yield return LB;
     }
 
     public override string ToString()
@@ -117,7 +123,16 @@ public record MaydayStructureSet<T>(T RF, T RC, T RB, T LF, T LC, T LB) : IEnume
         return GetEnumerator();
     }
 
-    public T this[MaydayLegId legId] => ToLegDict()[legId];
+    public T this[MaydayLegId legId] => (legId.Side, legId.SidePosition) switch
+    {
+        (Side.Right, SidePosition.Front) => RF,
+        (Side.Right, SidePosition.Center) => RC,
+        (Side.Right, SidePosition.Rear) => RB,
+        (Side.Left, SidePosition.Front) => LF,
+        (Side.Left, SidePosition.Center) => LC,
+        (Side.Left, SidePosition.Rear) => LB,
+        _ => throw new KeyNotFoundException($"No such leg: {legId}."),
+    };
 }
 
 public static class MayDayStructureSetExtensions
