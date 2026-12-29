@@ -17,8 +17,8 @@ File: `AcceleratedClock.cs`.
 
 ### `EchoWalk`
 
-An echo robot standing on its footprints, or hovering as sway's stand-up leaves
-it, with the default posture map and a planner that was not started; it walks
+An echo robot standing on its footprints, or stood up from `Sitting`
+as sway does, with the default posture map and a planner that was not started; it walks
 the planner and asserts the properties the
 [walking property tests](../README.md) check. File: `EchoWalk.cs`.
 
@@ -55,6 +55,18 @@ planner's loop and the test at once. File: `RecordingMaydayStructure.cs`.
 |---|---|
 | `SentTips` | Every set of tip targets sent through `MoveTipsTo`, oldest first, as a copy. |
 | `ReachedTips` | Where the tips were in the thorax frame, by forward kinematics, right after each `MoveTipsTo`, in the order of `SentTips`, as a copy. |
+
+### `SittingAndStanding`
+
+Stands a robot up and sits it down through its planner's goal, echo or real,
+and waits until it is there. Used by the manual tests. File:
+`SittingAndStanding.cs`.
+
+| Member | What it does |
+|---|---|
+| `StandUp()` | Sets `Motion.StandingStill` and blocks until the body is there on its footprints. Throws `TimeoutException`, with the planner's status, after 40 s. |
+| `SitDown()` | The same to `Motion.Sitting`, then clears the goal and blocks until the planner is idle. |
+| `TrySitDown()` | `SitDown`, writing a timeout to the console instead of throwing it. |
 
 ### `SimulatedClock`
 

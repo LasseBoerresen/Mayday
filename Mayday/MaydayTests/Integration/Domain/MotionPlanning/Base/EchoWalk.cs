@@ -52,24 +52,20 @@ internal sealed class EchoWalk
     // P13.
     const int MostLookupsPerTick = 1000;
 
-    // Standing at the width StandUpSitDown raises the body at.
-    static readonly Motion AtRiseWidth =
-        Motion.StandingStill with { StanceRadius = StandUpSitDown.RiseStanceRadius };
+    // Long enough to step out, rise at the lean shift rate and step home.
+    static readonly TimeSpan StandUpDuration = TimeSpan.FromSeconds(14);
 
     readonly int _sentBefore;
+
+    // The feet of a robot that stands up start outside their hard regions.
+    readonly bool _standsUp;
 
     internal EchoWalk(bool standingUp = false)
     {
         var echo = MaydayTestObjectMother.CreateEchoStructureWithDefaultMap();
+        _standsUp = standingUp;
         if (standingUp)
-        {
             echo.SetPostureForAllLegs(Timed<MaydayLegPosture>.Passed(MaydayLegPosture.Sitting));
-            echo.MoveTipsTo(Timed<MaydayStructureSet<Xyz>>.Passed(Stance.GetTipPositionsInThoraxFrameFor(
-                AtRiseWidth with
-                {
-                    Lean = Transform.FromXyz(new Xyz(Length.Zero, Length.Zero, StandUpSitDown.HoverDepth)),
-                })));
-        }
         else
             MaydayTestObjectMother.StandAtFootprints(echo, Motion.StandingStill);
 
@@ -79,12 +75,9 @@ internal sealed class EchoWalk
         _sentBefore = Structure.SentTips.Count;
         if (standingUp)
         {
-            // As StandUpSitDown raises the body at the rise width once the planner takes over, then steps the
-            // feet in to the default width; observed, so every property holds through the rise and the steps.
-            Planner.Goal = Clock.ScheduleIn(AtRiseWidth, StandUpSitDown.RiseDuration);
-            Ticks.TickFor(StandUpSitDown.RiseDuration + TimeSpan.FromSeconds(1), Observe);
-            Planner.Goal = Clock.ScheduleIn(Motion.StandingStill, StandUpSitDown.MoveDuration);
-            Ticks.TickFor(SettleDuration, Observe);
+            // As sway stands up; observed, so every property holds through the steps out, the rise and the steps in.
+            Planner.Goal = Clock.ScheduleIn(Motion.StandingStill, TimeSpan.Zero);
+            Ticks.TickFor(StandUpDuration, Observe);
         }
     }
 
@@ -124,14 +117,20 @@ internal sealed class EchoWalk
             + $"most lookups {Observations.Max(o => o.Status.PostureLookups)}; blocked: {string.Join(", ", blocked)}";
     }
 
-    /// <summary>P1 to P7 and P13 on every tick.</summary>
+    /// <summary>
+    /// P1 to P7 and P13 on every tick. While a robot stands up, P5 and P7 hold for each foot from when it first is in its
+    /// hard region.
+    /// </summary>
     internal void AssertEveryTickProperty(string id) => AssertEveryTickProperty(id, Observations);
 
     internal void AssertEveryTickProperty(string id, IReadOnlyList<Observation> observations)
     {
+        // The feet P5 and P7 hold for.
+        var entered = _standsUp ? [] : MaydayLegId.AllLegIds.ToHashSet();
         foreach (var (o, i) in observations.Select((o, i) => (o, i)))
         {
             var tick = $"{id}, tick {i}";
+            entered.UnionWith(MaydayLegId.AllLegIds.Where(l => !LegsOf(o)[l].OutsideHardRegion));
             var legs = LegsOf(o);
             var lean = o.Status.AppliedLean.IfNone(() => throw new InvalidOperationException($"{tick}: no lean."));
 
@@ -158,7 +157,7 @@ internal sealed class EchoWalk
             // P5
             o.SentTargets.IfSome(targets =>
             {
-                foreach (var legId in MaydayLegId.AllLegIds)
+                foreach (var legId in entered)
                     Assert.True(
                         Regions.InHard(legId, targets[legId].ViewedFrom(legId)),
                         $"{tick}: P5, {legId}'s target {targets[legId]} is outside its hard region.");
@@ -166,7 +165,7 @@ internal sealed class EchoWalk
 
             // P7
             Assert.True(
-                legs.All(l => !l.OutsideHardRegion),
+                entered.All(l => !legs[l].OutsideHardRegion),
                 $"{tick}: P7, a leg is flagged outside its hard region.");
 
             // P13
@@ -205,6 +204,8 @@ internal sealed class EchoWalk
                     $"{tick}: P6, a joint of {legId} turned {turn.Revolutions:F4} rev in one tick.");
             }
         }
+
+        Assert.True(entered.Count == MaydayLegId.AllLegIds.Count(), $"{id}: a foot never came into its hard region.");
     }
 
     // P8: over every window after the ramp up, the body keeps up at least a share of the commanded twist, along

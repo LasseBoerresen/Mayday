@@ -154,7 +154,7 @@ Sway, from its stand-up. File: `SwayWalkingPropertyTests.cs`.
 
 | Test | What it checks |
 |---|---|
-| `GivenSwaysWakeUp_WhenSwayingAMinuteAtZeroTwist_ThenTheBodyLeansAndEveryPropertyHolds` | Sway's stand-up as `StandUpSitDown` does it: `Sitting`, every tip `HoverDepth` (0.030 m) below the coxa mounts over its footprint at `RiseStanceRadius` (0.25 m), then the standing goal at that width arriving in `RiseDuration` (4 s), observed through the rise and 1 s more, then `Motion.StandingStill`, observed for 8 s while the feet step in to the default width; then a seeded random `SwayStep` lean every 2 s for a simulated minute: P1–P7 and P13 every tick, P10 at the end, and the body shifts more than 0.01 m from the standing lean during the sway, the rise left out. |
+| `GivenSwaysWakeUp_WhenSwayingAMinuteAtZeroTwist_ThenTheBodyLeansAndEveryPropertyHolds` | Sway's stand-up: from `Sitting`, the goal `Motion.StandingStill`, observed for 14 s, each foot held to P5 and P7 from when it first is in its hard region; then a seeded random `SwayStep` lean every 2 s for a simulated minute: P1–P7 and P13 every tick, P10 at the end, and the body shifts more than 0.01 m from the standing lean during the sway, the rise left out. |
 | `GivenSwaysWakeUp_WhenSwayingThreeMinutesWithTwistAndWidth_ThenItStepsEveryPropertyHoldsAndThePoseStaysNear` | Sway's stand-up, as above, then three simulated minutes of seeded (166) `SwayGoals`, renewed every 0.25 s from the planner's pose as the controller renews them, then 8 s standing still: P1–P7 and P13 every tick, P10 at the end, no goal times out, the body turns, legs lift, counted from the end of the stand-up's step-in, at least 18 and at most 234 times (13 per leg per minute; 218 at the 0.215 m stance, 201 at 0.2675 m), and the dead-reckoned pose stays within the sway's range, 0.03 m and 0.02 rev of where the sway started, at every tick. Prints the lifts, the farthest pose and the widths. |
 
 #### `WalkingSequencePropertyTests`
@@ -165,31 +165,15 @@ The echo twin of the manual walking test. File: `WalkingSequencePropertyTests.cs
 |---|---|
 | `GivenSittingRobot_WhenWalkingTheManualWalkingSequence_ThenEveryPropertyHoldsAndEachMoveGoesItsExpectedWay` | The echo twin of `WalkingManualTests`: the stand-up, then each move of `WalkingSequence` held for 10 s and settled for 8 s. Every per-tick property; after each move's settling, the feet home at its stance width (P10), and its pose change within 10% of the expected move and turn (at least 0.001 m and 0.001 rev, for a move expected not to move or turn). Prints each move's change. |
 
-### `StandUpSitDownTests`
+### `SitDownStandUpManualTests`
 
-Stands an echo Mayday up from sitting on its belly and sits it down again
-through `StandUpSitDown`, and checks, from where the looked-up postures put the
-tips (`RecordingMaydayStructure.ReachedTips`), that no foot moves sideways
-while it may carry weight. The first test starts the planner on an
-[`AcceleratedClock`](Base/README.md), five times as fast as the real one, so the class runs in `WallClockCollection`, without parallel tests; the others
-that stand up or sit down run on a `SimulatedClock` that ticks the planner,
-except the one whose planner never ticks. A foot
-counts as still if its thorax-frame x and y stay within 0.003 m of where it
-started, and a tip is at its target within 0.003 m: the map's lookup error at
-the footprints, about 0.002 m, with margin. File: `StandUpSitDownTests.cs`.
+Stands Mayday up and sits it down three times by the planner's goal. File:
+`SitDownStandUpManualTests.cs`.
 
 | Test | What it checks |
 |---|---|
-| `GivenSittingEchoRobot_WhenStandUp_ThenTheFeetHoverOverTheirRiseFootprintsStayThereWhileTheBodyRisesAndStepHome` | On an `AcceleratedClock`, with the planner running its own loop beside the thread that stands up. From `Sitting`, the first tips sent hover `HoverDepth` below the mounts over the footprints at `RiseStanceRadius` (0.25 m), no foot moves sideways from there to the last tips sent at the rise width, the last tips stand on the default footprints at `Motion.StandingStill`, the standing goal stays set, and the applied lean is within 0.001 m of the standing lean. |
-| `GivenDefaultMap_WhenStandingAtTheRiseWidthAtEveryHeightFromHoverToStanding_ThenEveryFootIsInItsHardRegion` | At 21 body heights from `HoverDepth` to the standing lean's 0.12 m, every footprint at `RiseStanceRadius`, and every point 0.003 m from it along each axis, is in its leg's hard region on the default map, so the planner never holds the rise. |
-| `GivenDefaultWalkingParameters_WhenReadingTheRiseWidth_ThenItLiesInsideTheStanceWidthRange` | `RiseStanceRadius` lies inside `WalkingParameters.StanceWidthRange`, so the planner walks it unclamped. |
-| `GivenAPlannerThatTakesOverLongAfterTheStandingGoalIsSet_WhenStandUp_ThenTheBodyRisesOverRiseDuration` | The planner's first tick is held back 12 s after the standing goal is set, longer than the legs' regions take to build. The goal is then still due `RiseDuration` ahead, within a tick, because the stand-up renews it until the planner takes over, and the body reaches the standing lean in at least nine tenths of `RiseDuration`'s ticks (90 seen: the lean shift rate of 0.02 m/s sets the pace of the 0.09 m rise, so a goal already due rises just as slowly). |
-| `GivenSittingEchoRobot_WhenTheFeetMoveToTheirHoverPointsInJointSpace_ThenNoTipDipsBelowItsSittingHeight` | Without the planner: from `Sitting`, 101 postures evenly between `Sitting` and the looked-up hover postures, as the joint driver turns each joint at a steady rate, keep every tip at or above its sitting height (within 0.0001 m), so the feet stay in the air while the belly carries the body. Prints each leg's lowest tip. |
-| `GivenEchoRobotStandingWiderThanTheRiseWidth_WhenSitDown_ThenTheFeetStepToTheRiseWidthAndTheBodyLowersOverThemAndTheLegsSit` | Standing at 0.28 m, as after walking wide, with the tips checked on those footprints: the feet start off their rise footprints and first step to them, then no foot moves sideways while the body lowers and lands, the last tips hover `HoverDepth` below the mounts over the rise footprints, every leg ends at `Sitting`, and the planner is idle with no goal. |
-| `GivenAStandUpStoppedBeforeThePlannerTookOver_WhenSitDown_ThenTheLegsSitAndNoGoalIsLeft` | With the tips still on their way to hover and the planner started and holding the standing goal, but still seeding while the tips are on their way, sitting down sets `Sitting` on every leg and leaves the planner idle with no goal. |
-| `GivenEchoRobotThatStoodUpAndSatDown_WhenStandUp_ThenItStandsAgain` | After standing up and sitting down on the same planner, a second `StandUp` reaches the rise width and then the standing lean with every tip on its footprint, and no foot moves sideways while the body rises. |
-| `GivenStandingUp_WhenCancelledWhileTheBodyRises_ThenStopsClearsTheGoalAndCanSitDown` | Cancelled once the planner has taken over and the body is more than 0.01 m below the standing lean, `StandUp` throws `OperationCanceledException` and clears the goal, the planner turns idle, and `SitDown` then sets `Sitting` on every leg. |
-| `GivenAPlannerThatNeverTicks_WhenStandUp_ThenTimesOutWithTheStatus` | With the planner not started and a `FakeTimeProvider` advanced 1 s at a time, `StandUp` throws, within 10 simulated minutes, a `TimeoutException` naming the step the planner did not do (`take over`) and its applied lean. |
+| `GivenSittingEchoRobotWithAStartedPlanner_WhenStandingUpAndSittingDownThreeTimes_ThenItGetsThereEachTimeAndTurnsIdle` | The echo twin, with the planner running its own loop beside the thread that sets the goals, on an [`AcceleratedClock`](Base/README.md) five times as fast as the real one, so the class runs in `WallClockCollection`, without parallel tests. |
+| `GivenSittingRobot_WhenStandingUpAndSittingDownThreeTimes_ThenNoFootDragsAndNoServoFails` (`[ManualRobotFact]`) | The human confirms after each move that no foot dragged under load, and at the end that no servo failed. |
 
 ### `DefaultMaydayDirectMotionCommanderTests`
 
@@ -232,16 +216,15 @@ the same angles to 0, then the same in the negative direction. File:
 | `GivenStandingRobot_WhenPitchingStepByStep_ThenBodyPitchesBothWays` (`[ManualRobotFact]`) | Pitching about Y: the front dipped for positive angles and rose for negative ones. |
 | `GivenStandingRobot_WhenYawingStepByStep_ThenBodyTurnsBothWays` (`[ManualRobotFact]`) | Yawing about Z: the body turned left (anticlockwise seen from above) for positive angles and right for negative ones. |
 
-Each lean manual test starts the planner's tracking and stands Mayday up through
-`StandUpSitDown`, as sway does: every foot through the air over its footprint,
-then the planner raises the body over feet that stay put, after first working
-out where each leg can reach (about 2 s, once per process). It then asks the
+Each lean manual test starts the planner's tracking and stands Mayday up as
+sway does, by the goal `Motion.StandingStill` (`SittingAndStanding`), after the
+planner has worked out where each leg can reach (about 2 s, once per process).
+It then asks the
 human to confirm Mayday stands still and level about 0.12 m above the floor.
 It sets each step's goal over 2/3 s and waits 1/3 s more, a third of the other manual
 tests' 2 s move and 1 s settle, and after each direction asks what the body
-did, up to about 0.02 rev. It sits down through `StandUpSitDown`: the body
-lowers over feet that stay put, the belly lands and the legs move through the
-air to `Sitting`. The prompt window stays open throughout and shows each move
+did, up to about 0.02 rev. It sits down by the goal `Motion.Sitting`.
+The prompt window stays open throughout and shows each move
 as it starts (`Standing up. …`, `Rolling to +0.01 rev.`, …,
 `Done. Sitting down.`).
 
@@ -257,7 +240,7 @@ twin is in `WalkingSequencePropertyTests`. File: `WalkingManualTests.cs`.
 
 | Test | What it checks |
 |---|---|
-| `GivenStandingRobot_WhenWalkingEachWayAndChangingTheStanceWidth_ThenItMovesAsCommanded` (`[ManualRobotFact]`) | Stands up through `StandUpSitDown` as the lean manual tests do, and asks the human to confirm Mayday stands still and level, at the standing height, with 0.5 m of clear floor around it. Then for each move it sets the move's goal again every 0.2 s for 10 s, then the standing-still goal at the move's width for 8 s, tells the human the pose change the planner reckons, and asks whether Mayday went the expected way, about the expected distance (0.300 m) or angle (0.200 rev) within 30%, or to the new width without the body moving, without falling, dragging a foot or putting a foot under its body. It sits down through `StandUpSitDown`, also after a failure: the feet step to the rise width, then the body lowers and the belly lands. |
+| `GivenStandingRobot_WhenWalkingEachWayAndChangingTheStanceWidth_ThenItMovesAsCommanded` (`[ManualRobotFact]`) | Stands up as the lean manual tests do, and asks the human to confirm Mayday stands still and level, at the standing height, with 0.5 m of clear floor around it. Then for each move it sets the move's goal again every 0.2 s for 10 s, then the standing-still goal at the move's width for 8 s, tells the human the pose change the planner reckons, and asks whether Mayday went the expected way, about the expected distance (0.300 m) or angle (0.200 rev) within 30%, or to the new width without the body moving, without falling, dragging a foot or putting a foot under its body. It sits down by the goal `Motion.Sitting`, also after a failure. |
 
 Helper: [Base](./Base/README.md).
 
@@ -278,14 +261,13 @@ Helper: [Base](./Base/README.md).
   `MAYDAY_HUMAN_IS_PRESENT` are `True` (`TestConfiguration`). They are not
   `[PhysicalRobotFact]`, so the pre-push gate never runs them unattended.
 - In a `finally`, even after a failed assertion or a missing answer, a manual
-  test first sits down through `StandUpSitDown` while the planner still ticks,
+  test first sits down by the goal `Motion.Sitting` while the planner still ticks,
   then cancels tracking, waits 1 s for the loop to stop and cancels the joints'
   token; `using` disposes the `DynamixelJointFactory`. A sit-down that times
-  out or is refused is written to the console, not thrown, so it does not hide
+  out is written to the console, not thrown, so it does not hide
   the test's own failure, and the robot stays where it is.
-- The stand-up that runs the planner's own loop on an `AcceleratedClock` asserts only
-  that conditions are eventually met, with a 1 minute guard against a hung
-  test.
+- The echo twin that runs the planner's own loop on an `AcceleratedClock` asserts only
+  that each move is eventually done, within the 40 s `SittingAndStanding` gives it.
 - The run at the coverage-centred footprints (2026-12-19) gave the values
   `ReachBudget.Measured` holds: smallest rotation 0.0426 rev about the yaw
   axis, smallest shift 4.70 cm along (±1, ±1, −1)/√3, each less 1/64 m;
@@ -307,8 +289,8 @@ Helper: [Base](./Base/README.md).
   per process; writes the measurements to the test output.
 - The manual tests open the FTDI adapter and serial port, initialize all 18
   joints, start the joint loop and the planner's tracking loop, and move the
-  robot: standing up through `StandUpSitDown` (about 8 s), 12 steps of 1 s
-  each, then sitting down (about 10 s), about half a minute per axis for the
+  robot: standing up (about 5 s), 12 steps of 1 s
+  each, then sitting down (about 5 s), about half a minute per axis for the
   lean tests; the walking test walks six moves of 18 s each, about three minutes
   with the questions. The first test in a process waits about 2 s more while
   the planner works out where each leg can reach. The planner logs a console
