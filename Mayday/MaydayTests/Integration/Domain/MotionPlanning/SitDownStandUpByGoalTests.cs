@@ -70,6 +70,48 @@ public class SitDownStandUpByGoalTests(ITestOutputHelper output)
         robot.AssertStandsAt(Motion.Sitting, WalkingParameters.Default.LowStanceWidth);
     }
 
+    public record StartInput(TestId Id, MaydayLegPosture Start, Motion Goal)
+    {
+        public override string ToString() => Id;
+    }
+
+    public static TheoryData<StartInput> DataFor_GivenLegsInAStartPosture_WhenTheGoalSitsOrStands_ThenTheFeetStepIntoReachAndTheBodyGetsThere()
+    {
+        TheoryData<StartInput> data = [];
+        foreach (var (name, start) in new[]
+                 {
+                     (nameof(MaydayLegPosture.Sitting), MaydayLegPosture.Sitting),
+                     (nameof(MaydayLegPosture.SittingTall), MaydayLegPosture.SittingTall),
+                     (nameof(MaydayLegPosture.StandingWide), MaydayLegPosture.StandingWide),
+                     (nameof(MaydayLegPosture.Neutral), MaydayLegPosture.Neutral),
+                 })
+        {
+            data.Add(new StartInput($"{name}, to sitting", start, Motion.Sitting));
+            data.Add(new StartInput($"{name}, to standing", start, Motion.StandingStill));
+        }
+
+        return data;
+    }
+
+    [Theory]
+    [MemberData(nameof(DataFor_GivenLegsInAStartPosture_WhenTheGoalSitsOrStands_ThenTheFeetStepIntoReachAndTheBodyGetsThere))]
+    public void GivenLegsInAStartPosture_WhenTheGoalSitsOrStands_ThenTheFeetStepIntoReachAndTheBodyGetsThere(
+        StartInput input)
+    {
+        // Given
+        EchoRobot robot = new(s => s.SetPostureForAllLegs(Timed<MaydayLegPosture>.Passed(input.Start)));
+
+        // When
+        robot.MoveTo(input.Goal);
+
+        // Then
+        robot.AssertStandsAt(
+            input.Goal,
+            input.Goal == Motion.Sitting ? WalkingParameters.Default.LowStanceWidth : input.Goal.StanceRadius);
+        output.WriteLine($"Grounded feet slid at most {robot.FarthestSlide.Meters:F4} m.");
+        Assert.True(robot.FarthestSlide <= LargestSlide, $"A grounded foot slid {robot.FarthestSlide.Meters:F4} m.");
+    }
+
     [Fact]
     public void GivenStandingAtTheEdgeOfTheReachBudget_WhenTheGoalSits_ThenTheBodyStraightensAndSits()
     {
@@ -164,7 +206,9 @@ public class SitDownStandUpByGoalTests(ITestOutputHelper output)
         {
             foreach (var legId in MaydayLegId.AllLegIds)
             {
-                if (Legs()[legId].Phase != MaydayPlannerStatus.Phase.Grounded)
+                // A foot still held in the air by a sitting robot does not slide over the ground.
+                if (Legs()[legId].Phase != MaydayPlannerStatus.Phase.Grounded
+                    || Legs()[legId].GroundPosition.Z > WalkingParameters.Default.SettleTolerance)
                 {
                     _touchdowns.Remove(legId);
                     continue;

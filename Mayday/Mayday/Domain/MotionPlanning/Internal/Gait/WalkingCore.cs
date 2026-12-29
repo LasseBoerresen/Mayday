@@ -64,7 +64,7 @@ public static class WalkingCore
     /// <item><b>Lifts.</b> A leg wants to lift when its foot is a whole step from its landing point, or at least
     /// <see cref="WalkingParameters.SettleTolerance"/> from it, when its remaining travel is shorter than it drifts
     /// during one swing, or when its foot is outside its hard region, at the lean or at a low goal's lean, and its landing
-    /// point inside. Legs lift most urgent first: least remaining travel, then farthest from the landing point,
+    /// point inside, or when its foot is more than the settle tolerance above the ground. Legs lift most urgent first: least remaining travel, then farthest from the landing point,
     /// then in ring order from the front-left. A leg lifts only when no neighbour is in the air, fewer than
     /// <see cref="WalkingParameters.MaxLegsInAir"/> legs swing, its whole swing stays in its hard region or, from
     /// outside it, enters it once and lands in it, its swing,
@@ -345,6 +345,10 @@ public static class WalkingCore
     static bool WantsToLift(
         GroundedLeg leg, Length distance, StepPlan step, Length remaining, Twist twist, WalkingParameters parameters)
     {
+        // A foot in the air above its landing point still has to step down.
+        if (leg.Position.Z > parameters.SettleTolerance)
+            return true;
+
         var threshold = step.StepLength > parameters.SettleTolerance ? step.StepLength : parameters.SettleTolerance;
         if (distance >= threshold)
             return true;

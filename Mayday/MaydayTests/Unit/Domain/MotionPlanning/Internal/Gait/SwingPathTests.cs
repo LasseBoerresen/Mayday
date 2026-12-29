@@ -37,6 +37,26 @@ public class SwingPathTests
         Assert.Equal(1, swing.ProgressAt(swing.Duration));
     }
 
+    [Theory]
+    [InlineData(0.01, 0.03)]
+    [InlineData(0.05, 0.05)]
+    public void GivenALiftAboveTheGround_WhenPositionAt_ThenItStartsThereRisesToTheHigherOfItAndTheLiftHeightAndLands(
+        double liftHeight, double peakExpected)
+    {
+        // Given
+        var lift = Lift with { Z = Length.FromMeters(liftHeight) };
+
+        // When
+        var swing = SwingPath.Between(lift, Landing, TimeSpan.FromSeconds(0.5), Parameters);
+        var heights = Enumerable.Range(0, 51).Select(i => swing.PositionAt(TimeSpan.FromMilliseconds(10 * i)).Z.Meters).ToList();
+
+        // Then
+        Assert.True(swing.PositionAt(TimeSpan.Zero).IsAlmostEqual(lift, Nanometre));
+        Assert.Equal(peakExpected, heights.Max(), 1e-9);
+        Assert.Equal(0, heights.Last(), 1e-9);
+        Assert.All(heights.Zip(heights.Skip(1)), p => Assert.True(Math.Abs(p.Second - p.First) < 0.005, "It jumps."));
+    }
+
     [Fact]
     public void GivenSwingInFlight_WhenPositionsFrom_ThenAreItsPositionsEveryIntervalThenItsLanding()
     {

@@ -7,9 +7,10 @@ using Length = UnitsNet.Length;
 namespace Mayday.Domain.MotionPlanning.Internal.Gait;
 
 /// <summary>
-/// The path of one swinging foot in the ground frame, from its lift point to its landing point, both on the ground:
+/// The path of one swinging foot in the ground frame, from its lift point to its landing point on the ground:
 /// minimum-jerk along the straight chord between them, while it rises and falls by a minimum-jerk profile to its
-/// lift height, peaking halfway through. Immutable; a re-aim gives a new path with the same duration.
+/// lift height, peaking halfway through. A foot that lifts from above the ground, as one of a sitting robot may, rises no
+/// higher than it hangs if that is above the lift height. Immutable; a re-aim gives a new path with the same duration.
 /// </summary>
 public sealed record SwingPath
 {
@@ -27,7 +28,7 @@ public sealed record SwingPath
         (_x, _y, _horizontalStart) = (x, y, horizontalStart);
     }
 
-    /// <summary>Where the foot lifts, on the ground.</summary>
+    /// <summary>Where the foot lifts, on the ground or above it.</summary>
     public Xyz Lift { get; }
 
     /// <summary>Where the foot lands, on the ground.</summary>
@@ -41,11 +42,11 @@ public sealed record SwingPath
 
     /// <summary>
     /// A swing from <paramref name="lift"/> to <paramref name="landing"/> over <paramref name="duration"/>, rising
-    /// to <see cref="WalkingParameters.LiftHeight"/>.
+    /// to <see cref="WalkingParameters.LiftHeight"/>, or staying at the lift point's height until halfway if that is higher.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">A duration of zero or less.</exception>
     public static SwingPath Between(Xyz lift, Xyz landing, TimeSpan duration, WalkingParameters parameters) =>
-        Between(lift, landing, duration, parameters.LiftHeight);
+        Between(lift, landing, duration, UnitMath.Max(parameters.LiftHeight, lift.Z));
 
     /// <summary>
     /// The nominal duration of a swing over <paramref name="distance"/> by a foot drifting at
@@ -148,13 +149,15 @@ public sealed record SwingPath
     Length HeightAt(TimeSpan sinceLift)
     {
         // A minimum-jerk rise over the first half and a minimum-jerk fall over the second, each from rest.
-        if (sinceLift <= TimeSpan.Zero || sinceLift >= Duration)
+        if (sinceLift <= TimeSpan.Zero)
+            return Lift.Z;
+        if (sinceLift >= Duration)
             return Length.Zero;
 
         var half = Duration.TotalSeconds / 2;
         var t = sinceLift.TotalSeconds;
         var rise = t < half
-            ? MinimumJerk.From(AxisState.RestingAt(0), Height.Meters, half).Sample(t)
+            ? MinimumJerk.From(AxisState.RestingAt(Lift.Z.Meters), Height.Meters, half).Sample(t)
             : MinimumJerk.From(AxisState.RestingAt(Height.Meters), 0, half).Sample(t - half);
 
         return Length.FromMeters(rise.Position);

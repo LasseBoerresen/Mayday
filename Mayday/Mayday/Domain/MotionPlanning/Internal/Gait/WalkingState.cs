@@ -42,8 +42,11 @@ public sealed record WalkingState(
 /// <param name="LastCommandedPosture">Where the leg's next posture lookup starts from.</param>
 public abstract record LegState(MaydayLegPosture LastCommandedPosture);
 
-/// <summary>A foot on the ground, holding the robot up.</summary>
-/// <param name="Position">Where the foot stands, in the ground frame.</param>
+/// <summary>
+/// A foot on the ground, holding the robot up; or, before its first step, a foot held still in the air by a robot the
+/// planner took over from sitting.
+/// </summary>
+/// <param name="Position">Where the foot is, in the ground frame.</param>
 /// <param name="LastCommandedPosture">Where the leg's next posture lookup starts from.</param>
 public sealed record GroundedLeg(Xyz Position, MaydayLegPosture LastCommandedPosture) : LegState(LastCommandedPosture);
 

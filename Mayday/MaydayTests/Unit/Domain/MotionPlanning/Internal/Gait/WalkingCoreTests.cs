@@ -633,6 +633,32 @@ public class WalkingCoreTests
     }
 
     [Fact]
+    public void GivenAFootHeldInTheAirOverItsFootprint_WhenTheGoalLeans_ThenItStepsDownBeforeTheLeanMoves()
+    {
+        // Given
+        var leg = MaydayLegId.LeftFront;
+        var standing = StandingAt();
+        var state = standing.WithLeg(leg, new GroundedLeg(
+            Footprints[leg] with { Z = Length.FromMeters(0.03) }, standing.Legs[leg].LastCommandedPosture));
+        var goalLean = StandingLean with { Xyz = StandingLean.Xyz + new Xyz(0, 0, 0.01) };
+        // A leg in the air cannot lift another tick, so its neighbours keep it up for the first one.
+        state = state.WithLeg(MaydayLegId.LeftCenter, new SwingingLeg(
+            SwingPath.Between(
+                Footprints[MaydayLegId.LeftCenter], Footprints[MaydayLegId.LeftCenter], 3 * Dt, Parameters),
+            TimeSpan.Zero, standing.Legs.LC.LastCommandedPosture));
+
+        // When
+        var results = TickFor(state, GoalOf(Twist.Zero, goalLean, TimeSpan.Zero), TimeSpan.FromSeconds(3));
+
+        // Then
+        var lifted = results.FindIndex(r => r.State.Legs[leg] is SwingingLeg);
+        Assert.True(lifted > 0, "The foot lifted at once, or never.");
+        Assert.All(results.Take(lifted), r => Assert.True(r.Status.LeanHeld));
+        Assert.Equal(Footprints[leg], Assert.IsType<GroundedLeg>(results.Last().State.Legs[leg]).Position);
+        Assert.Equal(goalLean.Xyz, results.Last().Status.AppliedLean.Xyz, new XyzComparer(1e-9));
+    }
+
+    [Fact]
     public void GivenStanding_WhenNext_ThenEachLegKeepsThePostureTheReachGivesItsTarget()
     {
         // Given

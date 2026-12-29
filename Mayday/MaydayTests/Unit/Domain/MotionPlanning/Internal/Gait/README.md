@@ -35,6 +35,7 @@ tip moves sideways and up); one 50 ms tick per call.
 | `GivenStanding_WhenTheGoalIsLowWithATwist_ThenTheFeetStepWiderAndTheBodySinksWithoutWalking` | The feet land at `LowStanceWidth`, the body does not move, the lean arrives. |
 | `GivenALowBody_WhenTheGoalRises_ThenTheFeetStayWideUntilItHasRisenAndThenStepToTheGoalsWidth` | The width follows the applied height, and the feet end on the goal's footprints. |
 | `GivenAFootWhereItCannotReachUnderALowGoal_WhenTicking_ThenTheBodyWaitsAtTheLowBodyHeightUntilItHasSteppedIn` | The lean stays at or above `LowBodyHeight` until every foot stands in reach at the goal. |
+| `GivenAFootHeldInTheAirOverItsFootprint_WhenTheGoalLeans_ThenItStepsDownBeforeTheLeanMoves` | The lean is held until the foot lifts, and the foot lands on the ground. |
 | `GivenJointSpeedLimit_WhenAFootLifts_ThenItsSwingIsLengthenedAsNeeded` (theory) | The nominal swing for fast joints, a longer one up to the longest for slower joints, and no lift (`SwingJointSpeed`) when even the longest is too fast. |
 | `GivenASwingAimedAwayFromItsLandingPoint_WhenNext_ThenItIsReAimedThere` | Re-aim to the new landing point at the same duration. |
 | `GivenEveryFootHomeAndTheBodyAtRest_WhenTheGoalLeans_ThenTheLeanMovesTowardItWithinTheRate` (theory) | The lean steps along its path to arrive in time, at most the shift rate, all the way when it arrives this tick; the tips follow the applied lean. |
@@ -120,6 +121,7 @@ On `Base/GaitReach`'s regions, every foot on its footprint.
 | Test | What it checks |
 |---|---|
 | `GivenSwing_WhenPositionAtItsEnds_ThenIsTheLiftAndLandingPointsOnTheGround` | The ends. |
+| `GivenALiftAboveTheGround_WhenPositionAt_ThenItStartsThereRisesToTheHigherOfItAndTheLiftHeightAndLands` (theory: 0.01 m, 0.05 m) | A swing from above the ground starts at its height and lands on the ground, without a jump. |
 | `GivenSwingInFlight_WhenPositionsFrom_ThenAreItsPositionsEveryIntervalThenItsLanding` | `PositionsFrom`. |
 | `GivenSwing_WhenPositionHalfway_ThenIsAtTheChordsMiddleAtTheLiftHeight` | The peak. |
 | `GivenDistanceAndDrift_WhenNominalDuration_ThenIsDistanceOverSwingSpeedClamped` (theory) | The nominal duration and its clamps. |
