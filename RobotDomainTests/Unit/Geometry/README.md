@@ -68,13 +68,14 @@ File: `Triangle3DTests.cs`.
 
 ### `XyzTests`
 
-Checks `Xyz` construction.
+Checks `Xyz` construction and how far along a segment a point lies.
 File: `XyzTests.cs`.
 
 | Test | What it checks |
 |---|---|
 | `GivenCoordinatesBeyondTheRobotsReach_WhenCreate_ThenKeepsTheCoordinates` (inline theory) | `new Xyz(x, y, z)` keeps large coordinates (10 m, -250 m, 1000 m) as meters, without clamping. |
 | `GivenNaNCoordinate_WhenCreate_ThenThrowsArgumentException` | A `NaN` coordinate throws `ArgumentException`. |
+| `GivenAPointBesideASegmentFromTheOrigin_WhenGetFractionOfProgressBetween_ThenIsWhereItsNearestPointLies` | Theory: beside its middle 0.5, before its start 0, past its end 1, and 0 on a segment of no length. |
 
 The shared helpers come from `TestSupport.TestObjectFactory`
 (`AssertTransformEqual`, `TestMessage`), not from this folder.
