@@ -87,36 +87,69 @@ under a `FakeTimeProvider`. File: `TrackingMaydayMotionPlannerTests.cs`.
 | `GivenLegsCommandedToStandTilted_WhenFirstTick_ThenTheAppliedLeanFitsTheirTips` | Seeding fits the lean to the commanded tips of a tilted stance, within 3 mm and 0.005 rev. |
 | `GivenGoalSetAgainBeforeTheTimeout_WhenTicking_ThenTheTimeoutCountsFromTheLastSet` | A walking goal set again just before 0.5 s is not timed out; 0.5 s after the last set it is. |
 
-### `WalkingPropertyTests`
+### The walking property tests
 
-Walks the planner on an echo structure with the default map, recording what
+Five classes, which xUnit runs in parallel because a walk is deterministic and
+shares nothing that changes with another. Through
+[`EchoWalk`](Base/README.md) each walks the planner on an echo structure with the default map, recording what
 it sends (`RecordingMaydayStructure`), tick by tick under a `FakeTimeProvider`
-(`WalkingGoalRenewer`), from every tip on its footprint, and checks the
+(`WalkingGoalRenewer`), from every tip on its footprint, and checks these
 properties of the
-[design's verification plan](../../../../../docs/designs/may-121-reactive-stepping.md)
-: P1 (the grounded feet keep their distances to 1 µm), P2 (every tip within
+[design's verification plan](../../../../../docs/designs/may-121-reactive-stepping.md):
+P1 (the grounded feet keep their distances to 1 µm), P2 (every tip within
 1.2 cm of its target), P3 (the centre of mass at least 1.5 cm inside the
 grounded feet), P4 (no neighbours swing together), P5 and P7 (every target in its hard region, none
 flagged), P6 (no joint turns faster than the joint speed limit between ticks),
 P8 (the body keeps at least half the capped twist over every 2 s window after
 the first second), P9 (no leg lifts again within one swing of landing), P10 (feet home after
 settling), P11 (idle after the goal is cleared), P12 (the goal timeout), P13
-(at most 1,000 lookups a tick) and P14 (the pose). File:
-`WalkingPropertyTests.cs`.
+(at most 1,000 lookups a tick) and P14 (the pose).
+
+#### `WalkingAtTheCapPropertyTests`
+
+Walks for a minute in each direction at the fastest twist. File: `WalkingAtTheCapPropertyTests.cs`.
 
 | Test | What it checks |
 |---|---|
 | `GivenStandingRobot_WhenWalkingAMinuteAtTheCap_ThenEveryPropertyHolds` (theory: forward, backward, sideways, turn in place, a mix) | A simulated minute at the twist (5 cm/s or 0.03 rev/s, the cap), then 8 s at zero twist and 1 s without a goal: P1–P7 and P13 every tick, P8 and P9 while walking, P10 at the end of the settling, P11, and that some leg lifted. Prints lifts, distance and the most lookups. |
+
+#### `WalkingPropertyTests`
+
+Shorter walks: stopping, turning around and leaning. File: `WalkingPropertyTests.cs`.
+
+| Test | What it checks |
+|---|---|
 | `GivenWalkingRobot_WhenTheGoalIsNoLongerRenewed_ThenTheTwistIsZeroWithinTheTimeoutAndARampAndTheLeanIsKept` | P12: walking forward, once the goal stops being renewed the twist is zero after 0.5 s, a ramp and a tick, the status reports the timeout and keeps the goal's lean. |
 | `GivenStandingRobot_WhenWalkingForwardTenSeconds_ThenThePoseIsTheSummedAchievedTwist` | P14: the pose is the summed achieved twist within 1%, without yaw. |
-| `GivenSwaysWakeUp_WhenSwayingAMinuteAtZeroTwist_ThenTheBodyLeansAndEveryPropertyHolds` | Sway's stand-up as `StandUpSitDown` does it: `Sitting`, every tip `HoverDepth` (0.030 m) below the coxa mounts over its footprint at `RiseStanceRadius` (0.25 m), then the standing goal at that width arriving in `RiseDuration` (4 s), observed through the rise and 1 s more, then `Motion.StandingStill`, observed for 8 s while the feet step in to the default width; then a seeded random `SwayStep` lean every 2 s for a simulated minute: P1–P7 and P13 every tick, P10 at the end, and the body shifts more than 0.01 m from the standing lean during the sway, the rise left out. |
-| `GivenSwaysWakeUp_WhenSwayingThreeMinutesWithTwistAndWidth_ThenItStepsEveryPropertyHoldsAndThePoseStaysNear` | Sway's stand-up, as above, then three simulated minutes of seeded (166) `SwayGoals`, renewed every 0.25 s from the planner's pose as the controller renews them, then 8 s standing still: P1–P7 and P13 every tick, P10 at the end, no goal times out, the body turns, legs lift, counted from the end of the stand-up's step-in, at least 18 and at most 234 times (13 per leg per minute; 218 at the 0.215 m stance, 201 at 0.2675 m), and the dead-reckoned pose stays within the sway's range, 0.03 m and 0.02 rev of where the sway started, at every tick. Prints the lifts, the farthest pose and the widths. |
 | `GivenStandingRobot_WhenTheTwistChangesDirectionEverySecond_ThenEveryPropertyHoldsAndTheFeetSettleHome` | Thirty seconds of a twist that changes direction every second, then settling: every per-tick property, and the feet home. |
 | `GivenWalkingRobotWithALegInTheAir_WhenTheGoalIsCleared_ThenItLandsBeforeThePlannerTurnsIdle` | Cleared mid-swing, every tip is on the ground when the planner turns idle, and every per-tick property holds until then. |
 | `GivenWalkingRobot_WhenTheGoalLeansEveryTwoSeconds_ThenTheBodyLeansAndEveryPropertyHolds` | Walking forward at 5 cm/s with a seeded random `SwayStep` lean every 2 s for a minute: every per-tick property, and the body shifts more than 1 cm. |
+
+#### `WidthWalkingPropertyTests`
+
+Changes of the stance width. File: `WidthWalkingPropertyTests.cs`.
+
+| Test | What it checks |
+|---|---|
 | `GivenStandingRobot_WhenTheWidthChangesToEachEndOfTheRange_ThenTheFeetStepToItsFootprintsAndEveryPropertyHolds` | CUJ 8 standing: widened to the greatest width of `StanceWidthRange`, then narrowed to the least, 8 s each: every per-tick property, the feet home at each width's footprints (P10), and no clamp reported. |
 | `GivenWalkingRobot_WhenTheWidthChangesMidWalk_ThenEveryPropertyHoldsAndTheFeetSettleOnTheNewFootprints` | CUJ 8 walking: 5 s forward at 5 cm/s, then 10 s at the least width and 10 s at the greatest, then settling at the greatest: every per-tick property, and the feet home at the greatest width's footprints. |
 | `GivenStandingRobot_WhenTheGoalsWidthIsOutsideTheRange_ThenItIsClampedReportedAndTheFeetStepToTheNearestEnd` | A width 1.5 times the greatest: every tick reports it commanded, clamped and applied at the greatest width; every per-tick property, and the feet home there. |
+
+#### `SwayWalkingPropertyTests`
+
+Sway, from its stand-up. File: `SwayWalkingPropertyTests.cs`.
+
+| Test | What it checks |
+|---|---|
+| `GivenSwaysWakeUp_WhenSwayingAMinuteAtZeroTwist_ThenTheBodyLeansAndEveryPropertyHolds` | Sway's stand-up as `StandUpSitDown` does it: `Sitting`, every tip `HoverDepth` (0.030 m) below the coxa mounts over its footprint at `RiseStanceRadius` (0.25 m), then the standing goal at that width arriving in `RiseDuration` (4 s), observed through the rise and 1 s more, then `Motion.StandingStill`, observed for 8 s while the feet step in to the default width; then a seeded random `SwayStep` lean every 2 s for a simulated minute: P1–P7 and P13 every tick, P10 at the end, and the body shifts more than 0.01 m from the standing lean during the sway, the rise left out. |
+| `GivenSwaysWakeUp_WhenSwayingThreeMinutesWithTwistAndWidth_ThenItStepsEveryPropertyHoldsAndThePoseStaysNear` | Sway's stand-up, as above, then three simulated minutes of seeded (166) `SwayGoals`, renewed every 0.25 s from the planner's pose as the controller renews them, then 8 s standing still: P1–P7 and P13 every tick, P10 at the end, no goal times out, the body turns, legs lift, counted from the end of the stand-up's step-in, at least 18 and at most 234 times (13 per leg per minute; 218 at the 0.215 m stance, 201 at 0.2675 m), and the dead-reckoned pose stays within the sway's range, 0.03 m and 0.02 rev of where the sway started, at every tick. Prints the lifts, the farthest pose and the widths. |
+
+#### `WalkingSequencePropertyTests`
+
+The echo twin of the manual walking test. File: `WalkingSequencePropertyTests.cs`.
+
+| Test | What it checks |
+|---|---|
 | `GivenSittingRobot_WhenWalkingTheManualWalkingSequence_ThenEveryPropertyHoldsAndEachMoveGoesItsExpectedWay` | The echo twin of `WalkingManualTests`: the stand-up, then each move of `WalkingSequence` held for 10 s and settled for 8 s. Every per-tick property; after each move's settling, the feet home at its stance width (P10), and its pose change within 10% of the expected move and turn (at least 0.001 m and 0.001 rev, for a move expected not to move or turn). Prints each move's change. |
 
 ### `StandUpSitDownTests`
@@ -189,7 +222,7 @@ the same angles to 0, then the same in the negative direction. File:
 Each lean manual test starts the planner's tracking and stands Mayday up through
 `StandUpSitDown`, as sway does: every foot through the air over its footprint,
 then the planner raises the body over feet that stay put, after first working
-out where each leg can reach (about 12 s, once per process). It then asks the
+out where each leg can reach (about 2 s, once per process). It then asks the
 human to confirm Mayday stands still and level about 0.12 m above the floor.
 It sets each step's goal over 2/3 s and waits 1/3 s more, a third of the other manual
 tests' 2 s move and 1 s settle, and after each direction asks what the body
@@ -207,7 +240,7 @@ Walks the real Mayday at a commanded twist through `TrackingMaydayMotionPlanner`
 (MAY-121 Step 8, CUJ 6), through the moves of `WalkingSequence`: forward,
 backward and to the left at 0.03 m/s and turning left in place at 0.02 rev/s,
 10 s each, then stepping out to 1.2 times the default stance width and back. Its echo
-twin is in `WalkingPropertyTests`. File: `WalkingManualTests.cs`.
+twin is in `WalkingSequencePropertyTests`. File: `WalkingManualTests.cs`.
 
 | Test | What it checks |
 |---|---|
@@ -264,7 +297,7 @@ Helper: [Base](./Base/README.md).
   robot: standing up through `StandUpSitDown` (about 8 s), 12 steps of 1 s
   each, then sitting down (about 10 s), about half a minute per axis for the
   lean tests; the walking test walks six moves of 18 s each, about three minutes
-  with the questions. The first test in a process waits about 12 s more while
+  with the questions. The first test in a process waits about 2 s more while
   the planner works out where each leg can reach. The planner logs a console
   line for any clamped goal. Each question opens a PowerShell prompt window (`ConsoleWindowHumanPrompt`, Windows only,
   10 minute timeout).

@@ -20,7 +20,7 @@ namespace MaydayTests.Integration.Domain.MotionPlanning;
 /// at 0.03 m/s and turning left in place at 0.02 rev/s for 10 s each, then stepping out to 1.2 times the default
 /// stance width and back, and asks the person watching after each move whether it went the expected way and about
 /// the expected distance, without a fall, a dragging foot or a foot under the body. Its echo twin in the gate,
-/// <see cref="WalkingPropertyTests"/>, walks the same <see cref="WalkingSequence"/>.
+/// <see cref="WalkingSequencePropertyTests"/>, walks the same <see cref="WalkingSequence"/>.
 /// </summary>
 [TestSubject(typeof(TrackingMaydayMotionPlanner))]
 public class WalkingManualTests(ITestOutputHelper output)
