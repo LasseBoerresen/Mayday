@@ -160,23 +160,19 @@ param(
         $value
     },
     [scriptblock] $ConnectedCommand = {
-        # The serial number Dynamixel's NativeSerialPortCommunicationBus opens the robot's adapter by.
-        $serialNumber = 'FT2H2YMW'
-        $adapter = Get-CimInstance Win32_PnPEntity | Where-Object { $_.DeviceID -like "FTDIBUS\*+$serialNumber*" } |
-            Select-Object -First 1
-        if (-not $adapter -or $adapter.Name -notmatch '\((COM\d+)\)') {
-            Write-Host "Robot not connected: no FTDI serial adapter with serial number $serialNumber is present."
+        $portName = Get-RobotAdapterPort
+        if (-not $portName) {
+            Write-Host "Robot not connected: no FTDI serial adapter with serial number $RobotAdapterSerialNumber is present."
             $global:LASTEXITCODE = 1
             return
         }
-        $portName = $Matches[1]
         $port = New-Object System.IO.Ports.SerialPort $portName
         try {
             $port.Open()
             $global:LASTEXITCODE = 0
         }
         catch {
-            Write-Host "Robot not connected: port $portName of adapter $serialNumber does not open: $($_.Exception.Message)"
+            Write-Host "Robot not connected: port $portName of adapter $RobotAdapterSerialNumber does not open: $($_.Exception.Message)"
             $global:LASTEXITCODE = 1
         }
         finally { $port.Dispose() }
@@ -210,6 +206,7 @@ if (-not $PSBoundParameters.ContainsKey('TestProjects')) {
 }
 . (Join-Path $PSScriptRoot 'test-timings.ps1')
 . (Join-Path $PSScriptRoot 'robot-lock.ps1')
+. (Join-Path $PSScriptRoot 'robot-adapter.ps1')
 Set-Location $RepoRoot
 
 # git runs hooks of a linked worktree with GIT_DIR (and for some hooks GIT_INDEX_FILE) set to absolute paths. Left
