@@ -85,6 +85,10 @@ function Enter-RobotLock {
         [TimeSpan] $Timeout = [TimeSpan]::FromMinutes(15),
         [TimeSpan] $PollInterval = [TimeSpan]::FromSeconds(1)
     )
+    # Asked before the lock is taken: until the record is written, the file still names the previous holder.
+    # Continue: under a caller's Stop preference Windows PowerShell would turn git's stderr into a terminating error.
+    $branch = & { $ErrorActionPreference = 'Continue'; git -C $RepoRoot branch --show-current 2>$null }
+    $worktree = & { $ErrorActionPreference = 'Continue'; git -C $RepoRoot rev-parse --show-toplevel 2>$null }
     $deadline = [DateTime]::UtcNow + $Timeout
     $announced = $null
     while (-not ($stream = Open-RobotLockFile $Path)) {
@@ -99,9 +103,6 @@ function Enter-RobotLock {
         }
         Start-Sleep -Milliseconds ([math]::Max(1, $PollInterval.TotalMilliseconds))
     }
-    # Continue: under a caller's Stop preference Windows PowerShell would turn git's stderr into a terminating error.
-    $branch = & { $ErrorActionPreference = 'Continue'; git -C $RepoRoot branch --show-current 2>$null }
-    $worktree = & { $ErrorActionPreference = 'Continue'; git -C $RepoRoot rev-parse --show-toplevel 2>$null }
     $record = [ordered]@{
         Pid = $PID; Branch = $(if ($branch) { "$branch" } else { '(detached)' }); Worktree = "$worktree"
         Purpose = $Purpose; Since = (Get-Date).ToString('o')
