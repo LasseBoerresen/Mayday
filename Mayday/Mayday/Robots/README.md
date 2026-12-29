@@ -55,7 +55,7 @@ Running the effect then builds, in order:
    the table below. Each behavior gets only the interfaces it uses: the
    planner, the commander, or the structure as a read-only
    `MaydayStructureView`. Every robot builds a `TrackingMaydayMotionPlanner`,
-   because its direct motion commander refuses commands unless the planner is
+   because a direct motion commander refuses commands unless the planner is
    idle; only sway starts it and sets goals. It gets `ReachBudget.Measured`, so
    it clamps lean goals to what the default posture map covers,
    `WalkingParameters.Default`, the map, the regions repo, the joint speed
@@ -71,7 +71,7 @@ holds it (see Invariants), so it does not give a second robot.
 |---|---|---|---|---|
 | `CreateWithTerminalPostureBehaviorController(Terminal, TimeProvider)` | `DefaultMaydayDirectMotionCommander` | `TrackingMaydayMotionPlanner`, never started | `TerminalPostureBehaviorController`, reading commands from the `Terminal` and printing tip positions from the structure | Tests only |
 | `CreateWithBabyLegsBehaviorController(TimeProvider)` | `StepByStepLearningMaydayDirectMotionCommander` with `InverseLegKinematicsNeuralNetwortTensorflowNetImpl` | `TrackingMaydayMotionPlanner`, never started | `BabyLegsBehaviorController` | `Main` (`Train`), tests |
-| `CreateWithSwayBehavior(TimeProvider)` | `DefaultMaydayDirectMotionCommander` | `TrackingMaydayMotionPlanner` | `SwayBehaviorController` | `Program.cs` (`Run`), tests |
+| `CreateWithSwayBehavior(TimeProvider)` | None | `TrackingMaydayMotionPlanner` | `SwayBehaviorController` | `Program.cs` (`Run`), tests |
 
 The behaviors are described in [Mayday.Behaviors](../Behaviors/README.md).
 

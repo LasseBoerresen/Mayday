@@ -81,12 +81,10 @@ public class SwayBehaviorManualTests(ITestOutputHelper output)
             structure, TimeProvider, fatalErrorHandler: new FailFastFatalErrorHandler());
         var controller = new SwayBehaviorController(
             planner,
-            new DefaultMaydayDirectMotionCommander(structure, planner),
             swayCts.Token,
             TimeProvider,
             new FailFastFatalErrorHandler());
-        var standUpSitDown = new StandUpSitDown(
-            new DefaultMaydayDirectMotionCommander(structure, planner), planner, TimeProvider);
+        SittingAndStanding robot = new(planner, TimeProvider);
         Task? swaying = null;
 
         // A failed assertion or an unanswered prompt still stops the sway, sits the robot down and stops tracking
@@ -131,24 +129,10 @@ public class SwayBehaviorManualTests(ITestOutputHelper output)
                 Console.WriteLine($"Swaying failed: {exception.InnerException?.Message}");
             }
 
-            SitDown(standUpSitDown);
+            robot.TrySitDown();
             swayCts.Cancel();
             Thread.Sleep(TrackingStopTime);
             jointsCts.Cancel();
-        }
-    }
-
-    // Lowers the body over feet that stay put, then moves the legs through the air to sitting. A failure is written
-    // out rather than thrown, so it does not hide the test's own failure; the robot then stays where it is.
-    static void SitDown(StandUpSitDown standUpSitDown)
-    {
-        try
-        {
-            standUpSitDown.SitDown(CancellationToken.None);
-        }
-        catch (Exception exception) when (exception is TimeoutException or InvalidOperationException)
-        {
-            Console.WriteLine($"Sitting down failed: {exception.Message}");
         }
     }
 }

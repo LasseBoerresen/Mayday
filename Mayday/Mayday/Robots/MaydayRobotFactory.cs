@@ -57,13 +57,8 @@ public class MaydayRobotFactory(
         return jointFactoryEff
             .Map(jointFactory => new MaydayLegFactory(jointFactory, LegPostureByPositionMap))
             .Map(legFactory => new MaydayStructureFactory(legFactory).CreateDefault())
-            .Map(structure => (Structure: structure, Planner: CreatePlanner(structure, timeProvider)))
-            .Map(robot => new SwayBehaviorController(
-                robot.Planner,
-                new DefaultMaydayDirectMotionCommander(robot.Structure, robot.Planner),
-                cts.Token,
-                timeProvider,
-                fatalErrorHandler))
+            .Map(structure => new SwayBehaviorController(
+                CreatePlanner(structure, timeProvider), cts.Token, timeProvider, fatalErrorHandler))
             .Map(behaviorController => new MaydayRobot(behaviorController, cts));
     }
 

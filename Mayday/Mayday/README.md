@@ -59,7 +59,7 @@ position ([ADR 0019](../../docs/adr/0019-behaviors-stop-gracefully.md)).
 
 | Mode | Factory method | Behavior |
 |---|---|---|
-| `Run` | `MaydayRobotFactory.CreateWithSwayBehavior` | `SwayBehaviorController` over a `TrackingMaydayMotionPlanner` and a `DefaultMaydayDirectMotionCommander`. |
+| `Run` | `MaydayRobotFactory.CreateWithSwayBehavior` | `SwayBehaviorController` over a `TrackingMaydayMotionPlanner`. |
 | `Train` | `MaydayRobotFactory.CreateWithBabyLegsBehaviorController` | `BabyLegsBehaviorController` over a `StepByStepLearningMaydayDirectMotionCommander` with `InverseLegKinematicsNeuralNetwortTensorflowNetImpl`. |
 
 #### `StartupMode`

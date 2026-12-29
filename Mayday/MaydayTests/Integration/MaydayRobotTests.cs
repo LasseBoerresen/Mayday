@@ -89,18 +89,19 @@ public class MaydayRobotTests
             MaydayTestObjectMother.CreatePlannerWithDefaultMap(structure, clock), clock);
         var sway = new SwayBehaviorController(
             planner,
-            new DefaultMaydayDirectMotionCommander(structure, planner),
             cts.Token,
             clock,
             new RecordingFatalErrorHandler());
         var may = new MaydayRobot(sway, cts);
         var startTask = Task.Run(may.Start);
-        // The stand-up sets its two standing goals, at the rise width and then at the default; sway's own goals lean
-        // elsewhere.
+        // The clock stands still until the test runs it, as the scheduler sway runs on waits without a timer.
+        // Sway's own goals lean elsewhere than its standing goal.
         await WaitUntil(
-            () => planner.Goal.Exists(g =>
-                g.Target != Motion.StandingStill
-                && g.Target != Motion.StandingStill with { StanceRadius = StandUpSitDown.RiseStanceRadius }),
+            () =>
+            {
+                clock.RunFor(SwayGoals.RenewalInterval);
+                return planner.Goal.Exists(g => g.Target != Motion.StandingStill);
+            },
             StandUpMaxWait);
 
         // When
@@ -118,7 +119,7 @@ public class MaydayRobotTests
         await startTask.WaitAsync(MaxWait);
     }
 
-    // Only guard against a hung test. A sway renewal takes 0.25 s; standing up takes about 8 s once the planner has
+    // Only guard against a hung test. A sway renewal takes 0.25 s; standing up takes about 5 s once the planner has
     // worked out the legs' regions, which takes about 2 s.
     static readonly TimeSpan MaxWait = TimeSpan.FromSeconds(10);
     static readonly TimeSpan StandUpMaxWait = TimeSpan.FromMinutes(1);

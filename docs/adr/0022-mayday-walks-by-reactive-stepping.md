@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Accepted. [ADR 0025](0025-sitting-and-standing-are-body-heights.md) amends **Seeding**: a foot outside its hard region steps in, and sway wakes up by goals alone.
 
 ## Context
 

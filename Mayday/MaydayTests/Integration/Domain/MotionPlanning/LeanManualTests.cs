@@ -144,18 +144,16 @@ public class LeanManualTests(ITestOutputHelper output)
             .CreateDefault();
         var planner = MaydayTestObjectMother.CreatePlannerWithDefaultMap(
             structure, TimeProvider, Budget, new FailFastFatalErrorHandler());
-        var standUpSitDown = new StandUpSitDown(
-            new DefaultMaydayDirectMotionCommander(structure, planner), planner, TimeProvider);
+        SittingAndStanding robot = new(planner, TimeProvider);
 
         // A failed assertion or an unanswered prompt still sits the robot down and stops tracking before the joints
         // are released.
         try
         {
-            // As sway stands up: every foot through the air over its footprint, then the planner raises the body over
-            // feet that stay put. It returns once the body stands, so no step is sent before the planner ticks.
+            // As sway stands up, by the goal alone. It returns once the body stands, so no step is sent before the planner ticks.
             _human.Tell("Standing up. The planner first works out where each leg can reach, about 2 s.");
             planner.Start(trackingCts.Token);
-            standUpSitDown.StandUp(trackingCts.Token);
+            robot.StandUp();
 
             _human.Confirm(
                 "Is Mayday standing still on all six feet, body level, about 0.12 m above the floor?",
@@ -180,24 +178,10 @@ public class LeanManualTests(ITestOutputHelper output)
         }
         finally
         {
-            SitDown(standUpSitDown);
+            robot.TrySitDown();
             trackingCts.Cancel();
             Thread.Sleep(TrackingStopTime);
             jointsCts.Cancel();
-        }
-    }
-
-    // Lowers the body over feet that stay put, then moves the legs through the air to sitting. A failure is written
-    // out rather than thrown, so it does not hide the test's own failure; the robot then stays where it is.
-    static void SitDown(StandUpSitDown standUpSitDown)
-    {
-        try
-        {
-            standUpSitDown.SitDown(CancellationToken.None);
-        }
-        catch (Exception exception) when (exception is TimeoutException or InvalidOperationException)
-        {
-            Console.WriteLine($"Sitting down failed: {exception.Message}");
         }
     }
 }

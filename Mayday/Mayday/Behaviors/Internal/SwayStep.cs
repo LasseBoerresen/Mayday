@@ -34,8 +34,8 @@ public static class SwayStep
 
     /// <summary>
     /// A random lean within <paramref name="budget"/>, drawn from <paramref name="random"/>: uniform over all leans
-    /// whose share of the budget (<see cref="ReachBudget.Of"/>) is at most one, so most lie near its edge. Its
-    /// rotation is unit length. The same seed gives the same targets.
+    /// whose shares of its <see cref="ReachBudget.MaxShift"/> and <see cref="ReachBudget.MaxRotation"/> add up to at most
+    /// one, so most lie near that edge and none goes down to a sitting height. Its rotation is unit length. The same seed gives the same targets.
     /// </summary>
     public static Transform RandomTarget(Random random, ReachBudget budget)
     {
