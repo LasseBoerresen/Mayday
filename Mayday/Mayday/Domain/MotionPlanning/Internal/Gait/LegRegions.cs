@@ -24,7 +24,7 @@ namespace Mayday.Domain.MotionPlanning.Internal.Gait;
 public sealed class LegRegions
 {
     // Twice the posture map's 1/128 m cell, so every cell centre is a map cell centre. A grid as fine as the map
-    // would make the build, already about 12 s, eight times slower.
+    // would make the build, already about 2 s, eight times slower.
     /// <summary>The side of one grid cell.</summary>
     public static readonly Length CellSize = Length.FromMeters(1.0 / 64.0);
 
@@ -66,7 +66,7 @@ public sealed class LegRegions
         LegReach.LowestSafeFemurAngle.Revolutions);
 
     // A lazy value per map, because the table may run its callback once per caller that asks at the same time: planners
-    // started together, as tests running in parallel do, each built the regions, about 12 s of every core.
+    // started together, as tests running in parallel do, each built the regions, about 2 s of every core.
     static readonly ConditionalWeakTable<LegPostureByPositionMap, Lazy<LegRegions>> ByMap = new();
 
     readonly Dictionary<MaydayLegId, Grid> _grids;
@@ -191,19 +191,16 @@ public sealed class LegRegions
         return room < parameters.MaxStepLength ? room : parameters.MaxStepLength;
     }
 
-    // The thorax frame point is the ground point less the lean, as Stance places tips; then it is seen from the leg.
-    static Xyz InLegFrame(MaydayLegId legId, Xyz groundPoint, Transform lean) =>
-        (Transform.FromXyz(groundPoint) - lean).Xyz.ViewedFrom(legId);
-
     static Length Travel(MaydayLegId legId, Xyz groundPoint, Twist twist, Transform lean, Func<Xyz, bool> inside)
     {
-        if (!inside(InLegFrame(legId, groundPoint, lean)))
+        var inLegFrame = LegFrame.ViewOf(legId, lean);
+        if (!inside(inLegFrame(groundPoint)))
             return Length.Zero;
 
         var steps = (int)(TravelLimit / TravelStep);
         var taken = GroundMotion.March(groundPoint, twist, TravelStep)
             .Take(steps)
-            .TakeWhile(p => inside(InLegFrame(legId, p, lean)))
+            .TakeWhile(p => inside(inLegFrame(p)))
             .Count();
 
         // Fewer steps than marched means one left the region; none marched means the point does not drift.
@@ -218,6 +215,10 @@ public sealed class LegRegions
         const int SizeXy = MaxXy - MinXy + 1, SizeZ = MaxZ - MinZ + 1;
 
         const int AllNeighbours = (1 << 26) - 1;
+
+        // Plain metres, kept inside this type: walking and the tests ask where every point they check lies.
+        static readonly double CellMeters = CellSize.Meters;
+        static readonly double LeastMetersBeyondMount = LeastDistanceBeyondMount.Meters;
 
         // The grid's box, as the build key names it.
         public static string Box => string.Create(
@@ -263,26 +264,40 @@ public sealed class LegRegions
             (Nearest(point.X), Nearest(point.Y), Nearest(point.Z));
 
         // Round half up, as the posture map finds its cells on its own, finer grid.
-        static int Nearest(Length coordinate) => (int)Math.Floor(coordinate / CellSize + 0.5);
+        static int Nearest(Length coordinate) => (int)Math.Floor(coordinate.Meters / CellMeters + 0.5);
 
         // The index of the neighbour offset whose segment from the cell's centre passes nearest the point, as the
         // posture map picks the cell it blends with on its own, finer grid.
         static int NearestNeighbour(Xyz point, (int I, int J, int K) cell)
         {
-            var d = (X: point.X.Meters / CellSize.Meters - cell.I, Y: point.Y.Meters / CellSize.Meters - cell.J,
-                Z: point.Z.Meters / CellSize.Meters - cell.K);
-            return Enumerable.Range(0, NeighbourOffsets.Length).MinBy(n => DistanceToSegment(d, NeighbourOffsets[n]));
+            // A plain loop over plain numbers, for the same reason as CellMeters.
+            var d = (X: point.X.Meters / CellMeters - cell.I, Y: point.Y.Meters / CellMeters - cell.J,
+                Z: point.Z.Meters / CellMeters - cell.K);
+            var nearest = 0;
+            var nearestSquared = double.MaxValue;
+            for (var n = 0; n < NeighbourOffsets.Length; n++)
+            {
+                var squared = SquaredDistanceToSegment(d, NeighbourOffsets[n]);
+                if (squared >= nearestSquared)
+                    continue;
+
+                nearest = n;
+                nearestSquared = squared;
+            }
+
+            return nearest;
         }
 
         // A point inside the cell whose nearest neighbour is the one at offset o.
         static Xyz TowardNeighbour((int I, int J, int K) cell, (int I, int J, int K) o) =>
             new(CellSize * (cell.I + 0.45 * o.I), CellSize * (cell.J + 0.45 * o.J), CellSize * (cell.K + 0.45 * o.K));
 
-        // From d to the segment from the origin to o, in cells.
-        static double DistanceToSegment((double X, double Y, double Z) d, (int I, int J, int K) o)
+        // From d to the segment from the origin to o, in cells, squared.
+        static double SquaredDistanceToSegment((double X, double Y, double Z) d, (int I, int J, int K) o)
         {
             var t = Math.Clamp((d.X * o.I + d.Y * o.J + d.Z * o.K) / (o.I * o.I + o.J * o.J + o.K * o.K), 0, 1);
-            return Math.Sqrt(Math.Pow(d.X - t * o.I, 2) + Math.Pow(d.Y - t * o.J, 2) + Math.Pow(d.Z - t * o.K, 2));
+            var (x, y, z) = (d.X - t * o.I, d.Y - t * o.J, d.Z - t * o.K);
+            return x * x + y * y + z * z;
         }
 
         static (int I, int J, int K)[] FaceNeighbours((int I, int J, int K) c) =>
@@ -389,10 +404,9 @@ public sealed class LegRegions
             // Compared as squared distances in whole cells, and only the nearest turned into meters: a hard cell has
             // hundreds of edge cells, and this loop is most of the work of working regions out of a survey.
             var clearance = new double[_coverage.Length];
-            var cellMeters = CellSize.Meters;
             foreach (var cell in hardCells)
                 clearance[IndexOf(cell)] =
-                    cellMeters * Math.Sqrt(edge.Min(e => SquaredCentreDistanceInCells(cell, e))) - cellMeters / 2;
+                    CellMeters * Math.Sqrt(edge.Min(e => SquaredCentreDistanceInCells(cell, e))) - CellMeters / 2;
 
             return new Grid(_reached, _coverage, hard, clearance);
         }
@@ -412,7 +426,7 @@ public sealed class LegRegions
         public bool InCoverage(Xyz point)
         {
             var cell = CellOf(point);
-            return point.X >= LeastDistanceBeyondMount
+            return point.X.Meters >= LeastMetersBeyondMount
                 && IsSet(_coverage, cell)
                 && (_reached[IndexOf(cell)] & 1 << NearestNeighbour(point, cell)) != 0;
         }

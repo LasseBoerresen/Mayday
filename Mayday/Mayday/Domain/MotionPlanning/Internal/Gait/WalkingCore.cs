@@ -390,7 +390,7 @@ public static class WalkingCore
     // The swing's positions in each leg's frame at the commanded instants from sinceLift: every sample interval
     // until it lands, then where it lands.
     static IEnumerable<Xyz> LegFrameSamples(MaydayLegId legId, SwingPath swing, TimeSpan sinceLift, Transform lean) =>
-        swing.PositionsFrom(sinceLift, SampleInterval).Select(p => InLegFrame(legId, p, lean));
+        swing.PositionsFrom(sinceLift, SampleInterval).Select(LegFrame.ViewOf(legId, lean));
 
     static bool StaysInHardRegion(MaydayLegId legId, SwingPath swing, TimeSpan sinceLift, Transform lean, Tick tick) =>
         LegFrameSamples(legId, swing, sinceLift, lean).All(p => tick.Regions.InHard(legId, p));
@@ -431,10 +431,6 @@ public static class WalkingCore
 
     // A leg is either grounded or swinging.
     static Xyz PositionOf(LegState leg) => leg is SwingingLeg s ? s.Position : ((GroundedLeg)leg).Position;
-
-    // The thorax-frame point is the ground point less the lean, then it is seen from the leg.
-    static Xyz InLegFrame(MaydayLegId legId, Xyz groundPoint, Transform lean) =>
-        (Transform.FromXyz(groundPoint) - lean).Xyz.ViewedFrom(legId);
 
     static Length HorizontalDistance(Xyz a, Xyz b) =>
         Length.FromMeters(Math.Sqrt(Math.Pow((a.X - b.X).Meters, 2) + Math.Pow((a.Y - b.Y).Meters, 2)));

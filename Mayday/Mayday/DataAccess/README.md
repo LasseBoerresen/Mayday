@@ -70,10 +70,10 @@ the planner builds the regions anew and saves them over the old ones. File:
 | `Store(buildKey, survey)` | Writes the survey with that key to `<regions file>.tmp` and moves it over the regions file, so a process stopped while saving leaves the old file whole. |
 
 The regions file is not in the repository: it is about 1.4 MB, rebuilt in
-about 12 s whenever the map or the build changes, and a committed copy would
+about 2 s whenever the map or the build changes, and a committed copy would
 go stale with every map rebuild that forgot it. It lives beside the map in
 the output directory (`bin`, ignored by git), so a clean build or a new
-checkout costs one 12 s build on the next start.
+checkout costs one 2 s build on the next start.
 
 ### Regions file format
 
