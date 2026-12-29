@@ -19,4 +19,13 @@ public record Motion(Twist Twist, Transform Lean, Length StanceRadius)
             Twist: Twist.Zero,
             Lean: Transform.Zero with { Xyz = Xyz.Zero with { Z = Length.FromMeters(0.12) } },
             StanceRadius: Stance.DefaultStanceRadius);
+
+    // At 0.03 m the belly rests on the floor: the posture that sat Mayday on it, MaydayLegPosture.Sitting, holds the
+    // tips 0.034 m below the coxa mounts.
+    /// <summary>
+    /// Sitting on the belly: <see cref="StandingStill"/> with the thorax lowered to the floor. The planner widens the
+    /// stance as far as so low a body needs.
+    /// </summary>
+    public static Motion Sitting =>
+        StandingStill with { Lean = Transform.FromXyz(new Xyz(Length.Zero, Length.Zero, Length.FromMeters(0.03))) };
 }

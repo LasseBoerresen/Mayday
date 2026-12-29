@@ -60,6 +60,8 @@ File: `ReachBudgetTests.cs`.
 |---|---|
 | `GivenLean_WhenClamp_ThenScalesOnlyLeansOverBudget` (theory, 7 rows) | `Clamp` reports the requested lean's budget. A lean within budget, or exactly at it, comes back as the same motion instance; one over budget (rotation only, shift only, both, an oblique axis with a diagonal shift, a rotation stored with W < 0) is scaled by one over its budget about the same axis and in the same direction, keeping twist and stance radius. |
 | `GivenLeanOverBudget_WhenClamp_ThenClampedLeanUsesTheWholeBudget` | The clamped lean's budget is 1. |
+| `GivenLeanBelowTheShifts_WhenClamp_ThenIsUprightCentredAndNoLowerThanTheLowest` (theory) | Below the shifts' reach a lean is within budget only upright, centred and at `LowestHeight` or above, and is clamped to that. |
+| `GivenALowestHeightAboveTheShifts_WhenCreate_ThenThrows` | The lowest height cannot lie above the lowest the shift allows. |
 | `GivenNonPositiveLimit_WhenCreate_ThenThrows` (theory, 4 rows) | A zero or negative R0 or T0 throws `ArgumentOutOfRangeException`. |
 
 Test data records nested in the class:

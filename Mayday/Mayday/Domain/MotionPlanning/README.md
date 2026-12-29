@@ -89,17 +89,20 @@ and a positive yaw turns the front to the left.
 How far the thorax may lean from standing still while every leg can still
 reach its footprint. A lean's rotation angle and its shift share one budget:
 b = rotation angle / `MaxRotation` + distance from `Center` / `MaxShift`, and
-b ≤ 1 is within budget. Record, immutable. File: `ReachBudget.cs`.
+b ≤ 1 is within budget. More than `MaxShift` below `Center`, down to
+`LowestHeight`, only an upright, centred lean is within budget, so the body can
+sink to the floor. Record, immutable. File: `ReachBudget.cs`.
 
 | Member | What it does |
 |---|---|
-| Constructor `(maxRotation, maxShift, center)` | Throws `ArgumentOutOfRangeException` for a limit that is zero or negative. |
+| Constructor `(maxRotation, maxShift, center, lowestHeight = null)` | Without a lowest height the thorax goes no lower than `MaxShift` below `Center`. Throws `ArgumentOutOfRangeException` for a limit that is zero or negative, or a lowest height above that. |
 | `MaxRotation` | R0: the largest rotation angle of a lean with no shift. |
 | `MaxShift` | T0: the largest shift from `Center` of a lean with no rotation. |
 | `Center` | The lean position shifts are measured from. |
-| `Of(lean)` | The lean's b. |
-| `Clamp(motion)` | A `ReachClamp`. A motion within budget (b ≤ 1, within 1e-5 for float rounding) comes back as the same instance. One over budget gets its rotation angle and its shift from `Center` both scaled by 1/b, keeping the rotation axis, shift direction, twist and stance radius, so b = 1. |
-| `Measured` | The budget measured for the default posture map, centred on `Motion.StandingStill`'s lean at its stance width: R0 = 0.025 rev, T0 = 0.016 m. Within it every leg's tip stays in its hard region of `LegRegions`. How it was measured is in the comment beside it. |
+| `LowestHeight` | The lowest an upright, centred thorax may go. |
+| `Of(lean)` | The lean's b. More than `MaxShift` below `Center`: 1, plus the shares of its rotation, its sideways shift and its depth below `LowestHeight`. |
+| `Clamp(motion)` | A `ReachClamp`. A motion within budget (b ≤ 1, within 1e-5 for float rounding) comes back as the same instance. One over budget gets its rotation angle and its shift from `Center` both scaled by 1/b, keeping the rotation axis, shift direction, twist and stance radius, so b = 1. One more than `MaxShift` below `Center` becomes upright and centred, no lower than `LowestHeight`. |
+| `Measured` | The budget measured for the default posture map, centred on `Motion.StandingStill`'s lean at its stance width: R0 = 0.025 rev, T0 = 0.016 m, down to `Motion.Sitting`'s 0.03 m. Within it every leg's tip stays in its hard region of `LegRegions`, on the wider stance the planner takes for a low body. How it was measured is in the comment beside it. |
 
 #### `ReachClamp`
 
