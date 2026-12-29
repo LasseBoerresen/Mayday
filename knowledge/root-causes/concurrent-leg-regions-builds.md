@@ -16,7 +16,7 @@
 
 ## Resolution
 
-`fix: build leg regions once per map when asked concurrently` (MAY-171): the table holds a `Lazy<LegRegions>` per map, and `For` returns its `.Value`. Racing callers may still create several `Lazy` objects, but the table keeps one, and only that one's value is ever built; the others wait for it. `MaydayTests` dropped from 3 m 50 s to 3 m 13 s, and the tests that waited on the regions from about 30 s to about 13 s, on a machine loaded by other agents. Saving the regions beside the map (also MAY-171) later removed most builds altogether.
+`fix: build leg regions once per map when asked concurrently` (MAY-171): the table holds a `Lazy<LegRegions>` per map, and `For` returns its `.Value`. Racing callers may still create several `Lazy` objects, but the table keeps one, and only that one's value is ever built; the others wait for it. `MaydayTests` dropped from 3 m 50 s to 3 m 13 s, and the tests that waited on the regions from about 30 s to about 13 s, on a machine loaded by other agents. Saving the regions beside the map (also MAY-171) later removed the build from most robot starts, not from the tests: each test process starts without saved regions and still builds them once, so that the tests check the current build.
 
 ## Prevention
 
