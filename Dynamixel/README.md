@@ -107,7 +107,8 @@ All types are in namespace `Dynamixel`.
   and `NativeDynamixelPort`, which forwards them to the native interop. The
   bus reaches the SDK only through it after `CreateInitialized`, so
   `DynamixelTests` (granted `InternalsVisibleTo`) can construct the bus over a
-  fake port without hardware.
+  fake port without hardware. `FtdiStatus.Check` turns a status of the FTDI
+  library into success or an error naming the attempt.
 - `LowLevelCommunicationBusNativeInterop`
   (`LowLevelCommunicationBusNativeInterop.cs`): `public static` `DllImport`
   bindings to `Lib\dxl_x64_c_4_0_2.dll` (port handler, packet handler, sync and

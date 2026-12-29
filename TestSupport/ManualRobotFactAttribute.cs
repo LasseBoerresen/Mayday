@@ -18,10 +18,10 @@ public sealed class ManualRobotFactAttribute : FactAttribute, ITraitAttribute
 {
     public ManualRobotFactAttribute()
     {
-        if (!TestConfiguration.IsRobotClearToMove())
-            Skip = TestConfiguration.MaydayRobotIsNotClearToMoveReason;
-        else if (!TestConfiguration.IsHumanPresent())
-            Skip = TestConfiguration.MaydayHumanIsNotPresentReason;
+        // One statement, so the coverage of these lines does not depend on the robot (ADR 0018).
+        Skip = !TestConfiguration.IsRobotClearToMove() ? TestConfiguration.MaydayRobotIsNotClearToMoveReason
+            : !TestConfiguration.IsHumanPresent() ? TestConfiguration.MaydayHumanIsNotPresentReason
+            : null;
     }
 }
 
