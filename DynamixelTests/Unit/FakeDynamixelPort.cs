@@ -59,6 +59,9 @@ sealed class FakeDynamixelPort : DynamixelPort
     /// <summary>How many group writes have been sent.</summary>
     public int GroupWritesSent => Volatile.Read(ref _groupWritesSent);
 
+    /// <summary>How many group reads have been sent.</summary>
+    public int GroupReadsSent { get; private set; }
+
     /// <summary>The error byte in the status packet of every actuator that answers.</summary>
     public byte RxPacketErrorOfAnswers { get; set; }
 
@@ -86,6 +89,7 @@ sealed class FakeDynamixelPort : DynamixelPort
     // whole group's result as failed; groupSyncReadIsAvailable then returns false for every ID.
     public void GroupSyncReadTxRxPacket(int group)
     {
+        GroupReadsSent++;
         _lastGroupReadSucceeded = !_groupReadIds.Any(IsSilent);
         if (_lastGroupReadSucceeded)
             RecordAnswer();
