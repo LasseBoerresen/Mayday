@@ -11,14 +11,14 @@ Nothing fails. The robot loads the old regions in about 0.3 s and walks with the
 ## Warning Signs
 
 - A change under `Mayday/Mayday/Domain/MotionPlanning/Internal/Gait/LegRegions.cs`, `PostureMapLegReach` or the posture map lookup, with no change to `BuildVersion` in the same commit.
-- The first start after such a change does not take about 12 s to build the regions.
+- The first start after such a change does not take about 2 s to build the regions.
 - Regions on the robot that differ from a fresh `LegRegions.Build` on the same map.
 
 `BuildVersion` was introduced in MAY-171 at 1, with the rule in its XML doc; no stale load has been seen yet.
 
 ## Preferred Approach
 
-Bump `LegRegions.BuildVersion` in the same commit as any change that can change a survey of an unchanged map. When unsure, bump it: the cost is one 12 s build on the next start. To check, build the regions fresh and compare with `HasSameRegionsAs` against the loaded ones, or delete `DefaultLegRegions.json` from the output directory.
+Bump `LegRegions.BuildVersion` in the same commit as any change that can change a survey of an unchanged map. When unsure, bump it: the cost is one 2 s build on the next start. To check, build the regions fresh and compare with `HasSameRegionsAs` against the loaded ones, or delete `DefaultLegRegions.json` from the output directory.
 
 ## Related Components
 
