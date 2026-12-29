@@ -234,8 +234,8 @@ public class TrackingMaydayMotionPlannerTests
     public void GivenFeetStandingOutsideTheirHardRegions_WhenTick_ThenSendsThemAnywayAndFlagsThem()
     {
         // Given
-        // StandingWide puts every tip inside its footprint, in coverage but outside its leg's hard region, where no
-        // swing may start.
+        // StandingWide puts every tip inside its footprint, in coverage but outside its leg's hard region. A foot that
+        // lifts this tick to step in has not moved yet.
         FakeTimeProvider clock = new();
         var structure = new RecordingMaydayStructure(MaydayTestObjectMother.CreateEchoStructureWithDefaultMap());
         structure.SetPostureForAllLegs(Timed<MaydayLegPosture>.Passed(MaydayLegPosture.StandingWide));
@@ -254,7 +254,6 @@ public class TrackingMaydayMotionPlannerTests
         {
             TestObjectFactory.AssertXyzEqual(legId.ToString(), wideTips[legId], sent[legId], Length.FromMillimeters(0.1));
             Assert.True(legs[legId].OutsideHardRegion, $"{legId} is not flagged.");
-            Assert.Equal(MaydayPlannerStatus.Block.SwingReach, legs[legId].BlockedBy);
         }
     }
 

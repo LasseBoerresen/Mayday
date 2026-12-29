@@ -29,8 +29,9 @@ namespace Mayday.Domain.MotionPlanning;
 /// takes over from where they put the feet: wherever they stand, they stay grounded there.</item>
 /// <item>Without a goal, swings in the air land, the body comes to rest and the planner turns idle, sending nothing
 /// more until the next goal.</item>
-/// <item>A foot target outside its leg's hard region, which only a bug causes, is sent anyway, flagged in
-/// <see cref="Status"/> and logged to the console.</item>
+/// <item>A foot the planner finds outside its leg's hard region when it takes over steps into it. Its targets until
+/// then are sent as they are and flagged in <see cref="Status"/>, and it is logged to the console once. A foot that
+/// leaves its hard region later, which only a bug causes, is treated the same.</item>
 /// </list>
 /// <see cref="Status"/> reports each tick.
 /// </remarks>
@@ -62,6 +63,9 @@ public class TrackingMaydayMotionPlanner
 
     // Null while idle: the next goal seeds a new state from the legs' commanded goals.
     WalkingState? _walking;
+
+    // The legs whose last target was outside their hard region; none when the planner takes over.
+    IReadOnlySet<MaydayLegId> _outsideHardRegion = new System.Collections.Generic.HashSet<MaydayLegId>();
     DateTimeOffset _lastTick;
     Transform _pose = Transform.Zero;
     volatile MaydayPlannerStatus _status = MaydayPlannerStatus.Idle;
@@ -193,6 +197,7 @@ public class TrackingMaydayMotionPlanner
 
                 _walking = Seed(commandedTips.Target, _structure.GetCommandedPostures().Target);
                 _pose = Transform.Zero;
+                _outsideHardRegion = new System.Collections.Generic.HashSet<MaydayLegId>();
                 dt = Tick;
             }
             else
@@ -212,7 +217,7 @@ public class TrackingMaydayMotionPlanner
                 _walking, walkingGoal, dt, _parameters, regions, _reach, _jointSpeedLimit);
 
             _structure.MoveTipsTo(new Timed<MaydayStructureSet<Xyz>>(now + Tick, now, result.ThoraxFrameTargets));
-            LogTargetsOutsideTheirHardRegion(result.Status);
+            LogFeetNewlyOutsideTheirHardRegion(result.Status);
             _pose = Advanced(_pose, result.Status.AchievedTwist, dt);
             _walking = result.Status.IsIdle ? null : result.State;
             _status = new MaydayPlannerStatus(
@@ -256,12 +261,15 @@ public class TrackingMaydayMotionPlanner
             new Xyz(twist.Xyz.X * dt, twist.Xyz.Y * dt, Length.Zero),
             Q.FromRpy(new Rpy(Angle.Zero, Angle.Zero, twist.Rpy.Y * dt)));
 
-    static void LogTargetsOutsideTheirHardRegion(CoreStatus status)
+    void LogFeetNewlyOutsideTheirHardRegion(CoreStatus status)
     {
-        var outside = status.Legs.ToLegDict().Where(l => l.Value.OutsideHardRegion).Select(l => l.Key).ToList();
-        if (outside.Count > 0)
+        var outside = MaydayLegId.AllLegIds.Where(l => status.Legs[l].OutsideHardRegion).ToHashSet();
+        var newlyOutside = outside.Except(_outsideHardRegion).ToList();
+        if (newlyOutside.Count > 0)
             Console.WriteLine(
-                $"Warning: foot targets outside their hard region, sent anyway: {string.Join(", ", outside)}.");
+                $"Feet outside their hard region, stepping in where they can: {string.Join(", ", newlyOutside)}.");
+
+        _outsideHardRegion = outside;
     }
 
     Timed<Motion> ClampToReachBudget(Timed<Motion> goal)

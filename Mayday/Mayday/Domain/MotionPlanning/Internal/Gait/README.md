@@ -36,7 +36,8 @@ The lift rules:
 
 - **Wanting to lift.** A grounded foot at least a step (or `SettleTolerance`,
   whichever is longer) from its landing point, or with less remaining travel
-  in its soft region than it drifts during one nominal swing.
+  in its soft region than it drifts during one nominal swing, or outside its
+  hard region with its landing point inside.
 - **Urgency.** Least remaining travel first, then farthest from the landing
   point, then in ring order from the front-left, counter-clockwise seen from
   above.
@@ -44,7 +45,9 @@ The lift rules:
   leg reports: neither ring neighbour in the air (`Neighbour`); fewer than
   `WalkingParameters.MaxLegsInAir` legs in the air (`LegsInAir`); every
   sample of the swing, every 50 ms and at its landing, in the leg's hard
-  region at the applied lean (`SwingReach`); and no joint turning more than
+  region at the applied lean, or, for a foot that starts outside it, every
+  sample from the first one inside, the landing included (`SwingReach`); and no
+  joint turning more than
   `JointSpeedHeadroom` of the joint speed limit between samples, looked up
   from the leg's last commanded posture, at the nominal duration or lengthened
   by ticks up to `MaxSwingDuration` (`SwingJointSpeed`); and the centre of

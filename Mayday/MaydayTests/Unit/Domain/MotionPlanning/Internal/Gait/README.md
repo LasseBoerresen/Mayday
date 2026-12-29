@@ -29,7 +29,9 @@ tip moves sideways and up); one 50 ms tick per call.
 | `GivenAFootAwayFromHome_WhenNext_ThenItLiftsOnlyIfTheOthersHoldTheRobotWithTheMargin` (theory) | With a large stability margin a front foot is refused with `Stability`, a centre foot lifts. |
 | `GivenEveryFootAwayFromHome_WhenTickingAtZeroTwist_ThenTheyStepHomeAFewAtATimeNeverNeighboursAndStand` | Settling: at most `MaxLegsInAir` in the air, never neighbours, two at once at some tick, and after 10 s every foot grounded on its footprint; not idle while the goal stands. |
 | `GivenALegInTheAirAndAnotherAwayFromHome_WhenTheGoalIsCleared_ThenTheSwingLandsNoLegLiftsAndThePlannerTurnsIdle` | Without a goal the swing lands where it was going, no other leg lifts, and idle comes only after the landing. |
-| `GivenAFootOutsideItsHardRegion_WhenNext_ThenItCannotLiftAndIsFlagged` | `SwingReach`, and `OutsideHardRegion` for that leg only. |
+| `GivenAFootOutsideItsHardRegion_WhenTickingAtZeroTwist_ThenItIsFlaggedUntilItStepsInAndNeverLeavesAgain` | It lifts, `OutsideHardRegion` is set for that leg only until its swing enters the region, and it lands on its footprint. |
+| `GivenAFootAndItsLandingPointOutsideItsHardRegion_WhenNext_ThenItCannotLift` | `SwingReach`. |
+| `GivenAFootJustOutsideItsHardRegionWithinTheSettleToleranceOfHome_WhenNext_ThenItStepsIn` | It lifts although it is nearer home than `SettleTolerance`. |
 | `GivenJointSpeedLimit_WhenAFootLifts_ThenItsSwingIsLengthenedAsNeeded` (theory) | The nominal swing for fast joints, a longer one up to the longest for slower joints, and no lift (`SwingJointSpeed`) when even the longest is too fast. |
 | `GivenASwingAimedAwayFromItsLandingPoint_WhenNext_ThenItIsReAimedThere` | Re-aim to the new landing point at the same duration. |
 | `GivenEveryFootHomeAndTheBodyAtRest_WhenTheGoalLeans_ThenTheLeanMovesTowardItWithinTheRate` (theory) | The lean steps along its path to arrive in time, at most the shift rate, all the way when it arrives this tick; the tips follow the applied lean. |
