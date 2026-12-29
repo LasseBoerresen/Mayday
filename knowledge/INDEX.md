@@ -45,6 +45,7 @@ Start here before significant work. Read [CLAUDE.md](../CLAUDE.md), the affected
 - [Posture lookups that silently keep the current posture](pitfalls/posture-map-silent-fallback.md)
 - [Native stderr under the Stop preference](pitfalls/native-stderr-under-stop-preference.md)
 - [Tests that look for leftovers in the shared temp folder](pitfalls/leftovers-in-the-shared-temp-folder.md)
+- [Stale saved leg regions after a code change without a `BuildVersion` bump](pitfalls/stale-saved-leg-regions.md)
 
 ## Recent Failed Attempts
 

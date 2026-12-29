@@ -520,6 +520,9 @@ Motion planning must not use `Dynamixel`, although `Mayday/Mayday` references it
 
 Do not train or drive a real leg as an ordinary unit test.
 
+- Bump `LegRegions.BuildVersion` with any change that can change the survey of
+  an unchanged map; see
+  [Stale saved leg regions](../../../../knowledge/pitfalls/stale-saved-leg-regions.md).
 - The input lists all sines before all cosines (`StartCoxaSin`,
   `StartFemurSin`, `StartTibiaSin`, then the cosines); the output interleaves
   them per joint (`CoxaSin`, `CoxaCos`, ...).
