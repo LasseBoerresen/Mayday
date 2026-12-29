@@ -56,6 +56,7 @@ File: `LegPostureByPositionMapDictImplTests.cs`.
 | Test | What it checks |
 |---|---|
 | `GivenNeutralMap_WhenGetForOrigin_ThenReturnsNeutralPosture` | `LegPostureByPositionMapDictImpl.CreateNeutral()` returns `MaydayLegPosture.Neutral` for `Xyz.Zero`. |
+| `GivenTwoMapsOfTheSameDictionary_WhenCompared_ThenAreEqual` | Two maps built from one dictionary are equal, with the same hash code, and differ from the neutral map. |
 | `GivenNeutralMap_WhenGetForUnmappedPosition_ThenFallsBackToCurrentPosture` | For an unmapped position the map returns the current posture. |
 | `GivenMappedCells_WhenCovers_ThenTrueOnlyWhenCellAndBlendNeighbourAreMapped` | Theory, 6 rows: for a tip 0.3 cells along +x from the origin cell, `Covers` is true only when both the origin cell and the +x cell it blends with are mapped; false with the cell missing, the neighbour missing, or only the −x cell mapped. For a tip on the origin cell's centre, true with only that cell mapped, false with it unmapped. |
 | `GivenCoarseStep_WhenBuildNew_ThenNoCellHoldsTwoPosturesThatReachItTheSameWay` | `BuildNew` at 1/16 rev keeps no two postures in a cell within 0.05 rev in every joint. |

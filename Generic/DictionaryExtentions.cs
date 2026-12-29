@@ -1,6 +1,4 @@
-﻿using LanguageExt;
-
-namespace Generic;
+﻿namespace Generic;
 
 public static class DictionaryExtentions
 {
@@ -22,28 +20,6 @@ public static class DictionaryExtentions
             .ToDictionary();
     }
     
-    public static Option<TValue> LookFor<Tkey, TValue>(
-        this IDictionary<Tkey, TValue> dictionary, 
-        Tkey key)
-    {
-        if (!dictionary.ContainsKey(key))
-            return Option<TValue>.None;
-
-        return dictionary[key];
-    }
-
-    // Duplication Necessary, because IDictionary somehow does not implement
-    // IReadonlyCollection 
-    public static Option<TValue> LookFor<Tkey, TValue>(
-        this IReadOnlyDictionary<Tkey, TValue> dictionary,
-        Tkey key)
-    {
-        if (!dictionary.ContainsKey(key))
-            return Option<TValue>.None;
-
-        return dictionary[key];
-    }
-
     public static void AppendElement<Tkey, TElement>(
         this IDictionary<Tkey, List<TElement>> dictionary,
         Tkey key,

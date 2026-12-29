@@ -125,16 +125,6 @@ public record Xyz
         return FromVector3Meters(aVec + projectionFactor * direction);
     }
 
-    public Length DistanceBetween(Xyz a, Xyz b)
-    {
-        return Length.FromMeters(Vector3.Distance(a.AsVector3Meters(), b.AsVector3Meters()));
-    }
-    
-    public Length DistanceToLineSegmentBetween(Xyz a, Xyz b)
-    {
-        return DistanceBetween(this, ClosestPointOnLineSegmentBetween(a, b));
-    }
-
     public Vector3 AsVector3Meters() => new((float)X.Meters, (float)Y.Meters, (float)Z.Meters);
 
     public static Xyz FromVector3Meters(Vector3 v) => new(v.X, v.Y, v.Z);

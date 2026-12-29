@@ -49,8 +49,6 @@ All types below are `public static` classes in namespace `Generic`.
 
 - `MapValue` (`IDictionary`) / `MapValueToReadonly` (`IReadOnlyDictionary`):
   a new dictionary with the same keys and mapped values; the source is unchanged.
-- `LookFor(key)` on `IDictionary` and `IReadOnlyDictionary`: `Option<TValue>`,
-  `None` when the key is missing.
 - `AppendElement(key, element)` on `IDictionary<TKey, List<TElement>>`: adds to
   the key's list, creating `[element]` when the key is missing.
 
@@ -70,8 +68,6 @@ All types below are `public static` classes in namespace `Generic`.
     sine and cosine of both angles, so angles a full turn apart are equal.
   - `IsAlmostEqual(Length, Length, Length precision)`: strict
     `|a - b| < precision`.
-  - `Modulo(Length a, Length b)`: `a - b * Floor(a / b)` (floored; the result
-    takes the sign of `b`).
 - `ExceptionHelper.ThrowExceptionOnAnyKey(string message)`: prints the message,
   waits for a key press, then throws `Exception(message)`.
 - `DateTimeExtensions`: empty; declares no members.
@@ -100,8 +96,8 @@ All types below are `public static` classes in namespace `Generic`.
   we do not own (`IEnumerable<T>`, `IDictionary`, `Length`) as extension
   methods, so callers use them like built-in members instead of through new
   types.
-- **`Option<T>` for absence:** a lookup that may find nothing (`LookFor`,
-  `SingleOption`, `FirstOption`) returns `Option<T>` instead of null or a
+- **`Option<T>` for absence:** a lookup that may find nothing (`SingleOption`,
+  `FirstOption`) returns `Option<T>` instead of null or a
   thrown exception.
 - **Pure by default:** helpers return new values and leave their inputs
   unchanged; the few with effects are listed under Global Side Effects.
