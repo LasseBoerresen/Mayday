@@ -13,7 +13,7 @@ For decisions about dependencies, API relationships, or interactions, add or lin
 | [0003 - Gate pull requests with one aggregate check](0003-gate-pull-requests-with-one-aggregate-check.md) | Superseded by 0006 | Merge gating and the master ruleset |
 | [0004 - Quarantine failing tests with a trait](0004-quarantine-failing-tests-with-a-trait.md) | Accepted | Handling known-failing tests |
 | [0005 - Test tiers for physical and simulated runs](0005-test-tiers-for-physical-and-simulated-runs.md) | Accepted, partly implemented; pre-push gating superseded by 0011 | Physical versus simulated test selection |
-| [0006 - Run quality gates locally](0006-run-quality-gates-locally.md) | Accepted; pre-push hook superseded by 0011; amended by 0018 | Local gate and hooks; GitHub CI optional |
+| [0006 - Run quality gates locally](0006-run-quality-gates-locally.md) | Accepted; pre-push hook superseded by 0011; amended by 0018 and 0024 | Local gate and hooks; GitHub CI optional |
 | [0007 - Infrastructure code is tested like product code](0007-infrastructure-code-is-tested-like-product-code.md) | Accepted | Tests for scripts, hooks and CI config |
 | [0008 - Cyclomatic complexity gate with CA1502](0008-cyclomatic-complexity-gate-with-ca1502.md) | Accepted | Complexity limit of 12 in the build, hooks, portable folder |
 | [0009 - Manual robot tests confirmed by a human](0009-manual-robot-tests-confirmed-by-a-human.md) | Accepted; amended 2026-12-29: comment after the yes or no | Physical tests asserted by the person watching |
@@ -31,3 +31,4 @@ For decisions about dependencies, API relationships, or interactions, add or lin
 | [0021 - The C# structure stays the kinematic source](0021-the-csharp-structure-stays-the-kinematic-source.md) | Accepted | Kinematics in C#; simple collision shapes; description file once a simulator is chosen |
 | [0022 - Mayday walks by reactive stepping](0022-mayday-walks-by-reactive-stepping.md) | Accepted | The planner owns the feet; a pure walking core lifts legs by rules, not a script; hard and soft regions; ground frame; 0.5 s goal timeout |
 | [0023 - Sessions share the robot through a lock](0023-sessions-share-the-robot-through-a-lock.md) | Accepted | `robot.lock` in the git common dir, held by the physical gate around the connected check and the physical runs only; waiters name the holder; `robot-status.ps1`; amends 0011 |
+| [0024 - The turn-end gate skips script tests that a change cannot affect](0024-turn-end-gate-skips-unaffected-script-tests.md) | Accepted | A C#-only or documentation change runs only the two script test files that read those; pre-push runs all; amends 0006 |

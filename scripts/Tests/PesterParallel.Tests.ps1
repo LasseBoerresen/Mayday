@@ -15,7 +15,9 @@ BeforeAll {
         New-Item -ItemType Directory -Path $folder | Out-Null
         foreach ($name in $Files.Keys) { Set-Content -Path (Join-Path $folder $name) -Value $Files[$name] }
         Push-Location $folder
-        try { Invoke-InSession $script:Runner (@{ Path = @('.'); Workers = $Workers } + $Arguments) }
+        $parameters = @{ Path = @('.'); Workers = $Workers }
+        foreach ($name in $Arguments.Keys) { $parameters[$name] = $Arguments[$name] }
+        try { Invoke-InSession $script:Runner $parameters }
         finally { Pop-Location }
     }
 }
@@ -36,6 +38,22 @@ Describe 'pester-parallel.ps1' {
         $result.Output | Should -Match '-- Location\.Tests\.ps1 \('
         $result.Output | Should -Match '-- Input\.Tests\.ps1 \('
         $result.Output | Should -Match '== Pester: 2 files, 3 tests, 0 failed'
+    }
+
+    It 'GivenAFileAsThePath_WhenRun_ThenRunsOnlyThatFile' {
+        # Given
+        $files = @{
+            'Asked.Tests.ps1' = "Describe 'Leg' { It 'Lifts' { 1 | Should -Be 1 } }"
+            'Other.Tests.ps1' = "Describe 'Arm' { It 'Waves' { 1 | Should -Be 2 } }"
+        }
+
+        # When
+        $result = Invoke-Runner $files -Arguments @{ Path = @('Asked.Tests.ps1') }
+
+        # Then
+        $result.ExitCode | Should -Be 0
+        $result.Output | Should -Match '-- Asked\.Tests\.ps1 \('
+        $result.Output | Should -Match '== Pester: 1 files, 1 tests, 0 failed'
     }
 
     It 'GivenAFailingTestAFailingBlockAndABrokenFile_WhenRun_ThenExitsOneNamingEachWithItsFile' {
