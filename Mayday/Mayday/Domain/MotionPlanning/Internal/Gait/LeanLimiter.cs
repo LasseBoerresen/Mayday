@@ -13,7 +13,8 @@ public static class LeanLimiter
 {
     /// <summary>
     /// The lean after one tick of <paramref name="dt"/>, and whether it was held: the <see cref="Step"/> toward
-    /// <paramref name="goal"/>, applied only if, at that lean, every grounded foot and every remaining sample of every
+    /// <paramref name="goal"/>, applied only if no grounded foot is held in the air, more than
+    /// <see cref="WalkingParameters.SettleTolerance"/> up, and, at that lean, every grounded foot and every remaining sample of every
     /// swing (every <paramref name="sampleInterval"/> and at its landing) lies in its leg's hard region, and the centre
     /// of mass stays at least <see cref="WalkingParameters.StabilityMargin"/> inside the support area of the grounded
     /// feet less <paramref name="nextToLift"/>, so that leg can still lift, or moves farther inside it than at
@@ -83,6 +84,10 @@ public static class LeanLimiter
         WalkingParameters parameters,
         TimeSpan sampleInterval)
     {
+        // The body does not rise on some feet while others have yet to step down.
+        if (legs.Values.Any(l => l is GroundedLeg g && g.Position.Z > parameters.SettleTolerance))
+            return false;
+
         // A leg is either grounded or swinging.
         var inReach = legs.All(l => l.Value is GroundedLeg g
             ? regions.InHard(l.Key, LegFrame.ViewOf(l.Key, lean)(g.Position))

@@ -96,6 +96,7 @@ the planner under a `FakeTimeProvider`. File: `SitDownStandUpByGoalTests.cs`.
 |---|---|
 | `GivenStandingAtTheDefaultWidth_WhenTheGoalSitsAndThenStands_ThenTheFeetStepOutAndHomeAndNoGroundedFootSlides` | A goal 0.03 m up brings the feet to `LowStanceWidth` and the body down; the standing goal brings both back. No grounded foot moves over 0.003 m along the ground. |
 | `GivenSitting_WhenATwistIsSet_ThenTheBodyDoesNotWalk` | The pose and the feet stay put, and `TwistClamped` says why. |
+| `GivenLegsInAStartPosture_WhenTheGoalSitsOrStands_ThenTheFeetStepIntoReachAndTheBodyGetsThere` (theory: `Sitting`, `SittingTall`, `StandingWide`, `Neutral`, each to sitting and to standing) | From legs on the ground or in the air, the feet end on their footprints, the body at the goal, and no foot on the ground slides over 0.003 m. |
 | `GivenStandingAtTheEdgeOfTheReachBudget_WhenTheGoalSits_ThenTheBodyStraightensAndSits` | From the largest tilt, the body gets to `Motion.Sitting` too. |
 | `GivenDefaultMap_WhenStandingAtTheLowWidthAtEveryHeightFromSittingToStanding_ThenEveryFootIsInItsHardRegion` | At `LowStanceWidth`, 21 heights from 0.03 m to 0.12 m, each foot up to 0.003 m off its footprint, stay in the hard regions. |
 

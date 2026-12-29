@@ -38,7 +38,8 @@ The lift rules:
   whichever is longer) from its landing point, or with less remaining travel
   in its soft region than it drifts during one nominal swing, or outside its
   hard region with its landing point inside, at the applied lean or at the lean
-  of a low goal.
+  of a low goal, or more than `SettleTolerance` above the ground, as the feet
+  of a robot taken over with its legs in the air are.
 - **Urgency.** Least remaining travel first, then farthest from the landing
   point, then in ring order from the front-left, counter-clockwise seen from
   above.
@@ -150,7 +151,7 @@ does not drift. File: `StepLength.cs`.
 ### `SwingPath`
 
 One swing from a lift point to a landing point: minimum-jerk along the chord,
-rising to the lift height over the first half and back down over the second,
+rising to the lift height, or staying at the lift point's height if that is higher, over the first half and back down over the second,
 so it leaves and touches the ground at rest. File: `SwingPath.cs`.
 
 | Member | What it does |
@@ -168,7 +169,7 @@ How the applied lean moves toward the goal's lean. File: `LeanLimiter.cs`.
 
 | Member | What it does |
 |---|---|
-| `Next(applied, goal, arrivesIn, dt, legs, nextToLift, regions, parameters, sampleInterval)` | The lean after one tick and whether it was held: `Step`'s lean, applied only if at it every grounded foot and every remaining swing sample lies in its leg's hard region, and the centre of mass stays `StabilityMargin` inside the grounded feet less `nextToLift` (the most urgent grounded leg), or moves farther inside it than now. Makes no posture lookups. |
+| `Next(applied, goal, arrivesIn, dt, legs, nextToLift, regions, parameters, sampleInterval)` | The lean after one tick and whether it was held: `Step`'s lean, applied only if no grounded foot is still held above the ground, and at it every grounded foot and every remaining swing sample lies in its leg's hard region, and the centre of mass stays `StabilityMargin` inside the grounded feet less `nextToLift` (the most urgent grounded leg), or moves farther inside it than now. Makes no posture lookups. |
 | `Step(applied, goal, arrivesIn, dt, parameters)` | One tick along the straight path, in position and rotation, that reaches the goal when it is due, at most `LeanShiftRate` and `LeanRotationRate` allow; the goal itself once it is due. |
 
 ### `SupportArea`, `Stability`

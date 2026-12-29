@@ -29,7 +29,8 @@ namespace Mayday.Domain.MotionPlanning;
 /// <item>A goal's twist that is not renewed within the goal timeout is replaced by zero, so the body stops and the
 /// feet settle home; its lean and stance width are kept.</item>
 /// <item>When a goal is set on an idle planner, the planner first waits for the legs' commanded goals to arrive, then
-/// takes over from where they put the feet: wherever they stand, they stay grounded there.</item>
+/// takes over from where they put the feet. Feet held higher than <see cref="Motion.Sitting"/> has them are taken to be
+/// in the air with the body on its belly, and step down to the ground; other feet stay grounded there.</item>
 /// <item>Without a goal, swings in the air land, the body comes to rest and the planner turns idle, sending nothing
 /// more until the next goal.</item>
 /// <item>A foot the planner finds outside its leg's hard region when it takes over steps into it. Its targets until
@@ -247,10 +248,12 @@ public class TrackingMaydayMotionPlanner
     }
 
     // Every foot grounded where its commanded tip is, seen on the ground under the lean that best fits the tips; the
-    // body at rest.
+    // body at rest. Tips that fit a body lower than sitting are in the air, so the body sits level on its belly and the
+    // feet are held above the ground until they step down.
     static WalkingState Seed(MaydayStructureSet<Xyz> thoraxFrameTips, MaydayStructureSet<MaydayLegPosture> postures)
     {
-        var lean = LeanFit.Of(thoraxFrameTips);
+        var fitted = LeanFit.Of(thoraxFrameTips);
+        var lean = fitted.Xyz.Z < Motion.Sitting.Lean.Xyz.Z ? Motion.Sitting.Lean : fitted;
         var groundPositions = thoraxFrameTips.Map(tip => (lean + Transform.FromXyz(tip)).Xyz);
         return WalkingState.AllGrounded(groundPositions, postures, lean);
     }
