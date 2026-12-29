@@ -314,6 +314,40 @@ function Wait-CoverageBaselineLock {
 
 <#
 .SYNOPSIS
+    Keeps the Keep newest baseline entries in CacheDir, by last write time, and deletes the others with their lock,
+    log and results folder. Once there are Keep entries, the files of a key that never got one, such as a commit that does
+    not build, go too when they are older than all of them. Files whose lock another process holds are never deleted. A
+    missing CacheDir is no error.
+#>
+function Remove-StaleCoverageBaselines {
+    param([string] $CacheDir, [int] $Keep = 5)
+    if (-not (Test-Path -LiteralPath $CacheDir)) { return }
+    $entries = @(Get-ChildItem -LiteralPath $CacheDir -File | Where-Object { $_.Extension -eq '.json' } |
+        Sort-Object LastWriteTime -Descending)
+    $stale = @($entries | Select-Object -Skip $Keep | ForEach-Object { $_.BaseName })
+    if ($entries.Count -ge $Keep) {
+        $oldestKept = $entries[$Keep - 1].LastWriteTime
+        $stale += @(Get-ChildItem -LiteralPath $CacheDir -File |
+            Where-Object { $_.Extension -in '.lock', '.log', '.unavailable' -and $_.LastWriteTime -lt $oldestKept } |
+            ForEach-Object { $_.BaseName } | Where-Object { $_ -notin $entries.BaseName })
+    }
+    foreach ($key in @($stale | Select-Object -Unique)) {
+        $lockFile = Join-Path $CacheDir "$key.lock"
+        $lock = Open-CoverageBaselineLock $lockFile
+        if (-not $lock) { continue }
+        try {
+            # Holding the lock keeps a measurement of this key from starting while its files go.
+            Remove-Item -Recurse -Force -ErrorAction SilentlyContinue -LiteralPath @(
+                'json', 'log', 'unavailable' | ForEach-Object { Join-Path $CacheDir "$key.$_" }
+                Join-Path $CacheDir "$key-results")
+        }
+        finally { $lock.Dispose() }
+        Remove-Item -Force -ErrorAction SilentlyContinue -LiteralPath $lockFile
+    }
+}
+
+<#
+.SYNOPSIS
     The merge-base's hardware-free coverage, from the cache or measured in a temporary worktree without the robot.
 .DESCRIPTION
     Returns { Source; Lines; CoverletVersions; Unavailable }. Source is 'cached' or 'measured'; Lines the merged
@@ -324,7 +358,8 @@ function Wait-CoverageBaselineLock {
     the hardware-free, non-quarantined tests of each of TestProjects that exists there, with Settings (the branch's
     coverage.runsettings) and MAYDAY_ROBOT_IS_CLEAR_TO_MOVE=False as a fallback. A project whose run fails runs once
     more. It normalizes the reports against the worktree, adds the coverlet versions the worktree resolved, writes the
-    entry to a temporary file and renames it, and removes the worktree in any case.
+    entry to a temporary file and renames it, keeps only the 5 newest entries in CacheDir (Remove-StaleCoverageBaselines),
+    and removes the worktree in any case.
 
     When the merge-base does not build, a project's run fails twice, or no coverable line is measured, Unavailable says
     why and nothing is cached: the caller decides by mode.
@@ -415,6 +450,7 @@ function Get-CoverageBaseline {
         [pscustomobject]@{ Key = $Key.Parts; CoverletVersions = $versions; Lines = $lines } |
             ConvertTo-Json -Depth 6 -Compress | Set-Content -LiteralPath $temporary -Encoding UTF8
         Move-Item -LiteralPath $temporary -Destination $cacheFile -Force
+        Remove-StaleCoverageBaselines -CacheDir $CacheDir
         [pscustomobject]@{ Source = 'measured'; Lines = $lines; CoverletVersions = $versions; Unavailable = $null }
     }
     finally {

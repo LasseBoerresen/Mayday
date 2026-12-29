@@ -295,3 +295,62 @@ Describe 'Test-OnlyCoverletVersionChange' {
         Test-OnlyCoverletVersionChange '' @() | Should -BeFalse
     }
 }
+
+Describe 'Remove-StaleCoverageBaselines' {
+    BeforeEach {
+        $script:Cache = Join-Path $TestDrive "cache-$([guid]::NewGuid().ToString('N'))"
+        New-Item -ItemType Directory -Force -Path $script:Cache | Out-Null
+        # Seven entries, entry1 the newest and entry7 the oldest, each with the lock, log and results folder a
+        # measurement leaves beside it.
+        foreach ($age in 1..7) {
+            $entry = Join-Path $script:Cache "entry$age.json"
+            Set-Content -Path $entry -Value '{}'
+            (Get-Item $entry).LastWriteTime = (Get-Date).AddHours(-$age)
+            Set-Content -Path (Join-Path $script:Cache "entry$age.lock") -Value ''
+            Set-Content -Path (Join-Path $script:Cache "entry$age.log") -Value 'log'
+            New-Item -ItemType Directory -Force -Path (Join-Path $script:Cache "entry$age-results") | Out-Null
+        }
+        function Get-Names { @(Get-ChildItem -LiteralPath $script:Cache | ForEach-Object { $_.Name } | Sort-Object) }
+    }
+
+    It 'GivenSevenEntries_WhenPruned_ThenKeepsTheFiveNewestAndDeletesTheRestWithTheirLockLogAndResults' {
+        # When
+        Remove-StaleCoverageBaselines -CacheDir $script:Cache
+
+        # Then
+        Get-Names | Should -Be @(1..5 | ForEach-Object { "entry$_-results"; "entry$_.json"; "entry$_.lock"; "entry$_.log" } | Sort-Object)
+    }
+
+    It 'GivenAnOldEntryWhoseLockIsHeld_WhenPruned_ThenKeepsIt' {
+        # Given: a measurement holds the oldest entry's lock
+        $lock = Open-CoverageBaselineLock (Join-Path $script:Cache 'entry7.lock')
+        try {
+            # When
+            Remove-StaleCoverageBaselines -CacheDir $script:Cache
+        }
+        finally { $lock.Dispose() }
+
+        # Then
+        Join-Path $script:Cache 'entry7.json' | Should -Exist
+        Join-Path $script:Cache 'entry6.json' | Should -Not -Exist
+    }
+
+    It 'GivenKeysThatNeverGotAnEntry_WhenPruned_ThenDeletesTheFilesOfThoseOlderThanEveryKeptEntry' {
+        # Given: a commit that did not build before the kept entries, and one that did not build after
+        foreach ($name in 'old', 'new') {
+            foreach ($extension in 'lock', 'log', 'unavailable') { Set-Content -Path (Join-Path $script:Cache "$name.$extension") -Value 'why' }
+        }
+        Get-ChildItem -LiteralPath $script:Cache -Filter 'old.*' | ForEach-Object { $_.LastWriteTime = (Get-Date).AddDays(-1) }
+
+        # When
+        Remove-StaleCoverageBaselines -CacheDir $script:Cache
+
+        # Then
+        Get-Names | Where-Object { $_ -like 'old.*' } | Should -BeNullOrEmpty
+        Get-Names | Where-Object { $_ -like 'new.*' } | Should -HaveCount 3
+    }
+
+    It 'GivenAMissingCacheFolder_WhenPruned_ThenDoesNothing' {
+        { Remove-StaleCoverageBaselines -CacheDir (Join-Path $TestDrive 'no-such-cache') } | Should -Not -Throw
+    }
+}
