@@ -137,7 +137,7 @@ public sealed record MaydayPlannerStatus(
         /// </summary>
         Stability,
 
-        /// <summary>Its swing would leave the leg's hard region.</summary>
+        /// <summary>Its swing would leave the leg's hard region, or never land in it.</summary>
         SwingReach,
 
         /// <summary>Even its longest swing would turn a joint faster than the joint speed limit allows.</summary>
@@ -153,7 +153,8 @@ public sealed record MaydayPlannerStatus(
     /// <param name="SwingProgress">The share of its swing done, from 0 to 1; zero while grounded.</param>
     /// <param name="BlockedBy">Why it did not lift this tick, if it wanted to.</param>
     /// <param name="OutsideHardRegion">
-    /// Its target this tick lay outside its leg's hard region, which only a bug causes; it was sent anyway.
+    /// Its target this tick lay outside its leg's hard region; it was sent anyway. So does a foot the planner took over
+    /// outside it, until it has stepped in; any other only through a bug.
     /// </param>
     public sealed record LegStatus(
         Phase Phase,

@@ -227,7 +227,7 @@ File: `TrackingMaydayMotionPlanner.cs`.
 | `Plan` | A plan holding `Goal`, kept for the `MotionPlanner<T>` contract; `None` exactly when `Goal` is. |
 | `Status` | What the latest tick did, a `MaydayPlannerStatus`; `MaydayPlannerStatus.Idle` before the first tick. |
 | `Start(cancellationToken)` | Starts working out the legs' regions in the background (`LegRegions.For` with the planner's repo: loaded when saved for the current build and map, under a second, else built, about 2 s, and saved), and calls `TickOnce` every 50 ms on a `PeriodicScheduler` until cancelled. The first tick with a goal waits for the regions, outside the lock, so the goal can still be set or cleared meanwhile. |
-| `TickOnce()` | One tick, under a lock the `Goal` setter also takes. Idle without a goal: does nothing. Idle with a goal: while the legs' commanded goals (`GetCommandedTipPositions`) have not arrived, reports `IsSeeding` and sends nothing; then takes over with every foot grounded where its commanded tip is, under the lean `LeanFit` finds for the tips, and the pose at zero. Each tick then replaces a twist other than zero with zero once the goal was last set longer ago than the goal timeout, calls `WalkingCore.Next` with the time since the previous tick (at most two ticks; one tick after taking over), sends the targets with `MoveTipsTo` timed one tick ahead, writes a console warning naming any leg whose target lies outside its hard region, adds the achieved twist to the pose and replaces `Status`. It turns idle when the core reports idle. Tests call it directly on a planner that was not started, advancing a fake clock between calls. |
+| `TickOnce()` | One tick, under a lock the `Goal` setter also takes. Idle without a goal: does nothing. Idle with a goal: while the legs' commanded goals (`GetCommandedTipPositions`) have not arrived, reports `IsSeeding` and sends nothing; then takes over with every foot grounded where its commanded tip is, under the lean `LeanFit` finds for the tips, and the pose at zero. Each tick then replaces a twist other than zero with zero once the goal was last set longer ago than the goal timeout, calls `WalkingCore.Next` with the time since the previous tick (at most two ticks; one tick after taking over), sends the targets with `MoveTipsTo` timed one tick ahead, writes a console line naming any leg whose target is outside its hard region and was not on the tick before, so once for a foot that is outside when the planner takes over, adds the achieved twist to the pose and replaces `Status`. It turns idle when the core reports idle. Tests call it directly on a planner that was not started, advancing a fake clock between calls. |
 
 #### `MaydayPlannerStatus`
 
@@ -427,7 +427,9 @@ plan to handle other ground soon.
 `TrackingMaydayMotionPlanner` owns the feet while it is not idle: at most
 `MaxLegsInAir` legs are in the air, never two neighbours, and a leg lifts only
 when the other feet keep the centre of mass `StabilityMargin` inside their
-support for its whole swing. The body slows as a foot nears the edge of its
+support for its whole swing. A foot that stands outside its hard region when
+the planner takes over steps into it, and the lean waits until every foot is
+in. The body slows as a foot nears the edge of its
 hard region. Its lean moves while walking too, held only where a step would
 take a foot out of reach or crowd the next leg to lift. A goal's twist lasts
 for the goal timeout (0.5 s in `MaydayRobotFactory`) unless the goal is set
@@ -492,8 +494,8 @@ Under consideration: a sub-namespace of its own, for example
   regions, which loads them from the planner's `LegRegionsRepo` or builds
   them and stores them there (a file write with `LegRegionsFileRepo`). A tick
   with a goal on a planner that was not started does the same. Each tick that is not idle calls `MaydayStructure.MoveTipsTo`; with
-  hardware joints this moves the robot. A tick with a target outside its hard
-  region writes a warning to the console.
+  hardware joints this moves the robot. A tick on which a target is
+  newly outside its hard region writes a line to the console.
 - `Start` constructs a `PeriodicScheduler`
   ([RobotDomain time](../../../../RobotDomain/Time/README.md)). The first one
   constructed in a process sets the process priority to High and turns on the

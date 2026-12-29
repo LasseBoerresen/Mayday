@@ -372,10 +372,34 @@ public class WalkingCoreTests
     }
 
     [Fact]
-    public void GivenAFootOutsideItsHardRegion_WhenNext_ThenItCannotLiftAndIsFlagged()
+    public void GivenAFootOutsideItsHardRegion_WhenTickingAtZeroTwist_ThenItIsFlaggedUntilItStepsInAndNeverLeavesAgain()
     {
-        // Given: the left centre leg faces +y; its foot stands 14 cm farther out, beyond the reach's box.
+        // Given: the left centre leg faces +y; its foot stands 0.14 m farther out, beyond the reach's box.
         var state = StandingAt((MaydayLegId.LeftCenter, 0, 0.14));
+
+        // When
+        var results = TickFor(state, GoalOf(Twist.Zero), TimeSpan.FromSeconds(2));
+
+        // Then
+        Assert.IsType<SwingingLeg>(results[0].State.Legs.LC);
+        Assert.Equal(
+            MaydayLegId.AllLegIds.ToDictionary(l => l, l => l == MaydayLegId.LeftCenter),
+            MaydayLegId.AllLegIds.ToDictionary(l => l, l => results[0].Status.Legs[l].OutsideHardRegion));
+        var isInside = results.Select(r => !r.Status.Legs.LC.OutsideHardRegion).ToList();
+        Assert.All(isInside.SkipWhile(inside => !inside), Assert.True);
+        var landed = Assert.IsType<GroundedLeg>(results.Last().State.Legs.LC);
+        Assert.True(HorizontalDistance(landed.Position, Footprints[MaydayLegId.LeftCenter]) < 1e-9, "it is home");
+        Assert.True(isInside.Last());
+    }
+
+    [Fact]
+    public void GivenAFootAndItsLandingPointOutsideItsHardRegion_WhenNext_ThenItCannotLift()
+    {
+        // Given: the body 0.17 m up, so every footprint lies below the reach's box, and one foot away from home.
+        var state = StandingAt((MaydayLegId.LeftCenter, 0, 0.03)) with
+        {
+            AppliedLean = Transform.FromXyz(new Xyz(0, 0, 0.17)),
+        };
 
         // When
         var result = Next(state, GoalOf(Twist.Zero));
@@ -383,9 +407,29 @@ public class WalkingCoreTests
         // Then
         Assert.IsType<GroundedLeg>(result.State.Legs.LC);
         Assert.Equal(Block.SwingReach, result.Status.Legs.LC.BlockedBy);
-        Assert.Equal(
-            MaydayLegId.AllLegIds.ToDictionary(l => l, l => l == MaydayLegId.LeftCenter),
-            MaydayLegId.AllLegIds.ToDictionary(l => l, l => result.Status.Legs[l].OutsideHardRegion));
+    }
+
+    [Fact]
+    public void GivenAFootJustOutsideItsHardRegionWithinTheSettleToleranceOfHome_WhenNext_ThenItStepsIn()
+    {
+        // Given: the body leaned back until the left front foot, 0.008 m off its footprint, is out of reach and its
+        // footprint is not.
+        var leg = MaydayLegId.LeftFront;
+        var state = StandingAt((leg, 0.008, 0));
+        var lean = Enumerable.Range(0, 200)
+            .Select(i => Transform.FromXyz(new Xyz(-0.001 * i, 0, 0.08)))
+            .First(l => !Regions.InHard(leg, InLegFrame(leg, ((GroundedLeg)state.Legs[leg]).Position, l)));
+        Assert.True(Regions.InHard(leg, InLegFrame(leg, Footprints[leg], lean)), "The footprint is out of reach too.");
+        var goal = GoalOf(Twist.Zero, lean);
+
+        // When
+        // The body leans this far over the feet that only the reach is at stake, not the robot's balance.
+        var result = WalkingCore.Next(
+            state with { AppliedLean = lean }, goal, Dt,
+            GaitReach.WithStabilityMargin(Length.FromNanometers(1)), Regions, Reach, FastJoints);
+
+        // Then
+        Assert.IsType<SwingingLeg>(result.State.Legs[leg]);
     }
 
     public record JointSpeedInput(TestId Id, double LimitRevolutionsPerSecond, string SwingExpected)

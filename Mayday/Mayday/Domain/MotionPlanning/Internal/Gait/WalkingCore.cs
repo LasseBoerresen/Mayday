@@ -59,10 +59,11 @@ public static class WalkingCore
     /// <see cref="WalkingParameters.MaxTurnRate"/>, then by the body-speed factor the last tick left, and ramped
     /// toward.</item>
     /// <item><b>Lifts.</b> A leg wants to lift when its foot is a whole step from its landing point, or at least
-    /// <see cref="WalkingParameters.SettleTolerance"/> from it, or when its remaining travel is shorter than it drifts
-    /// during one swing. Legs lift most urgent first: least remaining travel, then farthest from the landing point,
+    /// <see cref="WalkingParameters.SettleTolerance"/> from it, when its remaining travel is shorter than it drifts
+    /// during one swing, or when its foot is outside its hard region and its landing point inside. Legs lift most urgent first: least remaining travel, then farthest from the landing point,
     /// then in ring order from the front-left. A leg lifts only when no neighbour is in the air, fewer than
-    /// <see cref="WalkingParameters.MaxLegsInAir"/> legs swing, its whole swing stays in its hard region, its swing,
+    /// <see cref="WalkingParameters.MaxLegsInAir"/> legs swing, its whole swing stays in its hard region or, from
+    /// outside it, enters it once and lands in it, its swing,
     /// lengthened by ticks up to <see cref="WalkingParameters.MaxSwingDuration"/> as needed, turns no joint too fast,
     /// and the centre of mass stays <see cref="WalkingParameters.StabilityMargin"/> inside the other grounded feet
     /// throughout that swing, the body moving at the ramp's target twist.</item>
@@ -179,7 +180,8 @@ public static class WalkingCore
 
         // Stages 4 and 5.
         var wanting = ByUrgency(Grounded(legs), remaining, steps)
-            .Where(g => WantsToLift(g.Leg, g.Distance, steps[g.LegId], remaining[g.LegId], twist, tick.Parameters))
+            .Where(g => WantsToLift(g.Leg, g.Distance, steps[g.LegId], remaining[g.LegId], twist, tick.Parameters)
+                || CanStepIntoReach(g.LegId, g.Leg, steps[g.LegId], lean, tick))
             .ToList();
         foreach (var (legId, grounded, distance) in wanting)
         {
@@ -323,6 +325,11 @@ public static class WalkingCore
         return remaining < Length.FromMeters(driftSpeed.MetersPerSecond * swing.TotalSeconds);
     }
 
+    // Whether the foot stands outside its hard region while its landing point is inside, however near.
+    static bool CanStepIntoReach(MaydayLegId legId, GroundedLeg leg, StepPlan step, Transform lean, Tick tick) =>
+        !tick.Regions.InHard(legId, LegFrame.ViewOf(legId, lean)(leg.Position))
+        && tick.Regions.InHard(legId, LegFrame.ViewOf(legId, lean)(step.Landing));
+
     // The leg lifted on a swing to its landing point, at the shortest duration from the nominal one, by ticks up to
     // the longest, that turns no joint too fast; or, with no leg, why it cannot lift. The checks run cheapest first.
     static (SwingingLeg? Lifted, Block Block) Lift(
@@ -344,7 +351,7 @@ public static class WalkingCore
 
         var nominal = SwingPath.NominalDuration(distance, GroundMotion.DriftSpeed(leg.Position, twist), parameters);
         var swing = SwingPath.Between(leg.Position, landing, nominal, parameters);
-        if (!StaysInHardRegion(legId, swing, TimeSpan.Zero, lean, tick))
+        if (!KeepsToHardRegion(legId, swing, TimeSpan.Zero, lean, tick))
             return (null, Block.SwingReach);
 
         var fitting = Durations(nominal, parameters.MaxSwingDuration)
@@ -374,7 +381,7 @@ public static class WalkingCore
             return None;
 
         return leg.Swing.ReAimed(landing, leg.SinceLift, SampleInterval)
-            .Filter(s => StaysInHardRegion(legId, s, leg.SinceLift, lean, tick)
+            .Filter(s => KeepsToHardRegion(legId, s, leg.SinceLift, lean, tick)
                 && TurnsWithinLimit(legId, s, leg.SinceLift, leg.LastCommandedPosture, lean, tick))
             .Map(s => leg with { Swing = s });
     }
@@ -392,8 +399,21 @@ public static class WalkingCore
     static IEnumerable<Xyz> LegFrameSamples(MaydayLegId legId, SwingPath swing, TimeSpan sinceLift, Transform lean) =>
         swing.PositionsFrom(sinceLift, SampleInterval).Select(LegFrame.ViewOf(legId, lean));
 
-    static bool StaysInHardRegion(MaydayLegId legId, SwingPath swing, TimeSpan sinceLift, Transform lean, Tick tick) =>
-        LegFrameSamples(legId, swing, sinceLift, lean).All(p => tick.Regions.InHard(legId, p));
+    // Whether the swing lands in the leg's hard region and never leaves it: one that starts outside, as a leg the
+    // planner takes over may, enters it once.
+    static bool KeepsToHardRegion(MaydayLegId legId, SwingPath swing, TimeSpan sinceLift, Transform lean, Tick tick)
+    {
+        var hasEntered = false;
+        foreach (var sample in LegFrameSamples(legId, swing, sinceLift, lean))
+        {
+            var isInside = tick.Regions.InHard(legId, sample);
+            if (hasEntered && !isInside)
+                return false;
+            hasEntered = isInside;
+        }
+
+        return hasEntered;
+    }
 
     // Whether no joint turns faster than the headroom between consecutive samples, looked up starting from the posture
     // last commanded to the leg.
