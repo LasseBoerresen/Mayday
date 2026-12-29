@@ -22,7 +22,8 @@ namespace Mayday.Domain.MotionPlanning;
 /// <param name="AchievedTwist">How fast the body moved this tick; zero while idle or seeding.</param>
 /// <param name="TwistClamped">
 /// The goal's twist was scaled down to <see cref="WalkingParameters.MaxSpeed"/> and
-/// <see cref="WalkingParameters.MaxTurnRate"/>.
+/// <see cref="WalkingParameters.MaxTurnRate"/>, or replaced by zero because the body is low
+/// (<see cref="WalkingParameters.LowBodyHeight"/>).
 /// </param>
 /// <param name="TimedOut">The goal was not renewed in time, so a twist other than zero was replaced by zero.</param>
 /// <param name="CommandedLean">The goal's lean, after the reach clamp; none without a goal.</param>
@@ -36,8 +37,8 @@ namespace Mayday.Domain.MotionPlanning;
 /// </param>
 /// <param name="CommandedStanceWidth">The goal's stance width; none without a goal.</param>
 /// <param name="AppliedStanceWidth">
-/// The stance width the feet step to: the goal's, clamped to <see cref="WalkingParameters.StanceWidthRange"/>; none
-/// without a goal, and before the first tick with one.
+/// The stance width the feet step to: the goal's, clamped to <see cref="WalkingParameters.StanceWidthRange"/>, or
+/// <see cref="WalkingParameters.LowStanceWidth"/> if that is wider while the body is low or going there; none without a goal, and before the first tick with one.
 /// </param>
 /// <param name="WidthClamped">
 /// The goal's stance width lay outside <see cref="WalkingParameters.StanceWidthRange"/>, so the feet step to the

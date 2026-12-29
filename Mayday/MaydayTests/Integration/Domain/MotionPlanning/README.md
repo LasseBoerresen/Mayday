@@ -82,10 +82,20 @@ under a `FakeTimeProvider`. File: `TrackingMaydayMotionPlannerTests.cs`.
 | `GivenFeetAtTheirFootprints_WhenTickStandingStill_ThenStatusReportsTheGoalAndEveryLegGrounded` | After one tick standing still, the status holds the commanded twist and stance width, an applied lean, a tick duration, and every leg grounded with no swing progress and travel left. |
 | `GivenFeetStandingOutsideTheirHardRegions_WhenTick_ThenSendsThemAnywayAndFlagsThem` | With every tip at `StandingWide`, outside its hard region, the first tick still sends the tips where they are and flags every leg `OutsideHardRegion`. |
 | `GivenPlannerWaitingForTheLegs_WhenGoalCleared_ThenIsIdleAtOnce` | Clearing the goal while the planner waits for the legs' commanded goals turns it idle before any tick. |
-| `GivenFeetStandingOutsideTheirHardRegions_WhenWalkingAndLeaning_ThenTheBodyStopsAndTheLeanIsHeld` | With every tip at `StandingWide`, a walking, leaning goal gives a body-speed factor of 0, `LimitedBy` `Reach` with a limiting leg, and `LeanHeld`. |
+| `GivenFeetStandingOutsideTheirHardRegions_WhenWalkingAndLeaning_ThenTheBodyStopsAndTheLeanIsHeld` | Standing 0.16 m wide at the standing height, nearer the body than the hard regions, a walking, leaning goal gives a body-speed factor of 0, `LimitedBy` `Reach` with a limiting leg, and `LeanHeld`. |
 | `GivenFeetAtTheirFootprintsStandingStill_WhenTick_ThenNothingLimitsTheBodyOrHoldsTheLean` | Standing still on the footprints: factor 1, `LimitedBy` `None`, no limiting leg, lean not held. |
 | `GivenLegsCommandedToStandTilted_WhenFirstTick_ThenTheAppliedLeanFitsTheirTips` | Seeding fits the lean to the commanded tips of a tilted stance, within 3 mm and 0.005 rev. |
 | `GivenGoalSetAgainBeforeTheTimeout_WhenTicking_ThenTheTimeoutCountsFromTheLastSet` | A walking goal set again just before 0.5 s is not timed out; 0.5 s after the last set it is. |
+
+### `SitDownStandUpByGoalTests`
+
+Sits an echo robot down and stands it up by the planner's goal alone, ticking
+the planner under a `FakeTimeProvider`. File: `SitDownStandUpByGoalTests.cs`.
+
+| Test | What it checks |
+|---|---|
+| `GivenStandingAtTheDefaultWidth_WhenTheGoalSitsAndThenStands_ThenTheFeetStepOutAndHomeAndNoGroundedFootSlides` | A goal 0.03 m up brings the feet to `LowStanceWidth` and the body down; the standing goal brings both back. No grounded foot moves over 0.003 m along the ground. |
+| `GivenSitting_WhenATwistIsSet_ThenTheBodyDoesNotWalk` | The pose and the feet stay put, and `TwistClamped` says why. |
 
 ### The walking property tests
 

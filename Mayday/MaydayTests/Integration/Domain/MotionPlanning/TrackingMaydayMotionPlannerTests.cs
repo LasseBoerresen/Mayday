@@ -260,10 +260,11 @@ public class TrackingMaydayMotionPlannerTests
     [Fact]
     public void GivenFeetStandingOutsideTheirHardRegions_WhenWalkingAndLeaning_ThenTheBodyStopsAndTheLeanIsHeld()
     {
-        // Given: every tip at StandingWide, outside its hard region, so no foot has travel left.
+        // Given: at the standing height, every tip nearer the body than its hard region, so no foot has travel left.
         FakeTimeProvider clock = new();
         var structure = MaydayTestObjectMother.CreateEchoStructureWithDefaultMap();
-        structure.SetPostureForAllLegs(Timed<MaydayLegPosture>.Passed(MaydayLegPosture.StandingWide));
+        MaydayTestObjectMother.StandAtFootprints(
+            structure, Motion.StandingStill with { StanceRadius = Length.FromMeters(0.16) });
         var planner = MaydayTestObjectMother.CreatePlannerWithDefaultMap(structure, clock);
         planner.Goal = Timed<Motion>.Passed(Motion.StandingStill with
         {

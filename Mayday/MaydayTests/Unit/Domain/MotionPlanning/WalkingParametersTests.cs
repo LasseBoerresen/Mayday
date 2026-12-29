@@ -21,7 +21,8 @@ public class WalkingParametersTests
         // When
         var values = new object[]
         {
-            parameters.StanceWidthRange.Min.Meters, parameters.StanceWidthRange.Max.Meters, parameters.LiftHeight.Centimeters, parameters.VHalf.CentimetersPerSecond,
+            parameters.StanceWidthRange.Min.Meters, parameters.StanceWidthRange.Max.Meters, parameters.LowBodyHeight.Meters, parameters.LowStanceWidth.Meters,
+            parameters.LiftHeight.Centimeters, parameters.VHalf.CentimetersPerSecond,
             parameters.MinimumStep.Centimeters, parameters.MaxStepLength.Centimeters,
             parameters.SettleTolerance.Centimeters, parameters.SwingToDriftRatio,
             parameters.SettleSpeed.CentimetersPerSecond, parameters.MinSwingDuration.TotalSeconds,
@@ -38,7 +39,7 @@ public class WalkingParametersTests
         Assert.Equal(
             new object[]
             {
-                0.21, 0.315, 3.0, 3.0, 2.0, 8.0, 1.0, 2.5, 10.0, 0.3, 0.8, 2, 3.0, Xyz.Zero, 1.0, 20.0, 0.2, 0.3, 5.0, 0.03, 2.0, 0.05,
+                0.21, 0.315, 0.09, 0.25, 3.0, 3.0, 2.0, 8.0, 1.0, 2.5, 10.0, 0.3, 0.8, 2, 3.0, Xyz.Zero, 1.0, 20.0, 0.2, 0.3, 5.0, 0.03, 2.0, 0.05,
                 80.0,
             },
             values);
@@ -75,6 +76,15 @@ public class WalkingParametersTests
                 StanceWidthRange = (D.StanceWidthRange.Max + Length.FromMillimeters(1), D.StanceWidthRange.Max),
             }),
             "stanceWidthRange"),
+        new("zero low body height", () => Changed(v => v with { LowBodyHeight = Length.Zero }), "lowBodyHeight"),
+        new(
+            "low stance width below the least",
+            () => Changed(v => v with { LowStanceWidth = D.StanceWidthRange.Min - Length.FromMeters(0.001) }),
+            "lowStanceWidth"),
+        new(
+            "low stance width above the greatest",
+            () => Changed(v => v with { LowStanceWidth = D.StanceWidthRange.Max + Length.FromMeters(0.001) }),
+            "lowStanceWidth"),
         new(
             "lift height below 3 cm",
             () => Changed(v => v with { LiftHeight = Length.FromCentimeters(2.9) }),
@@ -163,6 +173,8 @@ public class WalkingParametersTests
     // validating constructor.
     record Values(
         (Length Min, Length Max) StanceWidthRange,
+        Length LowBodyHeight,
+        Length LowStanceWidth,
         Length LiftHeight,
         Speed VHalf,
         Length MinimumStep,
@@ -185,13 +197,13 @@ public class WalkingParametersTests
         Ratio JointSpeedHeadroom)
     {
         public static Values Default => new(
-            D.StanceWidthRange, D.LiftHeight, D.VHalf, D.MinimumStep, D.MaxStepLength, D.SettleTolerance, D.SwingToDriftRatio,
+            D.StanceWidthRange, D.LowBodyHeight, D.LowStanceWidth, D.LiftHeight, D.VHalf, D.MinimumStep, D.MaxStepLength, D.SettleTolerance, D.SwingToDriftRatio,
             D.SettleSpeed, D.MinSwingDuration, D.MaxSwingDuration, D.MaxLegsInAir, D.StabilityMargin,
             D.SoftRegionMargin, D.AverageLinearAcceleration, D.AverageAngularAcceleration, D.MinRampDuration,
             D.MaxSpeed, D.MaxTurnRate, D.LeanShiftRate, D.LeanRotationRate, D.JointSpeedHeadroom);
 
         public WalkingParameters Create() => new(
-            StanceWidthRange, LiftHeight, VHalf, MinimumStep, MaxStepLength, SettleTolerance, SwingToDriftRatio, SettleSpeed,
+            StanceWidthRange, LowBodyHeight, LowStanceWidth, LiftHeight, VHalf, MinimumStep, MaxStepLength, SettleTolerance, SwingToDriftRatio, SettleSpeed,
             MinSwingDuration, MaxSwingDuration, MaxLegsInAir, StabilityMargin, D.CenterOfMassOffset, SoftRegionMargin,
             AverageLinearAcceleration, AverageAngularAcceleration, MinRampDuration, MaxSpeed, MaxTurnRate, LeanShiftRate,
             LeanRotationRate, JointSpeedHeadroom);
