@@ -18,3 +18,4 @@ Record diagnosed incidents with symptoms, investigation evidence, the mechanism,
 - [The tip position test used the one-posture neutral map](tip-position-test-used-neutral-map.md)
 - [Parallel tests stalled the real-clock cadence test](real-clock-test-stalled-by-parallel-tests.md)
 - [A late status packet was read as a joint's goal position](late-status-packet-read-as-goal-position.md)
+- [Parallel tests each built the leg regions](concurrent-leg-regions-builds.md)
