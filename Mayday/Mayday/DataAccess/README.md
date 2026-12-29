@@ -205,7 +205,7 @@ this folder.
 
 ## Related Findings
 
-[Posture map accuracy](../../../knowledge/findings/posture-map-accuracy.md).
+[Posture map accuracy](../../../knowledge/findings/posture-map-accuracy.md), [Leg regions build time](../../../knowledge/findings/leg-regions-build-time.md).
 
 ## Related Root Causes
 

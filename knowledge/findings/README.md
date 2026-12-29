@@ -6,7 +6,7 @@ Record important, evidence-backed discoveries that have not necessarily caused a
 
 - [The slowest 5% of tests take 95% of the test time](slowest-tests-take-most-test-time.md)
 - [StandingWide puts the tips outside the hard regions](standing-wide-outside-hard-regions.md)
-- [Building the leg regions takes about 12 s](leg-regions-build-time.md)
+- [Building the leg regions takes about 12 s; loading saved ones about 0.3 s](leg-regions-build-time.md)
 - [The coverage ratchet pairs lines by diff alignment](coverage-ratchet-pairs-lines-by-diff-alignment.md)
 - [Each leg has room to step about 9 cm in every direction on the default map](leg-step-room.md)
 - [Lean reach budget: 0.025 rev and 0.016 m, set by the posture map](lean-reach-budget.md)
