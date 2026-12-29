@@ -9,6 +9,16 @@
 
 BeforeAll {
     . (Join-Path $PSScriptRoot 'GateTestSupport.ps1')
+
+    # The results of one slow test, as dotnet test and pester-parallel.ps1 write them.
+    $script:SlowTrx = '<TestRun xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010"><Results>' +
+        '<UnitTestResult testName="Walks" duration="00:00:02" outcome="Passed" /></Results></TestRun>'
+    $script:SlowPester = '[ { "File": "scripts/Tests/A.Tests.ps1", "Test": "A.slow", "Seconds": 3, "Passed": true } ]'
+
+    # What the gate wrote to the timing history of $script:Repo.
+    function Get-TimingRecords {
+        Get-Content (Join-Path $script:Repo '.git/gate-timings/history.jsonl') | ForEach-Object { $_ | ConvertFrom-Json }
+    }
 }
 
 Describe 'gate.ps1' {
@@ -247,6 +257,77 @@ exit `$LASTEXITCODE
         $result.ExitCode | Should -Be 1
     }
 
+    It 'GivenResultsOfAnEarlierRun_WhenTheBuildFails_ThenRecordsTheFailedStepAndNoTest' {
+        # Given: the slow tests an earlier run left behind, which this run, failing before its tests, never ran
+        $old = (Get-Date).AddMinutes(-5)
+        $results = Join-Path $script:Repo '.git/gate-results'
+        New-Item -ItemType Directory -Path (Join-Path $results 'turn-end') | Out-Null
+        foreach ($file in @{ 'turn-end/OnlyTests.trx' = $script:SlowTrx; 'pester-times.json' = $script:SlowPester }.GetEnumerator()) {
+            $path = Join-Path $results $file.Key
+            Set-Content -Path $path -Value $file.Value
+            (Get-Item $path).LastWriteTime = $old
+        }
+
+        # When
+        $result = Invoke-Gate -Build 'cmd /c exit 1'
+
+        # Then
+        $result.ExitCode | Should -Be 1
+        Get-TimingRecords | ForEach-Object { "$($_.Kind) $($_.Name) $($_.Passed)" } | Should -Be 'step Build (Release) False'
+    }
+
+    It 'GivenSlowTestsInThisRun_WhenRun_ThenRecordsItsStepsProjectsAndSlowTests' {
+        # Given
+        $trx = Join-Path $TestDrive 'slow.trx'
+        $pester = Join-Path $TestDrive 'slow.json'
+        Set-Content -Path $trx -Value $script:SlowTrx
+        Set-Content -Path $pester -Value $script:SlowPester
+
+        # When
+        $result = Invoke-Wrapper @"
+& '$script:Gate' -RepoRoot '$script:Repo' -TestProjects 'Only/OnlyTests.csproj' -BuildCommand { } -TestCommand {
+    param(`$Project, `$Configuration, `$ResultsFile)
+    New-Item -ItemType Directory -Force -Path (Split-Path `$ResultsFile) | Out-Null
+    Get-Content '$trx' | Set-Content `$ResultsFile
+} -ScriptTestCommand { Get-Content '$pester' | Set-Content '$script:Repo/.git/gate-results/pester-times.json' }
+exit `$LASTEXITCODE
+"@
+
+        # Then
+        $result.ExitCode | Should -Be 0
+        Get-TimingRecords | ForEach-Object { "$($_.Gate): $($_.Kind) $($_.Name)" } | Should -Be @(
+            'turn-end gate: step Build (Release)', 'turn-end gate: project OnlyTests',
+            'turn-end gate: step Tests, quarantined excluded (Release)', 'turn-end gate: step Script tests (Pester)',
+            'turn-end gate: test OnlyTests/Walks', 'turn-end gate: test Pester/A.Tests.ps1/A.slow')
+        Join-Path $script:Repo '.git/gate-timings/dashboard.html' | Should -Exist
+    }
+
+    It 'GivenTheTimesCannotBeRecorded_WhenRun_ThenSaysSoAndStillPasses' {
+        # Given: a file where the history's folder belongs
+        Set-Content -Path (Join-Path $script:Repo '.git/gate-timings') -Value 'in the way'
+
+        # When
+        $result = Invoke-Gate
+
+        # Then
+        $result.ExitCode | Should -Be 0
+        $result.Output | Should -Match 'Test times not recorded'
+    }
+
+    It 'GivenTheDefaultTestCommand_WhenRun_ThenHasDotnetWriteItsResultsWhereTheGateReadsThem' {
+        # When: a function takes dotnet's place and only logs its arguments
+        $result = Invoke-Wrapper @"
+function dotnet { Add-Content -Path '$script:Log' -Value "`$args"; `$global:LASTEXITCODE = 0 }
+& '$script:Gate' -RepoRoot '$script:Repo' -TestProjects 'Only/OnlyTests.csproj' -BuildCommand { } -ScriptTestCommand { }
+exit `$LASTEXITCODE
+"@
+
+        # Then
+        $result.ExitCode | Should -Be 0
+        "$(Get-Steps)" | Should -Match 'trx;LogFileName=OnlyTests\.trx'
+        "$(Get-Steps)" | Should -Match '--results-directory \S*[\\/]gate-results[\\/]turn-end'
+    }
+
     It 'GivenAFailingPesterTestInEitherFolder_WhenRunWithTheDefaultScriptTestCommand_ThenFailsNamingIt' {
         # Given: the repository's parallel runner, a passing file in scripts/Tests and a failing one in
         # quality-gates/Tests
@@ -266,6 +347,8 @@ exit `$LASTEXITCODE
         $result.Output | Should -Match '== Pester: 2 files, 2 tests, 1 failed'
         $result.Output | Should -Match 'FAILED quality-gates/Tests/Failing\.Tests\.ps1: Failing\.Fails'
         $result.Output | Should -Match '== FAILED: Script tests \(Pester\)'
+        # and its tests' times are where the gate reads them
+        Join-Path $script:Repo '.git/gate-results/pester-times.json' | Should -Exist
     }
 }
 

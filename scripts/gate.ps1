@@ -62,8 +62,9 @@
     scripts/test-projects.ps1. The script tests replace it with fake project names.
 
 .PARAMETER TestCommand
-    Receives a test project and the configuration and runs that project's blocking tests, with the same contract as
-    -BuildCommand. Defaults to the project's tests without the [Quarantine], physical and manual ones.
+    Receives a test project, the configuration and a results file path and runs that project's blocking tests, with the
+    same contract as -BuildCommand. Defaults to the project's tests without the [Quarantine], physical and manual ones,
+    with their results written there as TRX, which the gate reads the slow tests' times from.
 
 .PARAMETER ScriptTestCommand
     Runs the tests of the scripts themselves, with the same contract as -BuildCommand. Defaults to the Pester
@@ -119,13 +120,14 @@ param(
         dotnet build Mayday.sln --configuration $Configuration --nologo --verbosity quiet
     },
     [scriptblock] $TestCommand = {
-        param($Project, $Configuration)
+        param($Project, $Configuration, $ResultsFile)
         dotnet test $Project --configuration $Configuration --no-build --nologo `
-            --filter 'Quarantine!=true&Tier!=Physical&Tier!=Manual'
+            --filter 'Quarantine!=true&Tier!=Physical&Tier!=Manual' `
+            --logger "trx;LogFileName=$(Split-Path -Leaf $ResultsFile)" --results-directory (Split-Path $ResultsFile)
     },
     [scriptblock] $ScriptTestCommand = {
         param($Configuration)
-        & './scripts/pester-parallel.ps1' -Path 'scripts/Tests', 'quality-gates/Tests'
+        & './scripts/pester-parallel.ps1' -Path 'scripts/Tests', 'quality-gates/Tests' -TestTimesPath $pesterTimesPath
     },
     [scriptblock] $RatchetCommand = {
         param($RepoRoot)
@@ -199,6 +201,7 @@ if (-not $PSBoundParameters.ContainsKey('TestProjects')) {
     . (Join-Path $PSScriptRoot 'test-projects.ps1')
     $TestProjects = $GatedTestProjects
 }
+. (Join-Path $PSScriptRoot 'test-timings.ps1')
 Set-Location $RepoRoot
 
 # git runs hooks of a linked worktree with GIT_DIR (and for some hooks GIT_INDEX_FILE) set to absolute paths. Left
@@ -223,11 +226,40 @@ function Get-TreeFingerprint {
 function Invoke-Step([string] $Name, [scriptblock] $Command) {
     Write-Host "== $Name"
     $global:LASTEXITCODE = 0
+    $watch = [Diagnostics.Stopwatch]::StartNew()
     & $Command
-    if ($LASTEXITCODE -ne 0) {
-        Write-Host "== FAILED: $Name (exit $LASTEXITCODE)"
-        exit $LASTEXITCODE
+    $exitCode = $LASTEXITCODE
+    $script:Timings += [pscustomobject]@{ Kind = 'step'; Name = $Name; Seconds = $watch.Elapsed.TotalSeconds; Passed = $exitCode -eq 0 }
+    if ($exitCode -ne 0) {
+        Write-Host "== FAILED: $Name (exit $exitCode)"
+        Save-Timings
+        exit $exitCode
     }
+}
+
+# Records this run's step, project and slow test times in the shared history and rewrites the dashboard (MAY-163).
+# Timing is a report: a failure here is printed and never fails the gate.
+function Save-Timings {
+    try {
+        # The turn-end gate's folder, or the pre-push gate's run-<i> folders (not the merge-base's baseline runs).
+        $resultsFiles = @(
+            if ($Physical) {
+                Get-ChildItem -Path $resultsDir -Directory -Filter 'run-*' -ErrorAction SilentlyContinue |
+                    Get-ChildItem -Filter *.trx
+            }
+            else { Get-ChildItem -Path $turnEndResultsDir -Filter *.trx -ErrorAction SilentlyContinue }
+            Get-Item -LiteralPath $pesterTimesPath -ErrorAction SilentlyContinue
+        ) | Where-Object { $_.LastWriteTimeUtc -ge $gateStart } # A gate that fails early still has an earlier run's.
+        $tests = @($resultsFiles | ForEach-Object {
+                if ($_.Extension -eq '.trx') { Read-TrxSlowTests $_.FullName } else { Read-PesterSlowTests $_.FullName }
+            })
+        $dir = Get-TimingDir $RepoRoot
+        Add-TimingRecords -Dir $dir -RunId (Get-Date -Format 'yyyy-MM-dd HH:mm:ss.fff') -Gate $gateName `
+            -Configuration $Configuration -Records (@($script:Timings) + $tests)
+        $dashboard = Write-TimingDashboard -Dir $dir
+        Write-Host "   Test times: $dashboard"
+    }
+    catch { Write-Host "   Test times not recorded: $($_.Exception.Message)" }
 }
 
 # Runs a command once per test project, every project even after one fails, and fails naming the projects that
@@ -238,7 +270,12 @@ function Invoke-PerProject([scriptblock] $Command) {
     foreach ($project in $TestProjects) {
         Write-Host "-- $project"
         $global:LASTEXITCODE = 0
+        $watch = [Diagnostics.Stopwatch]::StartNew()
         & $Command $project | Out-Host
+        $script:Timings += [pscustomobject]@{
+            Kind = 'project'; Name = [IO.Path]::GetFileNameWithoutExtension($project); Seconds = $watch.Elapsed.TotalSeconds
+            Passed = $LASTEXITCODE -eq 0
+        }
         if ($LASTEXITCODE -ne 0) {
             if (-not $failed) { $exitCode = $LASTEXITCODE }
             $failed += $project
@@ -317,10 +354,16 @@ function Get-RunProblems($Run, [string] $ResultsFile, [int] $ExitCode) {
 
 $gitDir = git rev-parse --absolute-git-dir
 $resultsDir = Join-Path $gitDir 'gate-results'
+# Apart from the pre-push gate's results, which the turn-end gate must not delete: they hold its coverage report.
+$turnEndResultsDir = Join-Path $resultsDir 'turn-end'
 # An Enforce pass is remembered apart: a Report pass let coverage violations through, so it must not satisfy Enforce.
 $memory = Join-Path $gitDir ("gate-passed-$Configuration" + $(if ($Physical) { '-Physical' } else { '' }) +
     $(if ($CoverageMode -eq 'Enforce') { '-Enforce' } else { '' }))
 $fingerprint = Get-TreeFingerprint
+$gateName = Get-GateName $Physical
+$script:Timings = @()
+$gateStart = [DateTime]::UtcNow
+$pesterTimesPath = Join-Path $resultsDir 'pester-times.json'
 if ($Physical) {
     # The coverage ratchet compares with the merge-base, which the working tree fingerprint does not see: once
     # origin/master moves, the same tree must be checked again.
@@ -333,7 +376,7 @@ if ($Physical) {
 if ($Physical) { Invoke-Step 'Quarantine ratchet' { & $RatchetCommand $RepoRoot } }
 
 if (-not $Force -and (Test-Path $memory) -and ((Get-Content $memory -Raw).Trim() -eq $fingerprint)) {
-    Write-Host "== Gate ($Configuration) already passed for this exact working tree; skipping. Use -Force to rerun."
+    Write-Host "== The $gateName ($Configuration) already passed for this exact working tree; skipping. Use -Force to rerun."
     exit 0
 }
 
@@ -383,7 +426,12 @@ if ($Physical) {
 }
 else {
     Invoke-Step "Tests, quarantined excluded ($Configuration)" {
-        Invoke-PerProject { param($Project) & $TestCommand $Project $Configuration }
+        Remove-Item -Recurse -Force -Path $turnEndResultsDir -ErrorAction SilentlyContinue
+        Invoke-PerProject {
+            param($Project)
+            $resultsFile = Join-Path $turnEndResultsDir "$([IO.Path]::GetFileNameWithoutExtension($Project)).trx"
+            & $TestCommand $Project $Configuration $resultsFile
+        }
     }
 }
 
@@ -416,5 +464,6 @@ if ($Quarantined) {
 }
 
 Set-Content -Path $memory -Value $fingerprint -NoNewline
-Write-Host "== Gate ($Configuration) passed."
+Save-Timings
+Write-Host "== The $gateName ($Configuration) passed."
 exit 0
