@@ -69,6 +69,7 @@ Start here before significant work. Read [CLAUDE.md](../CLAUDE.md), the affected
 - [The tip position test used the one-posture neutral map](root-causes/tip-position-test-used-neutral-map.md)
 - [Parallel tests stalled the real-clock cadence test](root-causes/real-clock-test-stalled-by-parallel-tests.md)
 - [A late status packet was read as a joint's goal position](root-causes/late-status-packet-read-as-goal-position.md)
+- [Parallel tests each built the leg regions](root-causes/concurrent-leg-regions-builds.md)
 
 ## Frequently Used Findings
 

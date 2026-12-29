@@ -546,7 +546,7 @@ Do not train or drive a real leg as an ordinary unit test.
 
 ## Related Root Causes
 
-None recorded.
+[Parallel tests each built the leg regions](../../../../knowledge/root-causes/concurrent-leg-regions-builds.md).
 
 ## Related Lessons Learned
 
