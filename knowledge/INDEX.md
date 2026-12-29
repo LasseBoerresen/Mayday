@@ -44,6 +44,7 @@ Start here before significant work. Read [CLAUDE.md](../CLAUDE.md), the affected
 - [Git location variables inherited from hooks](pitfalls/git-env-inherited-from-hooks.md)
 - [Posture lookups that silently keep the current posture](pitfalls/posture-map-silent-fallback.md)
 - [Native stderr under the Stop preference](pitfalls/native-stderr-under-stop-preference.md)
+- [Tests that look for leftovers in the shared temp folder](pitfalls/leftovers-in-the-shared-temp-folder.md)
 
 ## Recent Failed Attempts
 

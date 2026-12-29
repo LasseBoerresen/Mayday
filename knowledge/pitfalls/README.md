@@ -11,3 +11,4 @@ Record recurring mistakes or hazards when there is evidence, not merely speculat
 - [Git location variables inherited from hooks](git-env-inherited-from-hooks.md)
 - [Posture lookups that silently keep the current posture](posture-map-silent-fallback.md)
 - [Native stderr under the Stop preference](native-stderr-under-stop-preference.md)
+- [Tests that look for leftovers in the shared temp folder](leftovers-in-the-shared-temp-folder.md)
