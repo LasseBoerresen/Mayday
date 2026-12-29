@@ -273,6 +273,18 @@ function Get-BaselineRunFailure([string] $Project, [string] $ResultsFile, [int] 
 
 <#
 .SYNOPSIS
+    Takes the baseline measurement lock at Path (<CacheDir>/<key>.lock): the open file, which the caller disposes to
+    release it, or nothing when another process holds it.
+#>
+function Open-CoverageBaselineLock([string] $Path) {
+    New-Item -ItemType Directory -Force -Path (Split-Path $Path) | Out-Null
+    # Not shared, so the handle is the lock; the operating system closes it when its process ends, however it ends.
+    try { [IO.File]::Open($Path, [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None) }
+    catch { $null }
+}
+
+<#
+.SYNOPSIS
     The merge-base's hardware-free coverage, from the cache or measured in a temporary worktree without the robot.
 .DESCRIPTION
     Returns { Source; Lines; CoverletVersions; Unavailable }. Source is 'cached' or 'measured'; Lines the merged

@@ -11,7 +11,7 @@ The gate runs the tests but cannot tell which code they run. A change can add a 
 ## Decision
 
 - **The rule**, compared with the commit the branch started from on `origin/master` (`git merge-base HEAD origin/master`): every line the branch adds or changes in production C# is covered (diff coverage), and an unchanged line that hardware-free tests covered at the merge-base stays covered (no drop). Nothing is stored in the repository and nobody raises a threshold.
-- **Pre-push only.** Coverage runs in `gate.ps1 -Physical` (Release), never in the Stop hook's gate.
+- **Pre-push only.** Coverage runs in `gate.ps1 -Physical` (Release), never in the Stop hook's gate. A second Stop hook measures the baseline of `origin/master` in the background, so the push finds it in the cache ([MAY-170: Need: a push reads the merge-base's coverage from the cache instead of measuring it](https://linear.app/mayday-robot/issue/MAY-170)). It starts only while the robot's adapter is present, as it is in every push. No line may be covered only without the robot: a baseline measured then would fail every push.
 - **Two sets from one push:** the hardware-free set (the hardware-free test runs) for no drop, and the merged set (plus every physical method run) for diff coverage. Quarantined runs collect nothing. Production code is every non-test project in `Mayday.sln`, `TestSupport` included.
 - **Strict:** 100% of changed lines, and moved or extracted lines count as changed. A line no test can reach is a reason to delete it; moving old uncovered code needs a `test:` commit first.
 - **One configuration:** `coverage.runsettings` (coverlet's JSON format, `SingleHit`, no test assembly), passed by the gate itself, holds no exclusion; a Pester test fails when it does.
@@ -43,7 +43,7 @@ The merge-base raises the bar on every merge with no number to maintain, and com
 ## Consequences
 
 - Benefits: new untested code and lost coverage become visible on every code push, with the lines named; once enforcing, deleting the only test of an unchanged method fails the push.
-- Costs: coverage adds a few seconds per test run; a baseline cache miss (MAY-119) adds one Release build and hardware-free test run of the merge-base. Every project carries the BannedApiAnalyzers package.
+- Costs: coverage adds a few seconds per test run; a baseline cache miss (MAY-119) adds one Release build and hardware-free test run of the merge-base, in the background when the Stop hook sees the commit before the push does. Every project carries the BannedApiAnalyzers package.
 - Limitations: coverage shows that a line ran, not that a test checked it; mutation testing is the later step. Lines only physical tests cover can lose coverage unnoticed; review covers that, as ADR 0011 accepts for deleted tests. coverlet 6.0.4 also honours any attribute class whose short name is `ExcludeFromCodeCoverageAttribute` or `ExcludeFromCoverageAttribute`, in any namespace, and a runsettings file cannot turn that off; the ban names only the `System.Diagnostics.CodeAnalysis` type, so a project that declares such an attribute of its own is not caught by the build and is left to review. Branch coverage, PowerShell coverage ([MAY-116](https://linear.app/mayday-robot/issue/MAY-116)) and the optional GitHub workflow are not measured.
 
 ## Related Components
