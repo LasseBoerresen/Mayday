@@ -5,7 +5,7 @@
 Unit tests of the `Dynamixel` actuator adapter
 ([production README](../../Dynamixel/README.md)): unit conversions, the
 `Driver`, `DynamixelJointFactory`, `PeriodicallyBatchedJointDriver` (from
-`RobotDomain.Motion`) running on a `Driver`, and
+`RobotDomain.Motion`) running on a `Driver`, `FtdiStatus`, and
 `NativeSerialPortCommunicationBus` over a fake port. The other tests' bus is a
 Moq mock of `CommunicationBus`, so no serial port is opened.
 
@@ -92,6 +92,17 @@ File: `NativeSerialPortCommunicationBusTests.cs`.
 | `GivenActuatorDoesNotAnswer_WhenReadFromIt_ThenReturnsNoValue` | A single read from a silent actuator returns `null`, not the 0 the SDK hands back. |
 | `GivenActuatorAnswers_WhenReadFromIt_ThenReturnsItsValue` (inline theory) | A single read from an answering actuator returns its register value, also when that is 0. |
 | `GivenActuatorAnswersWithHardwareAlert_WhenGroupWriteGoalPositions_ThenDoesNotThrow` | A group write of goal positions while the last status packet reports a hardware alert only logs it. |
+
+### `FtdiStatusTests`
+
+Checks how `FtdiStatus.Check` reads the status codes of the FTDI adapter's
+library, without an adapter.
+File: `FtdiStatusTests.cs`.
+
+| Test | What it checks |
+|---|---|
+| `GivenOk_WhenCheck_ThenSucceeds` | `FT_OK` is a success. |
+| `GivenDeviceNotFound_WhenCheck_ThenFailsNamingTheAttemptAndTheStatus` | Any other status is an error naming the attempt and the status. |
 
 ### `DynamixelJointFactoryTests`
 

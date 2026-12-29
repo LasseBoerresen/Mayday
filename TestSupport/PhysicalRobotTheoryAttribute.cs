@@ -13,7 +13,7 @@ public sealed class PhysicalRobotTheoryAttribute : TheoryAttribute, ITraitAttrib
 {
     public PhysicalRobotTheoryAttribute()
     {
-        if (!TestConfiguration.IsRobotClearToMove())
-            Skip = TestConfiguration.MaydayRobotIsNotClearToMoveReason;
+        // One statement, so the coverage of this line does not depend on the robot (ADR 0018).
+        Skip = TestConfiguration.IsRobotClearToMove() ? null : TestConfiguration.MaydayRobotIsNotClearToMoveReason;
     }
 }
