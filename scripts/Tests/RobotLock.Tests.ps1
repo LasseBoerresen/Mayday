@@ -54,6 +54,25 @@ Describe 'robot-lock.ps1' {
         $status.Record.Pid | Should -Be $PID
     }
 
+    It 'GivenAReleasedHolder_WhenEntered_ThenTheLockIsNeverHeldWhileItStillNamesThePreviousHolder' {
+        # Given: git, the slow part of building the record, notes whether the lock is already held when it runs
+        Exit-RobotLock (Enter-RobotLock -Purpose 'first session' -RepoRoot $script:Repo -Path $script:Path)
+        $script:HeldDuringGit = @()
+        Mock git {
+            $probe = Open-RobotLockFile $script:Path
+            if ($probe) { $probe.Dispose() }
+            $script:HeldDuringGit += -not $probe
+            'answer'
+        }
+
+        # When
+        $script:Held += Enter-RobotLock -Purpose 'second session' -RepoRoot $script:Repo -Path $script:Path
+
+        # Then
+        $script:HeldDuringGit | Should -Not -BeNullOrEmpty
+        $script:HeldDuringGit | Should -Not -Contain $true
+    }
+
     It 'GivenAHolder_WhenAnotherEntersWithATimeout_ThenItSaysWhoHoldsItAndFailsAfterTheTimeout' {
         # Given
         $script:Held += Enter-RobotLock -Purpose 'first session' -RepoRoot $script:Repo -Path $script:Path
