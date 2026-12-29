@@ -17,11 +17,12 @@ function Invoke-Wrapper([string] $Body, [switch] $InProcess) {
     [pscustomobject]@{ ExitCode = $LASTEXITCODE; Output = $output }
 }
 
-# Runs the gate against $script:Repo. Build and Test are script block bodies; LOG is replaced by the log path.
+# Runs the gate against $script:Repo. Build, Test and ScriptTest are script block bodies; LOG is replaced by the log path.
 function Invoke-Gate(
     [string] $Configuration = 'Release',
     [string] $Build = 'param($c) Add-Content -Path ''LOG'' -Value "build $c"',
     [string] $Test = 'param($p, $c) Add-Content -Path ''LOG'' -Value "test $c"',
+    [string] $ScriptTest = '',
     [string[]] $Projects = @('Only/OnlyTests.csproj'),
     [switch] $Force,
     [switch] $InProcess) {
@@ -29,7 +30,7 @@ function Invoke-Gate(
     $projectsArg = ($Projects | ForEach-Object { "'$_'" }) -join ','
     $body = @"
 & '$script:Gate' -RepoRoot '$script:Repo' -Configuration $Configuration $forceArg -TestProjects $projectsArg ``
-    -BuildCommand { $Build } -TestCommand { $Test } -ScriptTestCommand { }
+    -BuildCommand { $Build } -TestCommand { $Test } -ScriptTestCommand { $ScriptTest }
 exit `$LASTEXITCODE
 "@.Replace('LOG', $script:Log)
     Invoke-Wrapper $body -InProcess:$InProcess
@@ -101,6 +102,7 @@ function Invoke-PhysicalGate(
     [string[]] $Projects = @('Only/OnlyTests.csproj'),
     [string] $Coverage = 'param($r, $d, $runs) Add-Content -Path ''LOG'' -Value "coverage $($runs.Count) runs"',
     [string] $GateArguments = '',
+    [string] $ScriptTest = 'Add-Content -Path ''LOG'' -Value "script tests"',
     [switch] $InProcess) {
     $scenarioFile = Join-Path $TestDrive "scenario-$([guid]::NewGuid().ToString('N')).json"
     $Scenario | ConvertTo-Json -Depth 5 | Set-Content -Path $scenarioFile
@@ -109,7 +111,7 @@ function Invoke-PhysicalGate(
 $Prelude
 & '$script:Gate' -RepoRoot '$script:Repo' -Physical $GateArguments -TestProjects $projectsArg ``
     -BuildCommand { param(`$c) Add-Content -Path '$script:Log' -Value "build `$c" } ``
-    -ScriptTestCommand { Add-Content -Path '$script:Log' -Value 'script tests' } ``
+    -ScriptTestCommand { $($ScriptTest.Replace('LOG', $script:Log)) } ``
     -RatchetCommand { $Ratchet } ``
     -ClearToMoveCommand { $ClearToMove } ``
     -ConnectedCommand { $Connected } ``

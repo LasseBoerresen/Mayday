@@ -10,6 +10,11 @@
     fingerprint of the working tree (every non-Markdown file git tracks or could track). When the tree is unchanged since the last pass the gate returns immediately, so
     it can run on every Claude Code stop and every push without repeating work. Use -Force to ignore the memory.
 
+    Without -Physical (the turn-end gate) it leaves out script tests that cannot have changed their outcome: when only C#
+    outside scripts and quality-gates, and documentation, changed since all script tests last passed in this worktree,
+    it runs only the script test files that read the repository's C# or documentation (ADR 0024). With -Physical or
+    -Force it always runs them all.
+
     Without -Physical the gate never drives the robot: the tests marked Tier=Physical or Tier=Manual are excluded,
     because user secrets can say the robot is clear to move and override the environment.
     MAYDAY_ROBOT_IS_CLEAR_TO_MOVE is also forced to False, so a physical test that lacks the trait still skips. This is
@@ -69,9 +74,9 @@
     with their results written there as TRX, which the gate reads the slow tests' times from.
 
 .PARAMETER ScriptTestCommand
-    Runs the tests of the scripts themselves, with the same contract as -BuildCommand. Defaults to the Pester
-    tests in scripts/Tests and quality-gates/Tests, run in parallel processes by scripts/pester-parallel.ps1. The
-    script tests replace it with a no-op so the gate does not run itself recursively.
+    Runs the tests of the scripts themselves; receives the configuration and the folders or files of the script tests to
+    run, with the same contract as -BuildCommand. Defaults to running them with Pester in parallel processes, by
+    scripts/pester-parallel.ps1. The script tests replace it with a no-op so the gate does not run itself recursively.
 
 .PARAMETER RatchetCommand
     With -Physical: receives the repository root and checks the quarantine ratchet, with the same contract as
@@ -133,8 +138,8 @@ param(
             --logger "trx;LogFileName=$(Split-Path -Leaf $ResultsFile)" --results-directory (Split-Path $ResultsFile)
     },
     [scriptblock] $ScriptTestCommand = {
-        param($Configuration)
-        & './scripts/pester-parallel.ps1' -Path 'scripts/Tests', 'quality-gates/Tests' -TestTimesPath $pesterTimesPath
+        param($Configuration, $Paths)
+        & './scripts/pester-parallel.ps1' -Path $Paths -TestTimesPath $pesterTimesPath
     },
     [scriptblock] $RatchetCommand = {
         param($RepoRoot)
@@ -217,16 +222,25 @@ Set-Location $RepoRoot
 
 if (-not $Physical) { $env:MAYDAY_ROBOT_IS_CLEAR_TO_MOVE = 'False' }
 
-function Get-TreeFingerprint {
+# "path hash" for every file whose content the gate's outcome depends on.
+function Get-TreeFiles {
     $files = git ls-files --cached --others --exclude-standard |
         # .claude/ counts: its settings hold the hooks, so pre-push treats it as code too.
         Where-Object { $_ -notmatch '\.md$' -and $_ -notmatch '^(\.idea|knowledge|docs|Media)/' } |
         Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } |
         Sort-Object
-    $lines = foreach ($file in $files) { "$file $((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash)" }
-    $bytes = [Text.Encoding]::UTF8.GetBytes(($lines -join "`n"))
+    foreach ($file in $files) { "$file $((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash)" }
+}
+
+function Get-Fingerprint([string[]] $TreeFiles) {
+    $bytes = [Text.Encoding]::UTF8.GetBytes(($TreeFiles -join "`n"))
     [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($bytes))
 }
+
+# Every script test, and those a change of the robots' C# or of documentation can break, because they read the
+# repository's own: Wiring its C#, TestProjects its CLAUDE.md files. A new script test that reads either belongs here.
+$AllScriptTests = 'scripts/Tests', 'quality-gates/Tests'
+$ScriptTestsReadingSources = 'quality-gates/Tests/Wiring.Tests.ps1', 'scripts/Tests/TestProjects.Tests.ps1'
 
 function Invoke-Step([string] $Name, [scriptblock] $Command) {
     Write-Host "== $Name"
@@ -364,7 +378,12 @@ $turnEndResultsDir = Join-Path $resultsDir 'turn-end'
 # An Enforce pass is remembered apart: a Report pass let coverage violations through, so it must not satisfy Enforce.
 $memory = Join-Path $gitDir ("gate-passed-$Configuration" + $(if ($Physical) { '-Physical' } else { '' }) +
     $(if ($CoverageMode -eq 'Enforce') { '-Enforce' } else { '' }))
-$fingerprint = Get-TreeFingerprint
+$treeFiles = @(Get-TreeFiles)
+$fingerprint = Get-Fingerprint $treeFiles
+# What the script tests depend on, apart from those in $ScriptTestsReadingSources: every file but the robots' C#.
+# Remembered once for every configuration, because the script tests do not depend on it.
+$scriptTestMemory = Join-Path $gitDir 'script-tests-passed'
+$scriptTestFingerprint = Get-Fingerprint @($treeFiles | Where-Object { $_ -notmatch '\.cs [0-9A-F]+$' -or $_ -match '^(scripts|quality-gates)/' })
 $gateName = Get-GateName $Physical
 $script:Timings = @()
 $gateStart = [DateTime]::UtcNow
@@ -457,7 +476,18 @@ else {
     }
 }
 
-Invoke-Step "Script tests (Pester)" { & $ScriptTestCommand $Configuration }
+if (-not $Physical -and -not $Force -and (Test-Path $scriptTestMemory) -and
+    ((Get-Content $scriptTestMemory -Raw).Trim() -eq $scriptTestFingerprint)) {
+    # A step name of its own, so the dashboard's line for all script tests is not drawn from a few of them.
+    Invoke-Step 'Script tests that read the sources (Pester)' {
+        Write-Host '   Only C# and documentation changed since the script tests last passed; the pre-push gate runs them all.'
+        & $ScriptTestCommand $Configuration $ScriptTestsReadingSources
+    }
+}
+else {
+    Invoke-Step 'Script tests (Pester)' { & $ScriptTestCommand $Configuration $AllScriptTests }
+    Set-Content -Path $scriptTestMemory -Value $scriptTestFingerprint -NoNewline
+}
 
 if ($Physical) {
     # Last, so the gate's output ends with the coverage summary (ADR 0018).
