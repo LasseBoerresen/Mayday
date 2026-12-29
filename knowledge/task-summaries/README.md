@@ -4,6 +4,7 @@ For significant completed work, use [the task summary template](../../templates/
 
 ## Entries
 
+- [Warm the coverage baseline before the push (MAY-170)](may-170-coverage-baseline-warmup.md)
 - [The tracking planner steps (MAY-121 Step 5c)](may-121-step5c-tracking-planner.md)
 - [Design how Mayday walks at the commanded twist (MAY-121)](may-121-reactive-stepping-design.md)
 - [C# coverage ratchet against the merge-base (MAY-60)](may-60-coverage-ratchet.md)

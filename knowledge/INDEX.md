@@ -107,6 +107,7 @@ Start here before significant work. Read [CLAUDE.md](../CLAUDE.md), the affected
 
 ## Recently Completed Tasks
 
+- [Warm the coverage baseline before the push (MAY-170)](task-summaries/may-170-coverage-baseline-warmup.md)
 - [The tracking planner steps (MAY-121 Step 5c)](task-summaries/may-121-step5c-tracking-planner.md)
 - [Design how Mayday walks at the commanded twist (MAY-121)](task-summaries/may-121-reactive-stepping-design.md)
 - [C# coverage ratchet against the merge-base (MAY-60)](task-summaries/may-60-coverage-ratchet.md)
