@@ -143,7 +143,7 @@ CancellationTokenSource cancelTokenSource, TimeProvider timeProvider)`. It only 
 `Start()`, in order:
 
 1. `SetPosture(MaydayLegPosture.Neutral)` scheduled 1 s ahead, then a
-   blocking 1 s `Thread.Sleep`.
+   blocking 1 s wait on `timeProvider`.
 2. Until stopped or the token is cancelled: calls `directMotionCommander.MoveTipPositions` with a
    random delta of up to ±0.02 m on each axis for each of the six tips, due
    immediately (0 s ahead), with no pause between kicks.
@@ -186,7 +186,7 @@ the deadline; a command in progress or a blocked `Terminal.ReadLine` finishes
 first.
 
 Each posture is set with `directMotionCommander.SetPosture`, scheduled 1 s
-ahead and followed by a blocking 1 s `Thread.Sleep`. It takes no motion
+ahead and followed by a blocking 1 s wait on `timeProvider`. It takes no motion
 planner.
 
 Input is parsed with `Enum.TryParse<PostureCommand>(..., ignoreCase: true)`:
@@ -316,8 +316,7 @@ command the legs directly, with `SetPosture` and `MoveTipPositions`.
   each movement).
 - `TerminalPostureBehaviorController` reads from and writes to its `Terminal`,
   and writes tip positions and orientations to the console, not the terminal.
-- The terminal and baby-legs controllers block their thread with
-  `Thread.Sleep` during posture steps; sway's stand-up blocks it on timed
+- Posture steps and sway's stand-up block the controller's thread on timed
   waits on `timeProvider`.
 
 ## Architectural Constraints

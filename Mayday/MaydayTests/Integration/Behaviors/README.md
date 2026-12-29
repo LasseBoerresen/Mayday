@@ -34,23 +34,26 @@ planner, except the goal renewal test, which runs the sway's own
 ### `BabyLegsBehaviorControllerTests`
 
 Test subject: `BabyLegsBehaviorController`. File:
-`BabyLegsBehaviorControllerTests.cs`.
+`BabyLegsBehaviorControllerTests.cs`. The neutral posture's 1 s wait runs on a
+[`SimulatedClock`](../Domain/MotionPlanning/Base/README.md), except in the last
+test.
 
 | Test | What it checks |
 |---|---|
 | `GivenEchoStructure_WhenStartUntilTheFirstKick_ThenLegsAreNeutralAndEveryTipIsKickedAtMostTwoCentimetres` | On an echo structure, `Start` sets every leg `Neutral`, then kicks; a recording stand-in for `MoveTipPositions` cancels after the first kick, whose six tip offsets are each within ±0.02 m on every axis. |
 | `GivenKickingBabyLegs_WhenStopAsync_ThenCompletesOnceStartHasReturnedWithoutCancellingTheRobot` | Once a counting stand-in for `MoveTipPositions` has seen a kick, `StopAsync` completes, `Start` has returned, no kick follows and the robot's token stays uncancelled. |
-| `GivenStopBeforeStart_WhenStart_ThenSetsNeutralAndReturnsWithoutKicking` | `StopAsync` before `Start` completes at once; `Start` then sets every leg `Neutral` and returns without a kick. |
-| `GivenTheNeutralPostureInProgress_WhenStopAsyncWithAPassedDeadline_ThenCompletesBeforeStartReturns` | With a mocked commander, once `Start` has set the neutral posture, `StopAsync` with an already cancelled deadline completes without failing while `Start` is still in its 1 s sleep; `Start` then returns without a kick. |
+| `GivenStopBeforeStart_WhenStart_ThenSetsNeutralAndReturnsWithoutKicking` | `StopAsync` before `Start` completes at once; `Start` then sets every leg `Neutral`, waits 1 s on the clock it was given and returns without a kick. |
+| `GivenTheNeutralPostureInProgress_WhenStopAsyncWithAPassedDeadline_ThenCompletesBeforeStartReturns` | With a mocked commander, once `Start` has set the neutral posture, `StopAsync` with an already cancelled deadline completes without failing while `Start` is still in its 1 s wait, on the real clock; `Start` then returns without a kick. |
 
 ### `TerminalPostureBehaviorControllerTests`
 
 Test subject: `TerminalPostureBehaviorController`. File:
-`TerminalPostureBehaviorControllerTests.cs`.
+`TerminalPostureBehaviorControllerTests.cs`. Its waits run on a
+[`SimulatedClock`](../Domain/MotionPlanning/Base/README.md).
 
 | Test | What it checks |
 |---|---|
-| `GivenTerminalWithStandWide_WhenStartUntilInputEnds_ThenWakesStandsWideThenSleepsSitting` | With a `TestTerminal` holding `StandWide`, `Start` sets the leg postures `Sitting`, `SittingTall`, `Sitting` (wake-up), `StandingWide`, then `Sitting` (sleep, as input ended), recorded by a commander that also sets them on the echo structure, and returns (about 5 s of sleeps) with every leg at `Sitting`. |
+| `GivenTerminalWithStandWide_WhenStartUntilInputEnds_ThenWakesStandsWideThenSleepsSitting` | With a `TestTerminal` holding `StandWide`, `Start` sets the leg postures `Sitting`, `SittingTall`, `Sitting` (wake-up), `StandingWide`, then `Sitting` (sleep, as input ended), recorded by a commander that also sets them on the echo structure, and returns with every leg at `Sitting`, 1 s per posture later on the clock it was given. |
 
 ### `SwayBehaviorManualTests`
 
