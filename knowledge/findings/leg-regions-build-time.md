@@ -26,4 +26,4 @@ When a behavior must move right after start-up, start the planner (or call `LegR
 
 ## Related Decisions
 
-[ADR 0022: Mayday walks by reactive stepping](../../docs/adr/0022-mayday-walks-by-reactive-stepping.md)
+[ADR 0022: Mayday walks by reactive stepping](../../docs/adr/0022-mayday-walks-by-reactive-stepping.md), [The slowest 5% of tests take 95% of the test time](slowest-tests-take-most-test-time.md) (the build is one of the causes)

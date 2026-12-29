@@ -67,6 +67,10 @@ conventions are in [TestSupport/CLAUDE.md](../../TestSupport/CLAUDE.md).
 
 [Physical runs](../../knowledge/pitfalls/physical-runs.md), [posture map silent fallback](../../knowledge/pitfalls/posture-map-silent-fallback.md).
 
+## Related Findings
+
+[The slowest 5% of tests take 95% of the test time](../../knowledge/findings/slowest-tests-take-most-test-time.md), almost all of them here.
+
 ## Related ADRs
 
 [Local gate](../../docs/adr/0006-run-quality-gates-locally.md), [test tiers](../../docs/adr/0005-test-tiers-for-physical-and-simulated-runs.md), [projects are deployment units](../../docs/adr/0016-projects-are-deployment-units-and-namespaces-are-checked.md).
