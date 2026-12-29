@@ -58,6 +58,25 @@ Describe 'Invoke-CoverageCheck' {
         Get-CacheEntries $script:Root | Should -HaveCount 2
     }
 
+    It 'GivenFiveOlderCachedBaselines_WhenANewOneIsMeasured_ThenDeletesTheOldestAndKeepsFive' {
+        # Given: five entries of other keys, the oldest written 5 days ago
+        $cache = Join-Path $script:Root '.git/coverage-baseline'
+        New-Item -ItemType Directory -Force -Path $cache | Out-Null
+        foreach ($age in 1..5) {
+            $entry = Join-Path $cache "old$age.json"
+            Set-Content -Path $entry -Value '{}'
+            (Get-Item $entry).LastWriteTime = (Get-Date).AddDays(-$age)
+        }
+
+        # When
+        $result = Invoke-Check $script:Root $script:Same
+
+        # Then
+        $result.Output | Should -Match ', measured'
+        Get-CacheEntries $script:Root | Should -HaveCount 5
+        Join-Path $cache 'old5.json' | Should -Not -Exist
+    }
+
     It 'GivenAMergeBaseTestFailsOnceThenPasses_WhenChecked_ThenTheSecondRunIsUsed' {
         # Given
         $global:Base.Outcomes.Enqueue('Failed')
