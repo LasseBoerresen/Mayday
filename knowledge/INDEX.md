@@ -87,6 +87,7 @@ Start here before significant work. Read [CLAUDE.md](../CLAUDE.md), the affected
 - [$PSScriptRoot is empty in a script's parameter defaults under Windows PowerShell](findings/psscriptroot-empty-in-param-defaults.md)
 - [Onboard charger and BMS candidates](findings/onboard-charger-and-bms-candidates.md)
 - [The Dynamixel SDK takes any status packet from a servo as the answer to a single read](findings/dynamixel-sdk-single-read-accepts-any-status-packet.md)
+- [`exit` in a script called with `&` ends only that script](findings/exit-in-a-script-called-with-ampersand.md)
 
 ## Recent Lessons Learned
 
