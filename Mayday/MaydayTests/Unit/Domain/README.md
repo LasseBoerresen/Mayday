@@ -62,6 +62,17 @@ File: `LegPostureByPositionMapDictImplTests.cs`.
 | `GivenHalfTheStep_WhenBuildNew_ThenKeepsEveryCellOfTheCoarserMapAndFillsMore` | `BuildNew` at 1/32 rev holds every cell of the 1/16 rev map, and more. |
 | `GivenEchoLegFactory_WhenCreateEchoStructure_ThenSucceeds` | `MaydayStructureFactory.CreateEcho()` does not throw. |
 
+### `MaydayStructureSetTests`
+
+Checks how `MaydayStructureSet<T>` finds and lists its six values. File:
+`MaydayStructureSetTests.cs`.
+
+| Test | What it checks |
+|---|---|
+| `GivenAValuePerLeg_WhenIndexedByEachLegId_ThenIsThatLegsValue` | The indexer gives each of the six legs its own value. |
+| `GivenAnIdOfNoLeg_WhenIndexed_ThenThrowsKeyNotFoundException` | An id with a side that does not exist throws. |
+| `GivenAValuePerLeg_WhenEnumeratedAndMapped_ThenKeepsTheOrderOfToLegDictAndEveryLegsValue` | Enumerating lists the values in the order of `ToLegDict`, and `Map` keeps each leg's value. |
+
 ### `MaydayLegTests`
 
 Checks `MaydayLeg` postures and link transforms, and the joint ids
