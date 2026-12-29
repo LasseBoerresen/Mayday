@@ -23,6 +23,9 @@ namespace Mayday.Domain.MotionPlanning;
 /// <item>A goal's stance width outside <see cref="WalkingParameters.StanceWidthRange"/> is walked at the nearest end of
 /// it, and <see cref="Status"/> says so. A change of width moves the footprints, and the feet step to them a few at a
 /// time, standing or walking.</item>
+/// <item>While the lean or its goal is below <see cref="WalkingParameters.LowBodyHeight"/>, the feet stand at least
+/// <see cref="WalkingParameters.LowStanceWidth"/> wide, stepping out before the body goes low and back in once it has
+/// risen, and the goal's twist is not walked.</item>
 /// <item>A goal's twist that is not renewed within the goal timeout is replaced by zero, so the body stops and the
 /// feet settle home; its lean and stance width are kept.</item>
 /// <item>When a goal is set on an idle planner, the planner first waits for the legs' commanded goals to arrive, then

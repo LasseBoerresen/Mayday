@@ -22,6 +22,12 @@ public sealed record WalkingParameters
         // (knowledge/findings/leg-step-room.md). Lengths, not shares of the default width: the coverage's edges stand
         // still in the thorax frame when the default width changes.
         stanceWidthRange: (Length.FromMeters(0.21), Length.FromMeters(0.315)),
+        // On the default posture map a foot swings to a 0.215 m footprint inside its hard region with the body from
+        // 0.085 m up, and stands there from 0.055 m up; at 0.25 m it stands in it at every height down to 0.025 m, from
+        // 0.245 m wide, and the robot has been raised at that width (MAY-169). Goals within the reach budget's ball
+        // around standing stay above 0.104 m, so walking and swaying never count as low.
+        lowBodyHeight: Length.FromMeters(0.09),
+        lowStanceWidth: Length.FromMeters(0.25),
         liftHeight: Length.FromCentimeters(3),
         vHalf: Speed.FromCentimetersPerSecond(3),
         minimumStep: Length.FromCentimeters(2),
@@ -53,14 +59,16 @@ public sealed record WalkingParameters
 
     /// <summary>Checks every value and builds the parameters.</summary>
     /// <exception cref="ArgumentOutOfRangeException">
-    /// A <paramref name="stanceWidthRange"/> whose least width is zero or less or above its greatest; a length, speed,
-    /// acceleration, rate or duration of zero or less; <paramref name="liftHeight"/> below 3 cm;
+    /// A <paramref name="stanceWidthRange"/> whose least width is zero or less or above its greatest, or without
+    /// <paramref name="lowStanceWidth"/> in it; a length, speed, acceleration, rate or duration of zero or less; <paramref name="liftHeight"/> below 3 cm;
     /// <paramref name="maxLegsInAir"/> outside 1 to 3; <paramref name="jointSpeedHeadroom"/> of 0% or less, or above
     /// 100%; <paramref name="minSwingDuration"/> above <paramref name="maxSwingDuration"/>; or
     /// <paramref name="swingToDriftRatio"/> of at most 6 / <paramref name="maxLegsInAir"/> − 1.
     /// </exception>
     public WalkingParameters(
         (Length Min, Length Max) stanceWidthRange,
+        Length lowBodyHeight,
+        Length lowStanceWidth,
         Length liftHeight,
         Speed vHalf,
         Length minimumStep,
@@ -83,6 +91,7 @@ public sealed record WalkingParameters
         RotationalSpeed leanRotationRate,
         Ratio jointSpeedHeadroom)
     {
+        RequirePositive(lowBodyHeight.Meters, nameof(lowBodyHeight));
         RequirePositive(vHalf.MetersPerSecond, nameof(vHalf));
         RequirePositive(minimumStep.Meters, nameof(minimumStep));
         RequirePositive(maxStepLength.Meters, nameof(maxStepLength));
@@ -103,6 +112,9 @@ public sealed record WalkingParameters
         if (stanceWidthRange.Min <= Length.Zero || stanceWidthRange.Min > stanceWidthRange.Max)
             throw new ArgumentOutOfRangeException(
                 nameof(stanceWidthRange), stanceWidthRange, "Must be above zero, the least width first.");
+        if (lowStanceWidth < stanceWidthRange.Min || lowStanceWidth > stanceWidthRange.Max)
+            throw new ArgumentOutOfRangeException(
+                nameof(lowStanceWidth), lowStanceWidth, $"Must lie in {nameof(stanceWidthRange)}.");
         if (liftHeight < LowestLiftHeight)
             throw new ArgumentOutOfRangeException(
                 nameof(liftHeight), liftHeight, $"Must be at least {LowestLiftHeight.Centimeters} cm.");
@@ -126,6 +138,8 @@ public sealed record WalkingParameters
                 $"Must be above {lowestRatio} for {maxLegsInAir} legs in the air.");
 
         StanceWidthRange = stanceWidthRange;
+        LowBodyHeight = lowBodyHeight;
+        LowStanceWidth = lowStanceWidth;
         LiftHeight = liftHeight;
         VHalf = vHalf;
         MinimumStep = minimumStep;
@@ -154,6 +168,18 @@ public sealed record WalkingParameters
     /// planner walks with: a goal's width outside it is clamped to it.
     /// </summary>
     public (Length Min, Length Max) StanceWidthRange { get; }
+
+    /// <summary>
+    /// The height of the thorax over the ground below which the body is low: the feet then stand at least
+    /// <see cref="LowStanceWidth"/> wide, and the body does not walk.
+    /// </summary>
+    public Length LowBodyHeight { get; }
+
+    /// <summary>
+    /// The least stance width while the body is low: wide enough that every foot reaches the ground however low the body
+    /// may go.
+    /// </summary>
+    public Length LowStanceWidth { get; }
 
     /// <summary>The height a swinging foot peaks at, above the ground.</summary>
     public Length LiftHeight { get; }

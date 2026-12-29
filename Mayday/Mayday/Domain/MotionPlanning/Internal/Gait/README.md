@@ -29,7 +29,7 @@ One tick of walking, as a pure function. File: `WalkingCore.cs`.
 
 | Member | What it does |
 |---|---|
-| `Next(state, goal, dt, parameters, regions, reach, jointSpeedLimit)` | Returns a `WalkingTickResult`: the `WalkingState` at the end of the tick, each tip's target in the thorax frame for that moment, and a `CoreStatus`. In order: sets the footprints at the goal's stance width, clamped to `StanceWidthRange`; ramps the twist toward the goal's planar twist (x, y, yaw), scaled down as a whole to `MaxSpeed` and `MaxTurnRate` and then by the body-speed factor the last tick left; moves grounded feet with the ground, swinging feet along their paths, landing those whose swing ends; plans each leg's step length for the drift at its footprint and its landing point half a step back along its drift path (the footprint at zero drift); re-aims swings in the air at a landing point that moved; lifts the legs that want to, most urgent first; sets the body-speed factor for the next tick; steps the lean; emits the targets. Without a goal the twist ramps to zero, swings land, no leg lifts and the lean is held. |
+| `Next(state, goal, dt, parameters, regions, reach, jointSpeedLimit)` | Returns a `WalkingTickResult`: the `WalkingState` at the end of the tick, each tip's target in the thorax frame for that moment, and a `CoreStatus`. In order: sets the footprints at the goal's stance width, clamped to `StanceWidthRange` and at least `LowStanceWidth` for a low body; ramps the twist toward the goal's planar twist (x, y, yaw), scaled down as a whole to `MaxSpeed` and `MaxTurnRate` and then by the body-speed factor the last tick left, or to zero for a low body; moves grounded feet with the ground, swinging feet along their paths, landing those whose swing ends; plans each leg's step length for the drift at its footprint and its landing point half a step back along its drift path (the footprint at zero drift); re-aims swings in the air at a landing point that moved; lifts the legs that want to, most urgent first; sets the body-speed factor for the next tick; steps the lean; emits the targets. Without a goal the twist ramps to zero, swings land, no leg lifts and the lean is held. |
 | `SampleInterval` | 50 ms: the instants a swing is checked at before a lift, which are the planner's ticks. |
 
 The lift rules:
@@ -37,7 +37,8 @@ The lift rules:
 - **Wanting to lift.** A grounded foot at least a step (or `SettleTolerance`,
   whichever is longer) from its landing point, or with less remaining travel
   in its soft region than it drifts during one nominal swing, or outside its
-  hard region with its landing point inside.
+  hard region with its landing point inside, at the applied lean or at the lean
+  of a low goal.
 - **Urgency.** Least remaining travel first, then farthest from the landing
   point, then in ring order from the front-left, counter-clockwise seen from
   above.
@@ -62,7 +63,10 @@ The lift rules:
 - **Lean.** With a goal, the lean takes one step along the straight path to
   the goal's lean that arrives when the goal does, limited by
   `LeanShiftRate` and `LeanRotationRate`, unless `LeanLimiter.Next` holds it;
-  without a goal it is held.
+  without a goal it is held. A goal below `LowBodyHeight` is approached only
+  down to that height, or to where the body already is, until every foot is
+  grounded in its hard region at the goal's lean: a foot cannot step out from
+  under a low body, because its swing would leave the hard region.
 - **Emit.** Each target is the foot's ground position seen from the leaned
   thorax. A target outside its hard region is flagged, not changed. Each leg
   keeps the posture the reach gives its target, which its next lookup starts

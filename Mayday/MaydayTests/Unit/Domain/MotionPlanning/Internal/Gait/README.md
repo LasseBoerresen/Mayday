@@ -32,6 +32,9 @@ tip moves sideways and up); one 50 ms tick per call.
 | `GivenAFootOutsideItsHardRegion_WhenTickingAtZeroTwist_ThenItIsFlaggedUntilItStepsInAndNeverLeavesAgain` | It lifts, `OutsideHardRegion` is set for that leg only until its swing enters the region, and it lands on its footprint. |
 | `GivenAFootAndItsLandingPointOutsideItsHardRegion_WhenNext_ThenItCannotLift` | `SwingReach`. |
 | `GivenAFootJustOutsideItsHardRegionWithinTheSettleToleranceOfHome_WhenNext_ThenItStepsIn` | It lifts although it is nearer home than `SettleTolerance`. |
+| `GivenStanding_WhenTheGoalIsLowWithATwist_ThenTheFeetStepWiderAndTheBodySinksWithoutWalking` | The feet land at `LowStanceWidth`, the body does not move, the lean arrives. |
+| `GivenALowBody_WhenTheGoalRises_ThenTheFeetStayWideUntilItHasRisenAndThenStepToTheGoalsWidth` | The width follows the applied height, and the feet end on the goal's footprints. |
+| `GivenAFootWhereItCannotReachUnderALowGoal_WhenTicking_ThenTheBodyWaitsAtTheLowBodyHeightUntilItHasSteppedIn` | The lean stays at or above `LowBodyHeight` until every foot stands in reach at the goal. |
 | `GivenJointSpeedLimit_WhenAFootLifts_ThenItsSwingIsLengthenedAsNeeded` (theory) | The nominal swing for fast joints, a longer one up to the longest for slower joints, and no lift (`SwingJointSpeed`) when even the longest is too fast. |
 | `GivenASwingAimedAwayFromItsLandingPoint_WhenNext_ThenItIsReAimedThere` | Re-aim to the new landing point at the same duration. |
 | `GivenEveryFootHomeAndTheBodyAtRest_WhenTheGoalLeans_ThenTheLeanMovesTowardItWithinTheRate` (theory) | The lean steps along its path to arrive in time, at most the shift rate, all the way when it arrives this tick; the tips follow the applied lean. |

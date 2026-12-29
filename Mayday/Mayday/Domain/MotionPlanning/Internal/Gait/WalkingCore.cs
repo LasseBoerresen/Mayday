@@ -55,12 +55,16 @@ public static class WalkingCore
     /// <item><b>Stance width.</b> The goal's stance width is clamped to
     /// <see cref="WalkingParameters.StanceWidthRange"/> and sets the footprints; a change of width moves the landing
     /// points, so the feet step to the new footprints by the lift rules below.</item>
+    /// <item><b>Low body.</b> While the lean or its goal is below <see cref="WalkingParameters.LowBodyHeight"/>, the
+    /// stance is at least <see cref="WalkingParameters.LowStanceWidth"/> wide and the body does not walk or turn. The
+    /// lean goes below that height only once every foot stands where it is in reach at the goal's lean.</item>
     /// <item><b>Twist.</b> The goal's twist is scaled down to <see cref="WalkingParameters.MaxSpeed"/> and
     /// <see cref="WalkingParameters.MaxTurnRate"/>, then by the body-speed factor the last tick left, and ramped
     /// toward.</item>
     /// <item><b>Lifts.</b> A leg wants to lift when its foot is a whole step from its landing point, or at least
     /// <see cref="WalkingParameters.SettleTolerance"/> from it, when its remaining travel is shorter than it drifts
-    /// during one swing, or when its foot is outside its hard region and its landing point inside. Legs lift most urgent first: least remaining travel, then farthest from the landing point,
+    /// during one swing, or when its foot is outside its hard region, at the lean or at a low goal's lean, and its landing
+    /// point inside. Legs lift most urgent first: least remaining travel, then farthest from the landing point,
     /// then in ring order from the front-left. A leg lifts only when no neighbour is in the air, fewer than
     /// <see cref="WalkingParameters.MaxLegsInAir"/> legs swing, its whole swing stays in its hard region or, from
     /// outside it, enters it once and lands in it, its swing,
@@ -85,13 +89,18 @@ public static class WalkingCore
         var tick = new Tick(
             parameters, regions, new CountingLegReach(reach), jointSpeedLimit * parameters.JointSpeedHeadroom.DecimalFractions);
 
+        // The body is low, or about to be: the feet stand wide enough to reach the ground there, and do not walk.
+        var isLow = goal.Exists(g => IsLow(g.Lean, parameters) || IsLow(state.AppliedLean, parameters));
+
         // The footprints at the goal's stance width, clamped to the widths the legs have room to step at.
-        var width = goal.Map(g => ClampedWidth(g.StanceWidth, parameters.StanceWidthRange));
+        var width = goal.Map(g => ClampedWidth(g.StanceWidth, parameters.StanceWidthRange))
+            .Map(w => isLow && w.Width < parameters.LowStanceWidth ? (Width: parameters.LowStanceWidth, w.Clamped) : w);
         var footprints = width.Map(w => MaydayLegId.AllLegIds.ToDictionary(
             l => l, l => Stance.GetFootprintInGroundFrameFor(l, w.Width)));
 
         // Stage 1: ramp toward the goal's twist, capped, and scaled by what the feet allowed on the last tick.
-        var (commanded, twistClamped) = Capped(goal.Map(g => Planar(g.Twist)).IfNone(Twist.Zero), parameters);
+        var requested = goal.Map(g => Planar(g.Twist)).IfNone(Twist.Zero);
+        var (commanded, twistClamped) = isLow ? (Twist.Zero, requested != Twist.Zero) : Capped(requested, parameters);
         var ramp = state.Ramp.Next(Scaled(commanded, state.BodySpeedFactor), dt, parameters);
         var twist = ramp.Twist;
 
@@ -108,7 +117,9 @@ public static class WalkingCore
         // Stages 2 and 3: each leg's step length and landing point. Then stages 4 to 6.
         var steps = footprints.Map(fp => MaydayLegId.AllLegIds.ToDictionary(
             l => l, l => PlanStep(l, fp[l], twist, lean, tick)));
-        steps.IfSome(st => StepLegs(legs, blocked, remaining, st, twist, ramp.Target, lean, tick));
+        // The leans every foot must reach its landing point at: the applied one, and a low goal's before going there.
+        Transform[] leansToReach = [lean, .. goal.Map(g => g.Lean).Filter(l => IsLow(l, parameters))];
+        steps.IfSome(st => StepLegs(legs, blocked, remaining, st, twist, ramp.Target, lean, leansToReach, tick));
 
         // Stage 7: how fast the feet left on the ground let the body move next tick.
         var limit = footprints.Match(
@@ -116,10 +127,11 @@ public static class WalkingCore
             () => BodySpeedLimit.None);
 
         // Stage 8: one step toward the goal's lean, unless it takes a foot out of reach or leaves no leg room to lift.
+        // A low goal is approached down to the low body height until every foot stands where it reaches there.
         var (appliedLean, leanHeld) = goal.Match(
             g => LeanLimiter.Next(
                 lean,
-                g.Lean,
+                LeanGoalFor(g.Lean, lean, legs, tick),
                 g.LeanArrivesIn,
                 dt,
                 legs,
@@ -162,6 +174,22 @@ public static class WalkingCore
         : width > range.Max ? (range.Max, true)
         : (width, false);
 
+    static bool IsLow(Transform lean, WalkingParameters parameters) => lean.Xyz.Z < parameters.LowBodyHeight;
+
+    // The goal's lean; or, while it is low and some foot is not yet grounded where it is in reach there, that lean no
+    // lower than the low body height, or than the body is already. Feet that still had to step out from under a low
+    // body could not: their swings would leave the hard region.
+    static Transform LeanGoalFor(Transform goal, Transform applied, Dictionary<MaydayLegId, LegState> legs, Tick tick)
+    {
+        if (!IsLow(goal, tick.Parameters)
+            || legs.All(l => l.Value is GroundedLeg g
+                && tick.Regions.InHard(l.Key, LegFrame.ViewOf(l.Key, goal)(g.Position))))
+            return goal;
+
+        var floor = IsLow(applied, tick.Parameters) ? applied.Xyz.Z : tick.Parameters.LowBodyHeight;
+        return goal.Xyz.Z < floor ? goal with { Xyz = goal.Xyz with { Z = floor } } : goal;
+    }
+
     // Stages 4 to 6 for these steps: re-aim the swings in the air, and lift the legs that want to, most urgent
     // first, while the checks allow. Updates legs and blocked in place.
     static void StepLegs(
@@ -172,6 +200,7 @@ public static class WalkingCore
         Twist twist,
         Twist targetTwist,
         Transform lean,
+        IReadOnlyList<Transform> leansToReach,
         Tick tick)
     {
         // Stage 6, for the feet already in the air: re-aim at a landing point that moved.
@@ -181,7 +210,7 @@ public static class WalkingCore
         // Stages 4 and 5.
         var wanting = ByUrgency(Grounded(legs), remaining, steps)
             .Where(g => WantsToLift(g.Leg, g.Distance, steps[g.LegId], remaining[g.LegId], twist, tick.Parameters)
-                || CanStepIntoReach(g.LegId, g.Leg, steps[g.LegId], lean, tick))
+                || leansToReach.Any(l => CanStepIntoReach(g.LegId, g.Leg, steps[g.LegId], l, tick)))
             .ToList();
         foreach (var (legId, grounded, distance) in wanting)
         {

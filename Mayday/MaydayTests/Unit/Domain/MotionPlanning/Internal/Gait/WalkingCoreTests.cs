@@ -563,6 +563,76 @@ public class WalkingCoreTests
     }
 
     [Fact]
+    public void GivenStanding_WhenTheGoalIsLowWithATwist_ThenTheFeetStepWiderAndTheBodySinksWithoutWalking()
+    {
+        // Given
+        var low = StandingLean with { Xyz = new Xyz(0, 0, 0.04) };
+
+        // When
+        var results = TickFor(StandingAt(), GoalOf(Forward(2), low, TimeSpan.Zero), TimeSpan.FromSeconds(10));
+
+        // Then
+        Assert.All(results, r => Assert.Equal(Some(GaitReach.LowStanceWidth), r.Status.AppliedStanceWidth));
+        Assert.All(results, r => Assert.Equal(Twist.Zero, r.Status.AchievedTwist));
+        Assert.All(results, r => Assert.True(r.Status.TwistClamped));
+        Assert.Equal(low.Xyz, results.Last().Status.AppliedLean.Xyz, new XyzComparer(1e-9));
+        Assert.All(MaydayLegId.AllLegIds, l =>
+        {
+            var grounded = Assert.IsType<GroundedLeg>(results.Last().State.Legs[l]);
+            var footprint = Stance.GetFootprintInGroundFrameFor(l, GaitReach.LowStanceWidth);
+            Assert.True(HorizontalDistance(grounded.Position, footprint) < 1e-9, $"{l} is at its low footprint");
+        });
+    }
+
+    [Fact]
+    public void GivenALowBody_WhenTheGoalRises_ThenTheFeetStayWideUntilItHasRisenAndThenStepToTheGoalsWidth()
+    {
+        // Given
+        var low = StandingLean with { Xyz = new Xyz(0, 0, 0.04) };
+        var sitting = TickFor(StandingAt(), GoalOf(Twist.Zero, low, TimeSpan.Zero), TimeSpan.FromSeconds(10)).Last().State;
+
+        // When
+        var results = TickFor(sitting, GoalOf(Twist.Zero, StandingLean, TimeSpan.Zero), TimeSpan.FromSeconds(10));
+
+        // Then: each tick's width follows from the height the tick before left.
+        var heights = results.Select(r => r.State.AppliedLean.Xyz.Z).Prepend(sitting.AppliedLean.Xyz.Z);
+        Assert.All(results.Zip(heights), p => Assert.Equal(
+            Some(p.Second < Parameters.LowBodyHeight ? GaitReach.LowStanceWidth : GaitReach.StanceWidth),
+            p.First.Status.AppliedStanceWidth));
+        Assert.Equal(StandingLean.Xyz, results.Last().Status.AppliedLean.Xyz, new XyzComparer(1e-9));
+        Assert.All(MaydayLegId.AllLegIds, l => Assert.True(
+            HorizontalDistance(((GroundedLeg)results.Last().State.Legs[l]).Position, Footprints[l]) < 1e-9, $"{l} is home"));
+    }
+
+    [Fact]
+    public void GivenAFootWhereItCannotReachUnderALowGoal_WhenTicking_ThenTheBodyWaitsAtTheLowBodyHeightUntilItHasSteppedIn()
+    {
+        // Given: the body leaning toward -x at the goal, where the left front foot, ahead of its footprint, is out of
+        // reach, but not yet at the standing lean.
+        var leg = MaydayLegId.LeftFront;
+        var offset = Enumerable.Range(0, 200)
+            .Select(mm => mm / 1000.0)
+            .TakeWhile(x => Regions.InHard(
+                leg, InLegFrame(leg, Footprints[leg] + new Xyz(x, 0, 0), StandingLean)))
+            .Last();
+        var state = StandingAt((leg, offset, 0));
+        var foot = ((GroundedLeg)state.Legs[leg]).Position;
+        var low = Transform.FromXyz(new Xyz(-0.03, 0, 0.04));
+        Assert.False(Regions.InHard(leg, InLegFrame(leg, foot, low)), "The foot is in reach at the goal.");
+
+        // When
+        var results = TickFor(state, GoalOf(Twist.Zero, low, TimeSpan.Zero), TimeSpan.FromSeconds(10));
+
+        // Then
+        var allReach = results.FindIndex(r => MaydayLegId.AllLegIds.All(l =>
+            r.State.Legs[l] is GroundedLeg g && Regions.InHard(l, InLegFrame(l, g.Position, low))));
+        Assert.True(allReach > 0, "The feet never all stood in reach.");
+        Assert.All(results.Take(allReach), r => Assert.True(
+            r.Status.AppliedLean.Xyz.Z >= Parameters.LowBodyHeight, $"Sank to {r.Status.AppliedLean.Xyz.Z}."));
+        Assert.Equal(low.Xyz.Z.Meters, results.Last().Status.AppliedLean.Xyz.Z.Meters, 1e-9);
+    }
+
+    [Fact]
     public void GivenStanding_WhenNext_ThenEachLegKeepsThePostureTheReachGivesItsTarget()
     {
         // Given
