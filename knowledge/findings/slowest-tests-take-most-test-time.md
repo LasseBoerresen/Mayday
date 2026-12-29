@@ -7,8 +7,10 @@ In the hardware-free test suite, the slowest 5% of tests take 95% of the summed 
 They fall into three groups:
 
 - **Leg-region builds:** the first test of each class that creates a planner pays the build ([Building the leg regions takes about 12 s](leg-regions-build-time.md)).
-- **Long echo simulations:** the step room at every width (54 s), sway to 200 targets (43 s), walking a minute (36 s), stand-up and sit-down sequences, and the reach sweep.
-- **Real-clock waits:** the cadence test and behavior stop tests that wait on real timeouts.
+- **Echo simulations and map sweeps:** the step room at every width (54 s), sway to 200 targets (43 s), walking a minute (36 s) and the reach sweep. Most of a simulation's time is the region build its class waits for: a simulated minute of walking itself computes in about 3 s.
+- **Real-clock waits:** stand-ups and sit-downs that waited their 10 s and 15 s out on the real clock, one test at a time, and the cadence test.
+
+Profiling on an idle machine on 2026-12-29 showed that the real-clock waits cost the most wall time: of MaydayTests' 186 s, the last 141 s ran the tests of `WallClockCollection` alone, one after another, mostly waiting. Running the stand-up, sit-down and sway stop tests on a simulated clock brought MaydayTests to about 87 s (two runs; the 186 s was measured on the MAY-171 branch, with 17 more tests), with one stand-up, one goal renewal and one robot stop left on the real clock.
 
 Wall time per gate step in the same run:
 
@@ -35,7 +37,7 @@ Times are noisy while several sessions build at once, so one run's numbers are a
 
 ## Recommendation
 
-Speed up the slow tests at their cause before adding gate machinery. [MAY-171: Need: Mayday loads its leg regions from a saved file and builds them only when their inputs change](https://linear.app/mayday-robot/issue/MAY-171) removes the repeated region builds; [MAY-172: Need: the gate's Pester tests run in under 20 s and still test the same behavior](https://linear.app/mayday-robot/issue/MAY-172) shortens the script tests. Read the dashboard to see what is left.
+Speed up the slow tests at their cause before adding gate machinery. Do not wait on the real clock for a behavior that takes a `TimeProvider`: use [`SimulatedClock`](../../Mayday/MaydayTests/Integration/Domain/MotionPlanning/Base/README.md). [MAY-171: Need: Mayday loads its leg regions from a saved file and builds them only when their inputs change](https://linear.app/mayday-robot/issue/MAY-171) removes the repeated region builds; [MAY-172: Need: the gate's Pester tests run in under 20 s and still test the same behavior](https://linear.app/mayday-robot/issue/MAY-172) shortens the script tests. Read the dashboard to see what is left.
 
 Owner decision, 2026-12-29: no hard time budget that fails the gate and no pre-commit gate with a slow tier for now, because times are noisy while several sessions build at once and a budget would fail at random. Revisit after MAY-171 and MAY-172 land.
 
