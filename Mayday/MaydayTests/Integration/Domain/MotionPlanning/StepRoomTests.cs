@@ -98,19 +98,16 @@ public class StepRoomTests(ITestOutputHelper output)
 
         // When
         // Keyed by the width in whole micrometres, so a width in the range is measured once with the one it lands on.
-        var rooms = new Dictionary<long, Dictionary<MaydayLegId, Length>>();
-        Dictionary<MaydayLegId, Length> RoomAt(Length width)
-        {
-            var key = (long)Math.Round(width.Micrometers);
-            return rooms.TryGetValue(key, out var room) ? room : rooms[key] = RoomAtFootprints(width, groundBelowThorax);
-        }
-
-        var measured = WidthsBetween(NarrowestMeasured, WidestMeasured)
-            .Select(w => (Width: w, Room: RoomAt(w)))
-            .ToList();
-        var inRange = WidthsBetween(range.Min, range.Max)
-            .Select(w => (Width: w, Room: RoomAt(w)))
-            .ToList();
+        // Each width is measured on its own, so all the cores measure them.
+        static long KeyOf(Length width) => (long)Math.Round(width.Micrometers);
+        var measuredWidths = WidthsBetween(NarrowestMeasured, WidestMeasured);
+        var widthsInRange = WidthsBetween(range.Min, range.Max);
+        var rooms = measuredWidths.Concat(widthsInRange)
+            .DistinctBy(KeyOf)
+            .AsParallel()
+            .ToDictionary(KeyOf, w => RoomAtFootprints(w, groundBelowThorax));
+        var measured = measuredWidths.Select(w => (Width: w, Room: rooms[KeyOf(w)])).ToList();
+        var inRange = widthsInRange.Select(w => (Width: w, Room: rooms[KeyOf(w)])).ToList();
 
         // Then
         WriteRoomByWidth(measured);
@@ -143,8 +140,9 @@ public class StepRoomTests(ITestOutputHelper output)
         MaydayLegId.AllLegIds.ToDictionary(l => l, l =>
         {
             var footprint = Stance.GetFootprintInGroundFrameFor(l, width);
+            var viewedFromLeg = Thorax.XyzViewedAs(l);
             bool Covered(Length dx, Length dy) => Regions.InCoverage(
-                l, new Xyz(footprint.X + dx, footprint.Y + dy, -groundBelowThorax).ViewedFrom(l));
+                l, viewedFromLeg(new Xyz(footprint.X + dx, footprint.Y + dy, -groundBelowThorax)));
 
             if (!Covered(Length.Zero, Length.Zero))
                 return Length.Zero;
@@ -153,8 +151,8 @@ public class StepRoomTests(ITestOutputHelper output)
                 .Select(h => Angle.FromRevolutions((double)h / RoomHeadings))
                 .Min(heading =>
                 {
-                    bool CoveredAt(Length reach) =>
-                        Covered(reach * Math.Cos(heading.Radians), reach * Math.Sin(heading.Radians));
+                    var (cos, sin) = (Math.Cos(heading.Radians), Math.Sin(heading.Radians));
+                    bool CoveredAt(Length reach) => Covered(reach * cos, reach * sin);
 
                     var reach = Length.Zero;
                     while (reach < LegRegions.TravelLimit && CoveredAt(reach + CoarseRoomStep))
