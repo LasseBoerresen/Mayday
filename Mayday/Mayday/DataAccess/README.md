@@ -180,7 +180,7 @@ The application supplies the file path and owns file availability.
 
 ## Common Pitfalls
 
-JSON object keys are strings; do not deserialize directly into complex coordinate keys. See [posture lookups that silently keep the current posture](../../../knowledge/pitfalls/posture-map-silent-fallback.md).
+JSON object keys are strings; do not deserialize directly into complex coordinate keys. See [posture lookups that silently keep the current posture](../../../knowledge/pitfalls/posture-map-silent-fallback.md). A saved regions file does not notice a change to the code that built it: see [stale saved leg regions](../../../knowledge/pitfalls/stale-saved-leg-regions.md).
 
 `Program.cs` calls `Load` without handling its exceptions (a `TODO` in
 `CreateMaydayRobotFactory`), so a missing or invalid map stops startup.
