@@ -19,11 +19,12 @@ using MaydayTestObjectMother = MaydayTests.Integration.Domain.Base.TestObjectMot
 namespace MaydayTests.Integration.Domain.MotionPlanning;
 
 /// <summary>
-/// Stands an echo Mayday up and sits it down through a started planner on the real clock, and checks from the tips the
-/// looked-up postures reach that no foot moves sideways while it may carry weight: the feet move only straight up and
-/// down over their footprints, apart from the move through the air from sitting.
+/// Stands an echo Mayday up and sits it down, and checks from the tips the looked-up postures reach that no foot moves
+/// sideways while it may carry weight: the feet move only straight up and down over their footprints, apart from the
+/// move through the air from sitting. One stand-up runs through a started planner on the real clock; the others run on
+/// a <see cref="SimulatedClock"/> that ticks the planner.
 /// </summary>
-// The planner ticks on the real clock, so these run without parallel tests (WallClockCollection).
+// One planner ticks on the real clock, so these run without parallel tests (WallClockCollection).
 [Collection(nameof(WallClockCollection))]
 [TestSubject(typeof(StandUpSitDown))]
 public class StandUpSitDownTests(ITestOutputHelper output)
@@ -41,16 +42,15 @@ public class StandUpSitDownTests(ITestOutputHelper output)
 
     static readonly TimeSpan Tick = TrackingMaydayMotionPlanner.Tick;
 
+    // How long StandUpSitDown gives the planner to land its feet and turn idle once its goal is cleared.
+    static readonly TimeSpan TurnIdleTime = TimeSpan.FromSeconds(5);
+
     // How long the legs' regions take to build on the robot, during which the planner's first tick waits.
     static readonly TimeSpan RegionsBuildTime = TimeSpan.FromSeconds(12);
 
-    // A rise over RiseDuration takes one tick per Tick; a tenth fewer allows for rounding and for the stand-up thread
-    // renewing the goal a tick or two behind the clock. A goal already due when the planner takes over rises at the
-    // full lean shift rate, in about 50.
+    // A rise over RiseDuration takes one tick per Tick; a tenth fewer allows for rounding and for the stand-up renewing
+    // the goal a tick before the planner takes over. The lean shift rate stretches it to about 90.
     static readonly int LeastRiseTicks = (int)(StandUpSitDown.RiseDuration / Tick * 0.9);
-
-    // Only guards against a body that never arrives.
-    static readonly int MostRiseTicks = (int)(StandUpSitDown.RiseDuration / Tick * 3);
 
     // Within this of the standing height, the body has risen.
     static readonly Length LeanReached = Length.FromMeters(0.001);
@@ -59,7 +59,8 @@ public class StandUpSitDownTests(ITestOutputHelper output)
     public void GivenSittingEchoRobot_WhenStandUp_ThenTheFeetHoverOverTheirRiseFootprintsStayThereWhileTheBodyRisesAndStepHome()
     {
         // Given
-        using var robot = new EchoRobot();
+        // The one stand-up here whose planner runs its own loop, beside the thread that stands up, as on the robot.
+        using var robot = new EchoRobot(TimeProvider);
 
         // When
         robot.StandUpSitDown.StandUp(robot.Cancellation.Token);
@@ -135,43 +136,50 @@ public class StandUpSitDownTests(ITestOutputHelper output)
     public void GivenAPlannerThatTakesOverLongAfterTheStandingGoalIsSet_WhenStandUp_ThenTheBodyRisesOverRiseDuration()
     {
         // Given
-        // The planner is not started: the test ticks it on a fake clock and holds back its first tick for as long as
-        // the legs' regions take to build on the robot, which a planner whose regions are cached never waits.
-        FakeTimeProvider clock = new();
+        // The first tick is held back for as long as the legs' regions take to build on the robot, which a planner
+        // whose regions are cached never waits.
+        SimulatedClock clock = new();
         var structure = MaydayTestObjectMother.CreateEchoStructureWithDefaultMap();
         structure.SetPostureForAllLegs(Timed<MaydayLegPosture>.Passed(MaydayLegPosture.Sitting));
         var planner = MaydayTestObjectMother.CreatePlannerWithDefaultMap(structure, clock);
         var standUpSitDown = new StandUpSitDown(
             new DefaultMaydayDirectMotionCommander(structure, planner), planner, clock);
-        using CancellationTokenSource cancellation = new(MaxWait);
-        var standing = Task.Run(() => standUpSitDown.StandUp(cancellation.Token));
-        AdvanceUntil(clock, () => planner.Goal.IsSome, "The standing goal was never set.");
-        var goalSet = clock.GetUtcNow();
-        AdvanceUntil(clock, () => clock.GetUtcNow() - goalSet >= RegionsBuildTime, "The clock never got past the regions build.");
-        // The stand-up renews the goal on its own thread; give it a moment to catch up with the clock.
-        SpinWait.SpinUntil(
-            () => planner.Goal.Exists(g => g.ArrivalTime >= clock.GetUtcNow() + StandUpSitDown.RiseDuration - Tick * 2),
-            TimeSpan.FromSeconds(2));
+        DateTimeOffset? goalSetAt = null;
+        TimeSpan? riseLeftAtTakeOver = null;
+        var ticks = 0;
+        var hasRisen = false;
+        clock.Ticked += () =>
+        {
+            if (planner.Goal.IsNone)
+                return;
+            goalSetAt ??= clock.GetUtcNow();
+            if (clock.GetUtcNow() - goalSetAt < RegionsBuildTime)
+                return;
+
+            riseLeftAtTakeOver ??= planner.Goal.Map(g => g.ArrivalTime - clock.GetUtcNow()).IfNone(TimeSpan.Zero);
+            planner.TickOnce();
+            if (hasRisen)
+                return;
+            ticks++;
+            hasRisen = planner.Status.AppliedLean.Exists(
+                lean => lean.Xyz.Z >= Motion.StandingStill.Lean.Xyz.Z - LeanReached);
+        };
 
         // When
-        var ticks = 0;
-        while (ticks < MostRiseTicks && !standing.IsCompleted)
-        {
-            clock.Advance(Tick);
-            planner.TickOnce();
-            ticks++;
-            if (planner.Status.AppliedLean.Exists(lean => lean.Xyz.Z >= Motion.StandingStill.Lean.Xyz.Z - LeanReached))
-                break;
-        }
+        standUpSitDown.StandUp(CancellationToken.None);
 
         // Then
         output.WriteLine($"The body rose over {ticks} ticks.");
+        // The lean shift rate alone makes the rise last longer than RiseDuration, so its ticks do not show whether the
+        // goal was still ahead when the planner took over.
+        Assert.True(
+            riseLeftAtTakeOver >= StandUpSitDown.RiseDuration - Tick,
+            $"The goal was due {riseLeftAtTakeOver} after the planner took over, not {StandUpSitDown.RiseDuration}.");
+        Assert.True(hasRisen, "The body never rose.");
         AssertAtLean(planner.Status, Motion.StandingStill.Lean);
         Assert.True(
             ticks >= LeastRiseTicks,
             $"The body rose over {ticks} ticks, not over {StandUpSitDown.RiseDuration} ({LeastRiseTicks} at least).");
-        cancellation.Cancel();
-        Assert.ThrowsAny<OperationCanceledException>(() => standing.WaitAsync(MaxWait).GetAwaiter().GetResult());
     }
 
     [Fact]
@@ -216,11 +224,12 @@ public class StandUpSitDownTests(ITestOutputHelper output)
         // The feet start off both their default and their rise footprints, as after walking wide; no width in the
         // range is narrower than the default by more than the settle tolerance, so the feet stand wider than the rise
         // width and first step in to it.
-        using var robot = new EchoRobot();
+        SimulatedClock clock = new();
+        using var robot = new EchoRobot(clock);
         robot.StandUpSitDown.StandUp(robot.Cancellation.Token);
         var wide = Motion.StandingStill with { StanceRadius = WideStanceRadius };
-        robot.Planner.Goal = TimeProvider.ScheduleIn(wide, TimeSpan.FromSeconds(1));
-        Thread.Sleep(TimeSpan.FromSeconds(6));
+        robot.Planner.Goal = clock.ScheduleIn(wide, TimeSpan.FromSeconds(1));
+        clock.RunFor(TimeSpan.FromSeconds(6));
         AssertTipsNear("standing wide", Stance.GetTipPositionsInThoraxFrameFor(wide), robot.Structure.ReachedTips[^1]);
         var sentBefore = robot.Structure.ReachedTips.Count;
 
@@ -246,7 +255,7 @@ public class StandUpSitDownTests(ITestOutputHelper output)
     public void GivenEchoRobotThatStoodUpAndSatDown_WhenStandUp_ThenItStandsAgain()
     {
         // Given
-        using var robot = new EchoRobot();
+        using var robot = new EchoRobot(new SimulatedClock());
         robot.StandUpSitDown.StandUp(robot.Cancellation.Token);
         robot.StandUpSitDown.SitDown(robot.Cancellation.Token);
         var sentBefore = robot.Structure.ReachedTips.Count;
@@ -269,9 +278,12 @@ public class StandUpSitDownTests(ITestOutputHelper output)
         // Given
         // The feet are on their way over their footprints, the belly carries the body, and the planner has the
         // standing goal but waits for the feet to arrive before it takes over.
-        using var robot = new EchoRobot();
-        robot.Structure.MoveTipsTo(TimeProvider.ScheduleIn(HoverTips(), TimeSpan.FromMinutes(10)));
-        robot.Planner.Goal = TimeProvider.ScheduleIn(Motion.StandingStill, StandUpSitDown.RiseDuration);
+        SimulatedClock clock = new();
+        using var robot = new EchoRobot(clock);
+        robot.Structure.MoveTipsTo(clock.ScheduleIn(HoverTips(), TimeSpan.FromMinutes(10)));
+        robot.Planner.Goal = clock.ScheduleIn(Motion.StandingStill, StandUpSitDown.RiseDuration);
+        clock.RunFor(Tick);
+        Assert.True(robot.Planner.Status.IsSeeding, "The planner does not wait for the feet.");
 
         // When
         robot.StandUpSitDown.SitDown(robot.Cancellation.Token);
@@ -286,26 +298,56 @@ public class StandUpSitDownTests(ITestOutputHelper output)
     public void GivenStandingUp_WhenCancelledWhileTheBodyRises_ThenStopsClearsTheGoalAndCanSitDown()
     {
         // Given
-        using var robot = new EchoRobot();
-        var standing = Task.Run(() => robot.StandUpSitDown.StandUp(robot.Cancellation.Token));
+        SimulatedClock clock = new();
+        using var robot = new EchoRobot(clock);
         var partWayUp = Motion.StandingStill.Lean.Xyz.Z - Length.FromMeters(0.01);
-        Assert.True(
-            SpinWait.SpinUntil(
-                () => !robot.Planner.Status.IsSeeding
-                    && robot.Planner.Status.AppliedLean.Exists(lean => lean.Xyz.Z < partWayUp),
-                MaxWait),
-            "The body never started rising.");
+        var cancelledPartWayUp = false;
+        clock.Ticked += () =>
+        {
+            if (cancelledPartWayUp
+                || robot.Planner.Status.IsSeeding
+                || !robot.Planner.Status.AppliedLean.Exists(lean => lean.Xyz.Z < partWayUp))
+                return;
+            cancelledPartWayUp = true;
+            robot.Cancellation.Cancel();
+        };
 
         // When
-        robot.Cancellation.Cancel();
+        var exception = Record.Exception(() => robot.StandUpSitDown.StandUp(robot.Cancellation.Token));
 
         // Then
-        Assert.ThrowsAny<OperationCanceledException>(() => standing.WaitAsync(MaxWait).GetAwaiter().GetResult());
+        Assert.True(cancelledPartWayUp, "The body never started rising.");
+        Assert.IsAssignableFrom<OperationCanceledException>(exception);
         Assert.True(robot.Planner.Goal.IsNone, "The standing goal was left on the planner.");
-        Assert.True(SpinWait.SpinUntil(() => robot.Planner.Status.IsIdle, MaxWait), "The planner did not turn idle.");
+        clock.RunFor(TurnIdleTime);
+        Assert.True(robot.Planner.Status.IsIdle, "The planner did not turn idle.");
         using CancellationTokenSource sitDownCancellation = new(MaxWait);
         robot.StandUpSitDown.SitDown(sitDownCancellation.Token);
         Assert.All(robot.Structure.GetPostures(), posture => Assert.Equal(MaydayLegPosture.Sitting, posture));
+    }
+
+    [Fact]
+    public void GivenStandingUp_WhenCancelledWhileTheFeetStepIn_ThenStopsAndClearsTheGoal()
+    {
+        // Given
+        SimulatedClock clock = new();
+        using var robot = new EchoRobot(clock);
+        var cancelledSteppingIn = false;
+        clock.Ticked += () =>
+        {
+            if (cancelledSteppingIn || !robot.Planner.Goal.Exists(goal => goal.Target == Motion.StandingStill))
+                return;
+            cancelledSteppingIn = true;
+            robot.Cancellation.Cancel();
+        };
+
+        // When
+        var exception = Record.Exception(() => robot.StandUpSitDown.StandUp(robot.Cancellation.Token));
+
+        // Then
+        Assert.True(cancelledSteppingIn, "The feet never started stepping in.");
+        Assert.IsAssignableFrom<OperationCanceledException>(exception);
+        Assert.True(robot.Planner.Goal.IsNone, "The standing goal was left on the planner.");
     }
 
     [Fact]
@@ -360,20 +402,6 @@ public class StandUpSitDownTests(ITestOutputHelper output)
             from.FemurAngle + (to.FemurAngle - from.FemurAngle) * fraction,
             from.TibiaAngle + (to.TibiaAngle - from.TibiaAngle) * fraction);
 
-    // Advances the fake clock a tick at a time, letting the stand-up's thread run between ticks, until done.
-    static void AdvanceUntil(FakeTimeProvider clock, Func<bool> done, string failure)
-    {
-        for (var tick = 0; tick < 10_000; tick++)
-        {
-            if (done())
-                return;
-            clock.Advance(Tick);
-            Thread.Sleep(TimeSpan.FromMilliseconds(1));
-        }
-
-        Assert.Fail(failure);
-    }
-
     // Standing at the width the body rises and lowers at.
     static readonly Motion AtRiseWidth = Motion.StandingStill with { StanceRadius = StandUpSitDown.RiseStanceRadius };
 
@@ -424,18 +452,22 @@ public class StandUpSitDownTests(ITestOutputHelper output)
 
     static Length Sideways(Xyz a, Xyz b) => (a - b with { Z = a.Z }).Length;
 
-    // An echo Mayday sitting on its belly, its planner started on the real clock, and a stand-up through its commander.
+    // An echo Mayday sitting on its belly and a stand-up through its commander. Its planner is ticked by the clock if it
+    // is a simulated one, and started otherwise.
     sealed class EchoRobot : IDisposable
     {
-        internal EchoRobot()
+        internal EchoRobot(TimeProvider timeProvider)
         {
             var echo = MaydayTestObjectMother.CreateEchoStructureWithDefaultMap();
             echo.SetPostureForAllLegs(Timed<MaydayLegPosture>.Passed(MaydayLegPosture.Sitting));
             Structure = new RecordingMaydayStructure(echo);
-            Planner = MaydayTestObjectMother.CreatePlannerWithDefaultMap(Structure, TimeProvider);
-            Planner.Start(_plannerLoop.Token);
+            Planner = MaydayTestObjectMother.CreatePlannerWithDefaultMap(Structure, timeProvider);
+            if (timeProvider is SimulatedClock clock)
+                clock.Ticked += Planner.TickOnce;
+            else
+                Planner.Start(_plannerLoop.Token);
             StandUpSitDown = new StandUpSitDown(
-                new DefaultMaydayDirectMotionCommander(Structure, Planner), Planner, TimeProvider);
+                new DefaultMaydayDirectMotionCommander(Structure, Planner), Planner, timeProvider);
             Cancellation.CancelAfter(MaxWait);
         }
 

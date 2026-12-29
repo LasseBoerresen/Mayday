@@ -35,6 +35,22 @@ planner's loop and the test at once. File: `RecordingMaydayStructure.cs`.
 | `SentTips` | Every set of tip targets sent through `MoveTipsTo`, oldest first, as a copy. |
 | `ReachedTips` | Where the tips were in the thorax frame, by forward kinematics, right after each `MoveTipsTo`, in the order of `SentTips`, as a copy. |
 
+### `SimulatedClock`
+
+A `TimeProvider` on which waiting takes no real time: a `Task.Delay` on it runs
+the simulation to the end of the delay on the waiting thread, so blocking code
+such as a stand-up runs through at once and the same way every time. Use it for
+code that waits; for a planner alone, `WalkingGoalRenewer` is enough. File:
+`SimulatedClock.cs`.
+
+| Member | What it does |
+|---|---|
+| `Ticked` | Raised every `TrackingMaydayMotionPlanner.Tick` of simulated time. Subscribe a planner's `TickOnce` instead of starting the planner. A handler that itself waits runs the simulation on from there. |
+| `RunFor(duration)` | Runs the simulation for `duration`, for a test that waits. Fails past five simulated minutes in all, so code that waits for something that never happens does not hang. |
+
+A `PeriodicScheduler` waits without a timer, so its loop stands still until
+another thread runs the simulation.
+
 ### `WalkingGoalRenewer`
 
 Drives a planner that was not started, as its loop would: each tick advances a
