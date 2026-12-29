@@ -10,12 +10,12 @@ BeforeAll {
     . (Join-Path $PSScriptRoot 'ScriptTestSupport.ps1')
 
     # Writes Files (name -> content) into a new folder and runs the runner on it from that folder.
-    function Invoke-Runner([hashtable] $Files, [int] $Workers = 2) {
+    function Invoke-Runner([hashtable] $Files, [int] $Workers = 2, [hashtable] $Arguments = @{}) {
         $folder = Join-Path $TestDrive "tests-$([guid]::NewGuid().ToString('N'))"
         New-Item -ItemType Directory -Path $folder | Out-Null
         foreach ($name in $Files.Keys) { Set-Content -Path (Join-Path $folder $name) -Value $Files[$name] }
         Push-Location $folder
-        try { Invoke-InSession $script:Runner @{ Path = @('.'); Workers = $Workers } }
+        try { Invoke-InSession $script:Runner (@{ Path = @('.'); Workers = $Workers } + $Arguments) }
         finally { Pop-Location }
     }
 }
@@ -80,6 +80,24 @@ Describe 'pester-parallel.ps1' {
         # Then
         $result.ExitCode | Should -Be 0
         $result.Output | Should -Match '== Pester: 2 files, 2 tests, 0 failed'
+    }
+
+    It 'GivenATestTimesPath_WhenRun_ThenWritesEveryTestsFileTimeAndOutcomeThere' {
+        # Given
+        $times = Join-Path $TestDrive 'new-folder/times.json'
+        $files = @{
+            'Leg.Tests.ps1' = "Describe 'Leg' { It 'Lifts' { Start-Sleep -Milliseconds 300 }; It 'Steps' { 1 | Should -Be 2 } }"
+            'Arm.Tests.ps1' = "Describe 'Arm' { It 'Waves' { 1 | Should -Be 1 } }"
+        }
+
+        # When
+        $null = Invoke-Runner $files -Arguments @{ TestTimesPath = $times }
+
+        # Then
+        $tests = @(Get-Content -LiteralPath $times -Raw | ConvertFrom-Json | ForEach-Object { $_ } | Sort-Object Test)
+        $tests | ForEach-Object { "$($_.File) $($_.Test) $($_.Passed)" } |
+            Should -Be 'Arm.Tests.ps1 Arm.Waves True', 'Leg.Tests.ps1 Leg.Lifts True', 'Leg.Tests.ps1 Leg.Steps False'
+        $tests[1].Seconds | Should -BeGreaterOrEqual 0.3
     }
 
     It 'GivenNoTestFile_WhenRun_ThenExitsOneSayingSo' {

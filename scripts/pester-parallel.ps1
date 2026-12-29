@@ -18,12 +18,16 @@
 
 .PARAMETER Workers
     How many processes run files at once. Defaults to the number of logical processors.
+
+.PARAMETER TestTimesPath
+    A file to write every test's time to, as a JSON array of { File, Test, Seconds, Passed }. Not written by default.
 #>
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)]
     [string[]] $Path,
-    [int] $Workers = [Environment]::ProcessorCount
+    [int] $Workers = [Environment]::ProcessorCount,
+    [string] $TestTimesPath
 )
 
 $ErrorActionPreference = 'Stop'
@@ -81,7 +85,10 @@ for ($i = 0; $i -lt $files.Count; $i++) {
         Blocks = @($result.FailedBlocks | ForEach-Object { $_.ExpandedPath })
         Containers = @($result.FailedContainers | ForEach-Object { "$($_.Item)" })
         Result = $result.Result
-    } | ConvertTo-Json | Set-Content -LiteralPath "$json.tmp"
+        Times = @($result.Tests | ForEach-Object {
+            @{ Test = $_.ExpandedPath; Seconds = $_.Duration.TotalSeconds; Passed = $_.Result -eq 'Passed' }
+        })
+    } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath "$json.tmp"
     Move-Item -LiteralPath "$json.tmp" -Destination $json
 }
 '@
@@ -131,6 +138,16 @@ finally {
         $process.Dispose()
     }
     Remove-Item -LiteralPath $resultsDir -Recurse -Force -ErrorAction SilentlyContinue
+}
+
+if ($TestTimesPath) {
+    $times = @(foreach ($file in $finished) {
+        foreach ($test in $file.Result.Times) {
+            [pscustomobject]@{ File = $file.Name; Test = $test.Test; Seconds = $test.Seconds; Passed = $test.Passed }
+        }
+    })
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $TestTimesPath) | Out-Null
+    [IO.File]::WriteAllText($TestTimesPath, (ConvertTo-Json -InputObject $times), [Text.UTF8Encoding]::new($false))
 }
 
 $problems = @(
