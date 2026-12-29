@@ -253,6 +253,66 @@ Describe 'coverage-warmup.ps1' {
             $output | Should -Match "Baseline: merge-base $script:Commit, key $($script:Target.Key.Hash), cached"
             $global:WarmupLog | Should -BeNullOrEmpty
         }
+
+        It 'GivenAWarmUpMeasuringItsMergeBase_WhenThePushChecksCoverage_ThenWaitsForItAndReadsItsEntryWithoutBuilding' {
+            # Given: another process holds the lock, then writes the entry and releases it 2 s later
+            $measured = New-Target
+            Invoke-Measurement $measured | Out-Null
+            $global:WarmupLog.Clear()
+            $ready = Join-Path $TestDrive "ready-$([guid]::NewGuid().ToString('N'))"
+            $warmup = Start-Job -ArgumentList $script:Target.LockFile, $measured.CacheFile, $script:Target.CacheFile, $ready {
+                param($LockFile, $Source, $CacheFile, $Ready)
+                New-Item -ItemType Directory -Force -Path (Split-Path $LockFile) | Out-Null
+                $lock = [IO.File]::Open($LockFile, [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None)
+                Set-Content -Path $Ready -Value 'held'
+                Start-Sleep -Seconds 2
+                Copy-Item -LiteralPath $Source -Destination $CacheFile
+                $lock.Dispose()
+            }
+            try {
+                $clock = [Diagnostics.Stopwatch]::StartNew()
+                while (-not (Test-Path -LiteralPath $ready) -and $clock.Elapsed.TotalSeconds -lt 60) { Start-Sleep -Milliseconds 100 }
+                $ready | Should -Exist
+
+                # When
+                $output = Invoke-PushCheck $script:Target.CacheDir
+            }
+            finally { $warmup | Wait-Job -Timeout 60 | Remove-Job -Force }
+
+            # Then
+            $global:LASTEXITCODE | Should -Be 0
+            $output | Should -Match 'waiting up to 15 min'
+            $output | Should -Match "Baseline: merge-base $script:Commit, key $($script:Target.Key.Hash), cached"
+            $global:WarmupLog | Should -BeNullOrEmpty
+        }
+
+        It 'GivenAWarmUpStillMeasuringAtTheTimeout_WhenThePushChecksCoverage_ThenMeasuresTheMergeBaseItself' {
+            # Given
+            $lock = Open-CoverageBaselineLock $script:Target.LockFile
+            try {
+                # When
+                $output = Invoke-PushCheck $script:Target.CacheDir @{ BaselineWaitTimeout = [TimeSpan]::FromSeconds(1) }
+            }
+            finally { $lock.Dispose() }
+
+            # Then
+            $output | Should -Match 'timed out'
+            $output | Should -Match ', measured'
+            $global:WarmupLog | Should -Contain 'build Release'
+        }
+
+        It 'GivenTheLockFileOfACrashedWarmUp_WhenThePushChecksCoverage_ThenMeasuresWithoutWaiting' {
+            # Given: the file is left, but no process holds it
+            New-Item -ItemType Directory -Force -Path $script:Target.CacheDir | Out-Null
+            Set-Content -Path $script:Target.LockFile -Value 'left by a crashed run'
+
+            # When
+            $output = Invoke-PushCheck $script:Target.CacheDir
+
+            # Then
+            $output | Should -Not -Match 'waiting'
+            $output | Should -Match ', measured'
+        }
     }
 
     Describe 'The script' {
