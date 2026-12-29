@@ -70,7 +70,7 @@ Test subject: `SwayBehaviorController`. File: `SwayBehaviorManualTests.cs`.
   periodic scheduler cannot be stepped under fake time. It uses `SwayStep`, not
   the controller, whose `Random` is unseeded. The sway with twist and width is
   driven the same way, through `SwayGoals`, in
-  [WalkingPropertyTests](../Domain/MotionPlanning/README.md).
+  [SwayWalkingPropertyTests](../Domain/MotionPlanning/README.md).
 - The manual test skips unless both `MAYDAY_ROBOT_IS_CLEAR_TO_MOVE` and
   `MAYDAY_HUMAN_IS_PRESENT` are `True`; it is not `[PhysicalRobotFact]`, so the
   pre-push gate never runs it.

@@ -2,10 +2,17 @@
 
 ## Overview
 
-Helpers for the reach, walking and stand-up tests in [Motion planning](../README.md). It
-holds no tests.
+Helpers for the reach, walking and stand-up tests in [Motion planning](../README.md).
+It holds no tests.
 
 ## Interface
+
+### `EchoWalk`
+
+An echo robot standing on its footprints, or hovering as sway's stand-up leaves
+it, with the default posture map and a planner that was not started; it walks
+the planner and asserts the properties the
+[walking property tests](../README.md) check. File: `EchoWalk.cs`.
 
 ### `ReachSweep`
 

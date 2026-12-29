@@ -19,7 +19,7 @@ namespace MaydayTests.Integration.Behaviors;
 /// Lets the real Mayday sway through the planner, moving its body every 5 s to a random lean anywhere within the
 /// measured reach budget, a random body pose near where it started and a random stance width near the default, so it
 /// steps, and asks the person watching whether it did. Its echo twin in the gate sets the same kind of leans and checks
-/// the planner keeps them and every leg can reach its footprint; WalkingPropertyTests sways with twist and width on
+/// the planner keeps them and every leg can reach its footprint; SwayWalkingPropertyTests sways with twist and width on
 /// echo.
 /// </summary>
 [TestSubject(typeof(SwayBehaviorController))]
