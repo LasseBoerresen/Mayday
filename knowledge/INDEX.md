@@ -90,6 +90,7 @@ Start here before significant work. Read [CLAUDE.md](../CLAUDE.md), the affected
 
 ## Recent Lessons Learned
 
+- [In the script tests, setup cost more than the behavior under test](lessons-learned/setup-cost-more-than-the-behavior-under-test.md)
 - [Decode a garbage value's bytes before guessing its source](lessons-learned/decode-a-garbage-value-before-guessing-its-source.md)
 - [A plan re-made from the current state every tick never arrives](lessons-learned/replan-each-tick-never-arrives.md)
 - [A ratchet that reads C# by pattern has a long tail of bypasses](lessons-learned/ratchet-by-pattern-reading-has-a-long-tail.md)
