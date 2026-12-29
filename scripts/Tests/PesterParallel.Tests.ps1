@@ -100,6 +100,31 @@ Describe 'pester-parallel.ps1' {
         $tests[1].Seconds | Should -BeGreaterOrEqual 0.3
     }
 
+    It 'GivenAFileThatChangesItsConsolesInputEncoding_WhenRun_ThenThisConsoleKeepsItsOwn' {
+        # Given: dotnet does the same to the console it runs in, for every process that shares it
+        Add-Type -Namespace PesterParallelTests -Name Console -MemberDefinition @'
+[DllImport("kernel32.dll")] public static extern uint GetConsoleCP();
+[DllImport("kernel32.dll")] public static extern bool SetConsoleCP(uint codePage);
+'@
+        $before = [PesterParallelTests.Console]::GetConsoleCP()
+        $other = if ($before -eq 65001) { 850 } else { 65001 }
+        $files = @{
+            'Encoding.Tests.ps1' = "Describe 'Encoding' { It 'Changes' { [Console]::InputEncoding = [Text.Encoding]::GetEncoding($other) } }"
+        }
+
+        # When
+        try {
+            $result = Invoke-Runner $files
+            $after = [PesterParallelTests.Console]::GetConsoleCP()
+        }
+        finally { $null = [PesterParallelTests.Console]::SetConsoleCP($before) }
+
+        # Then
+        $result.ExitCode | Should -Be 0
+        $before | Should -Not -Be 0 -Because 'without a console this test shows nothing'
+        $after | Should -Be $before
+    }
+
     It 'GivenNoTestFile_WhenRun_ThenExitsOneSayingSo' {
         # When
         $result = Invoke-Runner @{ 'Helper.ps1' = '1' }

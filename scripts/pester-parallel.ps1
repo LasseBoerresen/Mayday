@@ -5,7 +5,7 @@
 .DESCRIPTION
     Finds every *.Tests.ps1 file under -Path and runs them with Invoke-Pester in -Workers powershell processes at once,
     each taking the next file not yet taken until none is left, largest file first. The processes run from the current
-    location, inherit this one's environment variables, have an empty standard input and run under
+    location, inherit this one's environment variables, have a console of their own and an empty standard input, and run under
     ErrorActionPreference=Stop, the preference of the gate that runs them. As each file finishes, its name, how long it
     took and its Pester output are printed. Then a summary line gives the files, tests and failures, followed by every
     failed test, and every block or file that failed to run, with its file.
@@ -106,6 +106,9 @@ $processes = @(1..[Math]::Max(1, [Math]::Min($Workers, $files.Count)) | ForEach-
     $info.FileName = 'powershell'
     $info.Arguments = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$worker`" -ResultsDir `"$resultsDir`" -Location `"$location`""
     $info.UseShellExecute = $false
+    # A console of its own, without a window: dotnet switches its console to UTF-8 while it runs, and in a shared one
+    # that garbles what a test in another process is writing to a script's standard input just then.
+    $info.CreateNoWindow = $true
     # Read by no one: a test that reads standard input finds it empty instead of waiting for a console.
     $info.RedirectStandardInput = $true
     $process = [Diagnostics.Process]::Start($info)
