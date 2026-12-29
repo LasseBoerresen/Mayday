@@ -108,6 +108,62 @@ public class ReachBudgetTests
         Assert.Equal(motion.StanceRadius, clamp.Motion.StanceRadius);
     }
 
+    public record LowInput(
+        TestId Id, Transform Lean, double BudgetExpected, bool ClampedExpected, Transform LeanExpected)
+    {
+        public override string ToString() => Id;
+    }
+
+    // Shifts reach down to 0.04 m; the lowest height is 0.01 m.
+    public static TheoryData<LowInput> DataFor_GivenLeanBelowTheShifts_WhenClamp_ThenIsUprightCentredAndNoLowerThanTheLowest()
+    {
+        static Transform Upright(double height) => Transform.FromXyz(new Xyz(0, 0, height));
+
+        return new()
+        {
+            new("upright and centred", Upright(0.025), 1, ClampedExpected: false, Upright(0.025)),
+            new("at the lowest height", Upright(0.01), 1, ClampedExpected: false, Upright(0.01)),
+            new("below the lowest height", Upright(-0.01), 1.5, ClampedExpected: true, Upright(0.01)),
+            new(
+                "rolled",
+                Upright(0.025) with { Q = Rotation(Vector3.UnitX, 0.01) }, 1.2, ClampedExpected: true, Upright(0.025)),
+            new("to the side", Transform.FromXyz(new Xyz(0.02, 0, 0.025)), 1.5, ClampedExpected: true, Upright(0.025)),
+        };
+    }
+
+    [Theory]
+    [MemberData(nameof(DataFor_GivenLeanBelowTheShifts_WhenClamp_ThenIsUprightCentredAndNoLowerThanTheLowest))]
+    public void GivenLeanBelowTheShifts_WhenClamp_ThenIsUprightCentredAndNoLowerThanTheLowest(LowInput input)
+    {
+        // Given
+        var budget = new ReachBudget(
+            Budget.MaxRotation, Budget.MaxShift, Center, lowestHeight: Length.FromMeters(0.01));
+        var motion = new Motion(Twist.Zero, input.Lean, StanceRadius);
+
+        // When
+        var clamp = budget.Clamp(motion);
+
+        // Then
+        Assert.Equal(input.BudgetExpected, clamp.Budget, 1e-5);
+        Assert.Equal(input.ClampedExpected, clamp.WasClamped);
+        TestObjectFactory.AssertXyzEqual(
+            input.Id, input.LeanExpected.Xyz, clamp.Motion.Lean.Xyz, Length.FromMillimeters(0.01));
+        Assert.True(clamp.Motion.Lean.Q.IsOrientationAlmostEqual(input.LeanExpected.Q));
+    }
+
+    [Fact]
+    public void GivenALowestHeightAboveTheShifts_WhenCreate_ThenThrows()
+    {
+        // Given
+        var lowest = Center.Z - Budget.MaxShift + Length.FromMeters(0.001);
+
+        // When
+        var create = () => new ReachBudget(Budget.MaxRotation, Budget.MaxShift, Center, lowest);
+
+        // Then
+        Assert.Throws<ArgumentOutOfRangeException>(create);
+    }
+
     [Fact]
     public void GivenLeanOverBudget_WhenClamp_ThenClampedLeanUsesTheWholeBudget()
     {

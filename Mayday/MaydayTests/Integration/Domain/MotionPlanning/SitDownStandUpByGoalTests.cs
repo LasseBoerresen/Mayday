@@ -1,6 +1,8 @@
+using System.Numerics;
 using JetBrains.Annotations;
 using LanguageExt;
 using Mayday.Domain;
+using Mayday.Domain.Components;
 using Mayday.Domain.MotionPlanning;
 using MaydayTests.Integration.Domain.MotionPlanning.Base;
 using Microsoft.Extensions.Time.Testing;
@@ -31,15 +33,6 @@ public class SitDownStandUpByGoalTests(ITestOutputHelper output)
     // Long enough to step out, sink or rise 0.09 m at the lean shift rate, and step home.
     static readonly TimeSpan MoveTime = TimeSpan.FromSeconds(20);
 
-    static readonly Motion Sitting = Motion.StandingStill with
-    {
-        Lean = Transform.FromXyz(new Xyz(0, 0, 0.03)),
-    };
-
-    // Lets the lean go anywhere between sitting and standing.
-    static readonly ReachBudget Budget = new(
-        Angle.FromRevolutions(0.025), Length.FromMeters(0.1), Motion.StandingStill.Lean.Xyz);
-
     [Fact]
     public void GivenStandingAtTheDefaultWidth_WhenTheGoalSitsAndThenStands_ThenTheFeetStepOutAndHomeAndNoGroundedFootSlides()
     {
@@ -47,10 +40,10 @@ public class SitDownStandUpByGoalTests(ITestOutputHelper output)
         EchoRobot robot = new(s => MaydayTestObjectMother.StandAtFootprints(s, Motion.StandingStill));
 
         // When
-        robot.MoveTo(Sitting);
+        robot.MoveTo(Motion.Sitting);
 
         // Then
-        robot.AssertStandsAt(Sitting, WalkingParameters.Default.LowStanceWidth);
+        robot.AssertStandsAt(Motion.Sitting, WalkingParameters.Default.LowStanceWidth);
 
         // When
         robot.MoveTo(Motion.StandingStill);
@@ -66,16 +59,71 @@ public class SitDownStandUpByGoalTests(ITestOutputHelper output)
     {
         // Given
         EchoRobot robot = new(s => MaydayTestObjectMother.StandAtFootprints(s, Motion.StandingStill));
-        robot.MoveTo(Sitting);
+        robot.MoveTo(Motion.Sitting);
 
         // When
-        robot.MoveTo(Sitting with { Twist = EchoWalk.TwistOf(xCmPerS: 3) });
+        robot.MoveTo(Motion.Sitting with { Twist = EchoWalk.TwistOf(xCmPerS: 3) });
 
         // Then
         Assert.True(robot.Planner.Status.TwistClamped);
         Assert.Equal(Length.Zero, robot.Planner.Status.Pose.Xyz.Length);
-        robot.AssertStandsAt(Sitting, WalkingParameters.Default.LowStanceWidth);
+        robot.AssertStandsAt(Motion.Sitting, WalkingParameters.Default.LowStanceWidth);
     }
+
+    [Fact]
+    public void GivenStandingAtTheEdgeOfTheReachBudget_WhenTheGoalSits_ThenTheBodyStraightensAndSits()
+    {
+        // Given
+        EchoRobot robot = new(s => MaydayTestObjectMother.StandAtFootprints(s, Motion.StandingStill));
+        robot.MoveTo(Motion.StandingStill with
+        {
+            Lean = Motion.StandingStill.Lean with
+            {
+                Q = Q.FromAxisAngle(Vector3.Normalize(new Vector3(1, 1, 0)), ReachBudget.Measured.MaxRotation),
+            },
+        });
+
+        // When
+        robot.MoveTo(Motion.Sitting);
+
+        // Then
+        robot.AssertStandsAt(Motion.Sitting, WalkingParameters.Default.LowStanceWidth);
+    }
+
+    [Fact]
+    public void GivenDefaultMap_WhenStandingAtTheLowWidthAtEveryHeightFromSittingToStanding_ThenEveryFootIsInItsHardRegion()
+    {
+        // Given
+        var regions = MaydayTestObjectMother.DefaultLegRegions;
+        var (sitting, standing) = (Motion.Sitting.Lean.Xyz.Z, Motion.StandingStill.Lean.Xyz.Z);
+        var heights = Enumerable.Range(0, HeightSamples + 1)
+            .Select(k => sitting + (standing - sitting) * k / HeightSamples);
+
+        // When
+        var outside = (
+            from height in heights
+            from legId in MaydayLegId.AllLegIds
+            let footprint = Stance.GetFootprintInGroundFrameFor(legId, WalkingParameters.Default.LowStanceWidth)
+            from offset in SeedOffsets
+            let point = new Xyz(footprint.X, footprint.Y, -height) + offset
+            where !regions.InHard(legId, point.ViewedFrom(legId))
+            select $"{legId} at {height.Meters:F4} m, {offset} m off").ToList();
+
+        // Then
+        Assert.True(outside.Count == 0, "Outside the hard region: " + string.Join("; ", outside));
+    }
+
+    // Body heights sampled from sitting to standing: 0.0045 m apart, well within a region cell of 1/64 m.
+    const int HeightSamples = 20;
+
+    // Where the planner may seed a foot around its footprint: the posture map's lookup error in any direction.
+    static readonly Xyz[] SeedOffsets =
+    [
+        Xyz.Zero,
+        new(LargestSlide, Length.Zero, Length.Zero), new(-LargestSlide, Length.Zero, Length.Zero),
+        new(Length.Zero, LargestSlide, Length.Zero), new(Length.Zero, -LargestSlide, Length.Zero),
+        new(Length.Zero, Length.Zero, LargestSlide), new(Length.Zero, Length.Zero, -LargestSlide),
+    ];
 
     // An echo Mayday whose planner is ticked by hand, following how far each grounded foot slides over the ground.
     sealed class EchoRobot
@@ -90,7 +138,7 @@ public class SitDownStandUpByGoalTests(ITestOutputHelper output)
             var echo = MaydayTestObjectMother.CreateEchoStructureWithDefaultMap();
             takeStartPose(echo);
             _structure = new RecordingMaydayStructure(echo);
-            Planner = MaydayTestObjectMother.CreatePlannerWithDefaultMap(_structure, clock, Budget);
+            Planner = MaydayTestObjectMother.CreatePlannerWithDefaultMap(_structure, clock);
             _renewer = new WalkingGoalRenewer(Planner, clock);
         }
 
