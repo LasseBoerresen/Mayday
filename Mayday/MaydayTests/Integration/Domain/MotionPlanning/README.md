@@ -124,18 +124,20 @@ settling), P11 (idle after the goal is cleared), P12 (the goal timeout), P13
 Stands an echo Mayday up from sitting on its belly and sits it down again
 through `StandUpSitDown`, and checks, from where the looked-up postures put the
 tips (`RecordingMaydayStructure.ReachedTips`), that no foot moves sideways
-while it may carry weight. The planner is started and ticks on the real clock,
-so the class runs in `WallClockCollection`, without parallel tests. A foot
+while it may carry weight. The first test starts the planner on the real clock,
+so the class runs in `WallClockCollection`, without parallel tests; the others
+that stand up or sit down run on a `SimulatedClock` that ticks the planner,
+except the one whose planner never ticks. A foot
 counts as still if its thorax-frame x and y stay within 0.003 m of where it
 started, and a tip is at its target within 0.003 m: the map's lookup error at
 the footprints, about 0.002 m, with margin. File: `StandUpSitDownTests.cs`.
 
 | Test | What it checks |
 |---|---|
-| `GivenSittingEchoRobot_WhenStandUp_ThenTheFeetHoverOverTheirRiseFootprintsStayThereWhileTheBodyRisesAndStepHome` | From `Sitting`, the first tips sent hover `HoverDepth` below the mounts over the footprints at `RiseStanceRadius` (0.25 m), no foot moves sideways from there to the last tips sent at the rise width, the last tips stand on the default footprints at `Motion.StandingStill`, the standing goal stays set, and the applied lean is within 0.001 m of the standing lean. |
+| `GivenSittingEchoRobot_WhenStandUp_ThenTheFeetHoverOverTheirRiseFootprintsStayThereWhileTheBodyRisesAndStepHome` | On the real clock, with the planner running its own loop beside the thread that stands up. From `Sitting`, the first tips sent hover `HoverDepth` below the mounts over the footprints at `RiseStanceRadius` (0.25 m), no foot moves sideways from there to the last tips sent at the rise width, the last tips stand on the default footprints at `Motion.StandingStill`, the standing goal stays set, and the applied lean is within 0.001 m of the standing lean. |
 | `GivenDefaultMap_WhenStandingAtTheRiseWidthAtEveryHeightFromHoverToStanding_ThenEveryFootIsInItsHardRegion` | At 21 body heights from `HoverDepth` to the standing lean's 0.12 m, every footprint at `RiseStanceRadius`, and every point 0.003 m from it along each axis, is in its leg's hard region on the default map, so the planner never holds the rise. |
 | `GivenDefaultWalkingParameters_WhenReadingTheRiseWidth_ThenItLiesInsideTheStanceWidthRange` | `RiseStanceRadius` lies inside `WalkingParameters.StanceWidthRange`, so the planner walks it unclamped. |
-| `GivenAPlannerThatTakesOverLongAfterTheStandingGoalIsSet_WhenStandUp_ThenTheBodyRisesOverRiseDuration` | On a fake clock with a planner the test ticks itself, the first tick is held back 12 s after the standing goal is set, as long as the legs' regions take to build on the robot. The body then reaches the standing lean in at least nine tenths of `RiseDuration`'s ticks (79 seen), because the stand-up renews the goal until the planner takes over; a goal already due rises in 49. |
+| `GivenAPlannerThatTakesOverLongAfterTheStandingGoalIsSet_WhenStandUp_ThenTheBodyRisesOverRiseDuration` | The planner's first tick is held back 12 s after the standing goal is set, as long as the legs' regions take to build on the robot. The goal is then still due `RiseDuration` ahead, within a tick, because the stand-up renews it until the planner takes over, and the body reaches the standing lean in at least nine tenths of `RiseDuration`'s ticks (90 seen: the lean shift rate of 0.02 m/s sets the pace of the 0.09 m rise, so a goal already due rises just as slowly). |
 | `GivenSittingEchoRobot_WhenTheFeetMoveToTheirHoverPointsInJointSpace_ThenNoTipDipsBelowItsSittingHeight` | Without the planner: from `Sitting`, 101 postures evenly between `Sitting` and the looked-up hover postures, as the joint driver turns each joint at a steady rate, keep every tip at or above its sitting height (within 0.0001 m), so the feet stay in the air while the belly carries the body. Prints each leg's lowest tip. |
 | `GivenEchoRobotStandingWiderThanTheRiseWidth_WhenSitDown_ThenTheFeetStepToTheRiseWidthAndTheBodyLowersOverThemAndTheLegsSit` | Standing at 0.28 m, as after walking wide, with the tips checked on those footprints: the feet start off their rise footprints and first step to them, then no foot moves sideways while the body lowers and lands, the last tips hover `HoverDepth` below the mounts over the rise footprints, every leg ends at `Sitting`, and the planner is idle with no goal. |
 | `GivenAStandUpStoppedBeforeThePlannerTookOver_WhenSitDown_ThenTheLegsSitAndNoGoalIsLeft` | With the tips still on their way to hover and the planner started and holding the standing goal, but still seeding while the tips are on their way, sitting down sets `Sitting` on every leg and leaves the planner idle with no goal. |
@@ -235,9 +237,9 @@ Helper: [Base](./Base/README.md).
   token; `using` disposes the `DynamixelJointFactory`. A sit-down that times
   out or is refused is written to the console, not thrown, so it does not hide
   the test's own failure, and the robot stays where it is.
-- `StandUpSitDownTests` run the planner's own loop on the real clock, so they
-  assert only that conditions are eventually met, with a 1 minute guard
-  against a hung test.
+- The stand-up that runs the planner's own loop on the real clock asserts only
+  that conditions are eventually met, with a 1 minute guard against a hung
+  test.
 - The run at the coverage-centred footprints (2026-12-19) gave the values
   `ReachBudget.Measured` holds: smallest rotation 0.0426 rev about the yaw
   axis, smallest shift 4.70 cm along (±1, ±1, −1)/√3, each less 1/64 m;

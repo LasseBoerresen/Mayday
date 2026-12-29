@@ -4,8 +4,10 @@ using Mayday.Behaviors;
 using Mayday.Behaviors.Internal;
 using Mayday.Domain;
 using Mayday.Domain.MotionPlanning;
+using MaydayTests.Integration.Domain.MotionPlanning.Base;
 using Moq;
 using RobotDomain.Geometry;
+using RobotDomain.Motion;
 using RobotDomain.Structures;
 using RobotDomain.Time;
 using TestSupport;
@@ -96,15 +98,18 @@ public class SwayBehaviorControllerTests
         // Given
         using CancellationTokenSource cts = new();
         var structure = MaydayTestObjectMother.CreateEchoStructureWithDefaultMap();
-        var planner = MaydayTestObjectMother.CreatePlannerWithDefaultMap(structure, TimeProvider.System);
+        SimulatedClock clock = new();
+        var planner = new PlannerTickedByTheClock(
+            MaydayTestObjectMother.CreatePlannerWithDefaultMap(structure, clock), clock);
         var controller = new SwayBehaviorController(
             planner,
             new DefaultMaydayDirectMotionCommander(structure, planner),
             cts.Token,
-            TimeProvider.System,
+            clock,
             new RecordingFatalErrorHandler());
         var startTask = Task.Run(controller.Start);
-        // The stand-up sets its standing goals; sway's own goals lean elsewhere.
+        // The stand-up sets its standing goals; sway's own goals lean elsewhere. Once sway has set one, the clock stands
+        // still until the test runs it, as the scheduler sway runs on waits without a timer.
         await WaitUntil(() => planner.Goal.Exists(g => !IsStandUpGoal(g.Target)), StandUpMaxWait);
         var tipsWhenSwayStarted = structure.GetPositionsOf(LinkName.Tip);
 
@@ -118,12 +123,10 @@ public class SwayBehaviorControllerTests
         Assert.True(goalClearedAtOnce);
         Assert.True(planner.Status.IsIdle);
         // The sway loop sees its cancelled token at the end of its 0.25 s renewal.
+        clock.RunFor(SwayGoals.RenewalInterval);
         await startTask.WaitAsync(MaxWait);
         Assert.True(planner.Goal.IsNone);
         Assert.False(cts.IsCancellationRequested);
-
-        // Ends the planner's loop.
-        await cts.CancelAsync();
     }
 
     [Fact]
@@ -141,7 +144,7 @@ public class SwayBehaviorControllerTests
             planner.Object,
             Mock.Of<MaydayDirectMotionCommander>(),
             CancellationToken.None,
-            TimeProvider.System,
+            new SimulatedClock(),
             new RecordingFatalErrorHandler());
 
         // When
@@ -159,27 +162,35 @@ public class SwayBehaviorControllerTests
         // Given
         using CancellationTokenSource cts = new();
         var structure = MaydayTestObjectMother.CreateEchoStructureWithDefaultMap();
-        var planner = MaydayTestObjectMother.CreatePlannerWithDefaultMap(structure, TimeProvider.System);
+        SimulatedClock clock = new();
+        var planner = new PlannerTickedByTheClock(
+            MaydayTestObjectMother.CreatePlannerWithDefaultMap(structure, clock), clock);
         var controller = new SwayBehaviorController(
             planner,
             new DefaultMaydayDirectMotionCommander(structure, planner),
             cts.Token,
-            TimeProvider.System,
+            clock,
             new RecordingFatalErrorHandler());
-        var startTask = Task.Run(controller.Start);
         // The stand-up sets the standing goal once its feet hover over their footprints.
-        await WaitUntil(() => planner.Goal.IsSome, StandUpMaxWait);
+        Task? stopTask = null;
+        var stopRequested = false;
+        clock.Ticked += () =>
+        {
+            // The stop itself waits on the clock, which ticks again meanwhile.
+            if (stopRequested || planner.Goal.IsNone)
+                return;
+            stopRequested = true;
+            stopTask = controller.StopAsync(CancellationToken.None);
+        };
 
         // When
-        await controller.StopAsync(CancellationToken.None).WaitAsync(StandUpMaxWait);
+        await Task.Run(controller.Start).WaitAsync(StandUpMaxWait);
 
         // Then
-        await startTask.WaitAsync(MaxWait);
+        Assert.NotNull(stopTask);
+        await stopTask.WaitAsync(MaxWait);
         Assert.True(planner.Goal.IsNone);
         Assert.True(planner.Status.IsIdle);
-
-        // Ends the planner's loop.
-        await cts.CancelAsync();
     }
 
     [Fact]
@@ -287,6 +298,22 @@ public class SwayBehaviorControllerTests
         await stopTask.WaitAsync(MaxWait);
         Assert.True(stopTask.IsCompletedSuccessfully);
         Assert.True(deadline.IsCancellationRequested);
+    }
+
+    // The planner, ticked by the simulated clock from when it is started, instead of by its own loop.
+    sealed class PlannerTickedByTheClock(TrackingMaydayMotionPlanner planner, SimulatedClock clock) : MaydayMotionPlanner
+    {
+        public void Start(CancellationToken ct) => clock.Ticked += planner.TickOnce;
+
+        public Option<Timed<Motion>> Goal
+        {
+            get => planner.Goal;
+            set => planner.Goal = value;
+        }
+
+        public Option<MotionPlan<Motion>> Plan => planner.Plan;
+
+        public MaydayPlannerStatus Status => planner.Status;
     }
 
     // A planner holding the body at the standing lean on feet grounded at their default footprints.

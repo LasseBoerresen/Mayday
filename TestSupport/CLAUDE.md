@@ -18,7 +18,7 @@ The conventions of every test project. Each gated test project's `CLAUDE.md` imp
 
 ## Time and determinism
 
-Use `TimeProvider` and `FakeTimeProvider` (`Microsoft.Extensions.TimeProvider.Testing`) to control time. Advance the fake clock instead of sleeping on the wall clock.
+Use `TimeProvider` and `FakeTimeProvider` (`Microsoft.Extensions.TimeProvider.Testing`) to control time. Advance the fake clock instead of sleeping on the wall clock. For code that blocks on its delays, such as a stand-up, use `SimulatedClock` (`MaydayTests`): waiting on it runs the simulation on instead of taking real time.
 
 ## Physical tests
 
