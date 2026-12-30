@@ -37,11 +37,14 @@ Test subject: `KeyboardBehaviorController`. File:
 one 0.1 s renewal at a time, waiting each time until the behavior has read the
 keys. The keys come from a `TestKeyboard` (`Base/TestKeyboard.cs`), a `Keyboard`
 whose keys the test presses; it also counts the reads that found none. What is
-shown goes to a `TestScreen` (`Base/TestScreen.cs`), which keeps the latest lines.
+shown goes to a `TestScreen` (`Base/TestScreen.cs`), which keeps the latest lines,
+and all lines and highlights shown before them.
 
 | Test | What it checks |
 |---|---|
 | `GivenSitting_WhenStartedAndWalkForwardPressedTwice_ThenStandsUpWalksForwardUntilSpaceIsPressed` | It stands up by itself; `W` twice then walks at 0.02 m/s past 0.05 m without a timeout, with 0.02 m/s shown as asked for and the slower speed Mayday walks at beside it; `Space` stops the body, still standing, and both speeds shown fall to 0. |
+| `GivenWalkingForward_WhenTimePasses_ThenTheForwardArrowBlinksOnceASecond` | While walking, the forward arrow is shown for five renewals and left out for five, over and over. |
+| `GivenStanding_WhenAKeyIsPressed_ThenItsNameBlinksTwiceOrForAsLongAsItIsHeld` (theory) | The key's name is filled for 0.2 s, plain for 0.2 s and filled again; repeated presses keep it going. |
 | `GivenStanding_WhenQuitIsPressedThenOtherKeys_ThenIgnoresThemSitsDownAndReturnsWithThePlannerIdle` | After `Escape`, `G` and `W` do nothing; the body sits, `Start` returns, the planner has no goal and is idle, and the robot's token stays uncancelled. |
 | `GivenWalking_WhenStopAsync_ThenStopsWithoutSittingAndSetsNoGoalAfter` | Stopped while walking, the planner turns idle without a goal or sitting, and a key pressed later sets none. |
 

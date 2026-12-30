@@ -45,6 +45,16 @@ public class KeyboardBehaviorController(
     const int RenewalsShown = 10;
     readonly Queue<Twist> _latestTwists = new();
 
+    // The arrows in use are shown for this many renewals, half a second, and then left out for as many.
+    const int RenewalsPerBlink = 5;
+    int _renewals;
+
+    // A pressed key's name is filled for this many renewals, plain for as many and filled again. A held key repeats its
+    // press, which keeps its name blinking.
+    const int RenewalsPerKeyBlink = 2;
+    const int RenewalsKeysBlink = 3 * RenewalsPerKeyBlink;
+    readonly Dictionary<ConsoleKey, (int First, int Last)> _presses = new();
+
     Motion _motion = Motion.StandingStill;
     bool _isQuitting;
     bool _hasSatDown;
@@ -98,6 +108,7 @@ public class KeyboardBehaviorController(
         if (_isQuitting)
             return;
 
+        _presses[key] = (IsBlinking(key) ? _presses[key].First : _renewals, _renewals);
         if (key == QuitKey)
         {
             _isQuitting = true;
@@ -108,6 +119,12 @@ public class KeyboardBehaviorController(
         KeyboardMotion.Press(key, _motion).IfSome(motion => _motion = motion);
     }
 
+    bool IsBlinking(ConsoleKey key) =>
+        _presses.TryGetValue(key, out var press) && _renewals - press.Last < RenewalsKeysBlink;
+
+    bool IsFilled(ConsoleKey key) =>
+        IsBlinking(key) && (_renewals - _presses[key].First) / RenewalsPerKeyBlink % 2 == 0;
+
     void ShowMotion()
     {
         var status = motionPlanner.Status;
@@ -117,8 +134,16 @@ public class KeyboardBehaviorController(
 
         var heading = _isQuitting
             ? "Sitting down, then quitting."
-            : "Each press changes the motion one step. Mayday keeps moving until told to stop.";
-        screen.Show(KeyboardPanel.Draw(heading, _motion, MeanOf(_latestTwists), status.AppliedLean));
+            : "Numbers: now / asked for. Mayday keeps moving until told to stop.";
+        var drawing = KeyboardPanel.Draw(
+            heading,
+            _motion,
+            MeanOf(_latestTwists),
+            status.AppliedLean,
+            showsArrowsInUse: _renewals / RenewalsPerBlink % 2 == 0,
+            filledKeys: _presses.Keys.Where(IsFilled));
+        screen.Show(drawing.Lines, drawing.Highlights);
+        _renewals++;
     }
 
     // Of what a planner's twist has: walking and turning.

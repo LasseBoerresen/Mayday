@@ -27,8 +27,10 @@ Provide terminal IO behind replaceable interfaces.
 - `Generic.Terminals.SystemKeyboard` (`SystemKeyboard.cs`): `Keyboard` backed by
   `Console.KeyAvailable` and `Console.ReadKey`.
 - `Generic.Terminals.Screen` (`Screen.cs`): interface with
-  `Show(IReadOnlyList<string> lines)`, which shows the lines in place of those
-  shown before.
+  `Show(lines, params highlights)`, which shows the lines in place of those
+  shown before, with the highlighted parts standing out.
+- `Generic.Terminals.Highlight` (`Highlight.cs`): a part of a line, by line, column
+  and length, and its `HighlightStyle`: `Colored` or `Filled`.
 - `Generic.Terminals.AnsiScreen` (`AnsiScreen.cs`): `Screen` at the top of a
   terminal, drawn with ANSI escape codes to a `TextWriter`.
   `AnsiScreen.OfConsole()` draws on the console.
@@ -55,7 +57,7 @@ Do not expose device-specific robotics operations here.
 - `SystemKeyboard.ReadKey` throws `InvalidOperationException` when the process
   has no console input or it is redirected. Ctrl+C is never read: it stays the
   console's cancel signal.
-- `AnsiScreen` writes only when the lines change, each time in one write, and
+- `AnsiScreen` writes only when the lines or highlights change, each time in one write, and
   lets only the part of the terminal below them scroll, so other console output
   does not push them away.
 

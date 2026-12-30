@@ -30,8 +30,8 @@ and the `FatalErrorHandler`. File: `PlannerGoalLoop.cs`.
 ### `KeyboardMotion`
 
 What each key press does to the motion Mayday is driven at. Static class. File:
-`KeyboardMotion.cs`; `KeyBinding.cs` holds the record of one key, its effect in
-at most 7 characters and the change it makes.
+`KeyboardMotion.cs`; `KeyBinding.cs` holds the record of one key and the change it
+makes.
 
 | Member | What it does |
 |---|---|
@@ -42,12 +42,13 @@ at most 7 characters and the change it makes.
 ### `KeyboardPanel`
 
 The picture a person drives by, as at most 29 lines of plain ASCII of at
-most 80 characters, so it fits a terminal of 80 by 30. Static class. File: `KeyboardPanel.cs`.
+most 80 characters, so it fits a terminal of 80 by 30; with 31 lines or more, other text scrolls by
+below it instead of moving it. Static class. File: `KeyboardPanel.cs`.
 
 | Member | What it does |
 |---|---|
-| `Draw(heading, wanted, twist, lean)` | The heading; the keys where they sit on a keyboard, each with its effect from `KeyboardMotion.Bindings`; and a table of the motion asked for beside the twist and lean given as Mayday's now. |
-| `Keys` | The keys drawn. A test checks that they are the bound ones. |
+| `Picture` | The picture without numbers: Mayday walking and its body over the feet, both from above, its height, tilt and stance from behind, and its nose from the side. Each way it can move has an arrow with its key at the tip. A test checks that the keys are the bound ones. |
+| `Draw(heading, wanted, twist, lean, showsArrowsInUse, filledKeys)` | A `Drawing`: its `Lines` and the `Highlights` in them, which are the arrows in use and the names of `filledKeys`. The lines are the picture with, beside each arrow in use, the speed or place given as Mayday's now and the one asked for, then the heading. Height and nose always have a number, a single one once Mayday is where it is asked to be; stance width shows only the one asked for. Without `showsArrowsInUse`, the arrows of the ways Mayday moves, leans or is asked to are left out, which makes them blink; the height's arrow counts while the body rises or sinks. |
 
 ### `SwayStep`
 

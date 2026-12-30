@@ -166,9 +166,11 @@ fatalErrorHandler)`. It moves the robot only through the planner's goal.
 [`PlannerGoalLoop`](./Internal/README.md#plannergoalloop) every 0.1 s: it reads
 every key pressed since ([`KeyboardMotion`](./Internal/README.md#keyboardmotion)
 says what each does), shows the motion, and sets it as the planner's goal, due
-at once. The [picture](./Internal/README.md#keyboardpanel) stays in place: the
-keyboard with what each key does, and the motion asked for beside the one Mayday
-makes, its speeds averaged over the last second, because the body slows and
+at once. The [picture](./Internal/README.md#keyboardpanel) stays in place: Mayday
+from above, from behind and from the side, with an arrow and its key for each way
+it can move. The arrows in use are green and blink once a second,
+the name of a pressed key blinks twice, and beside them is how Mayday moves now and how it is asked
+to, its speeds averaged over the last second, because the body slows and
 speeds up within each step. A speed that stays well below the one asked for
 means a leg is holding the body back. The first motion is `Motion.StandingStill`,
 so Mayday stands up from sitting, from legs in the air or from standing. After
