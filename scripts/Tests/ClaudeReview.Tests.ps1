@@ -1,5 +1,5 @@
 #Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '5.0.0' }
-# Tests for scripts/review-pr.ps1 (ADR 0010, ADR 0014, ADR 0015).
+# Tests for scripts/review-pr.ps1 (ADR 0010, ADR 0014, ADR 0015, ADR 0026).
 #
 # Each review test gets a copy of a scratch git repository with one commit and runs the script through a wrapper
 # script, in this session (ScriptTestSupport.ps1); one runs it in a child PowerShell, as the authoring session does.
@@ -188,6 +188,18 @@ Describe 'review-pr.ps1' {
             $prompt | Should -Match 'Major: a risk level lower than[^\r\n]*or no risk level'
             $prompt | Should -Match 'Major: a Critical PR that also carries changes unrelated'
             $prompt | Should -Match 'Minor: a risk level higher than[^\r\n]*top block over 5 lines'
+        }
+
+        It 'GivenOpenPullRequest_WhenRun_ThenPromptGradesAMissingOrWrongDesignDiagramAsMinor' {
+            # Given: a changed design is shown in before and after diagrams, and only a changed design is (ADR 0026)
+
+            # When: the review run in BeforeAll
+
+            # Then
+            $prompt = $script:Prompt
+            $prompt | Should -Match 'Minor: a diagram that CLAUDE\.md, Pull requests, requires is missing, or a diagram contradicts the code'
+            $prompt | Should -Match 'Do not ask for diagrams when the change needs none'
+            $prompt | Should -Match 'nor for a "before" of a new design'
         }
 
         It 'GivenOpenPullRequest_WhenRun_ThenPromptAsksForARiskLineAfterTheVerdictLine' {
