@@ -432,6 +432,38 @@ public class WalkingCoreTests
         Assert.IsType<SwingingLeg>(result.State.Legs[leg]);
     }
 
+    [Theory]
+    [InlineData(1.01, true)]
+    [InlineData(2, false)]
+    public void GivenAFootRisingAtItsFastest_WhenTheGoalSinksTheBody_ThenTheLeanWaitsIfAJointWouldTurnTooFast(
+        double shareOfTheSwingsTurn, bool heldExpected)
+    {
+        // Given: the leg opposite the next to lift in a swing in place, a quarter through; the joint speed limit just
+        // above, or well above, what it needs.
+        var foot = Footprints[MaydayLegId.RightBack];
+        var swing = SwingPath.Between(foot, foot, TimeSpan.FromSeconds(0.8), Parameters);
+        var sinceLift = TimeSpan.FromSeconds(0.15);
+        MaydayLegPosture PostureAt(TimeSpan t) => Reach.PostureFor(
+            MaydayLegId.RightBack,
+            InLegFrame(MaydayLegId.RightBack, swing.PositionAt(t), StandingLean),
+            MaydayLegPosture.Standing);
+        var state = StandingAt().WithLeg(
+            MaydayLegId.RightBack, new SwingingLeg(swing, sinceLift, PostureAt(sinceLift)));
+        var turn = PostureAt(sinceLift + Dt).TibiaAngle - PostureAt(sinceLift).TibiaAngle;
+        var limit = RotationalSpeed.FromRevolutionsPerSecond(
+            shareOfTheSwingsTurn * turn.Revolutions / Dt.TotalSeconds);
+
+        // When
+        // Only the joint speed is at stake, not the robot's balance.
+        var result = WalkingCore.Next(
+            state, GoalOf(Twist.Zero, Transform.FromXyz(new Xyz(0, 0, 0.07))), Dt,
+            GaitReach.WithStabilityMargin(Length.FromNanometers(1)), Regions, Reach, limit);
+
+        // Then
+        Assert.Equal(heldExpected, result.Status.LeanHeld);
+        Assert.Equal(heldExpected, result.State.AppliedLean == StandingLean);
+    }
+
     public record JointSpeedInput(TestId Id, double LimitRevolutionsPerSecond, string SwingExpected)
     {
         public override string ToString() => Id;

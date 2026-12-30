@@ -63,7 +63,8 @@ The lift rules:
   after seeding the factor is 0, so the first tick ramps toward rest.
 - **Lean.** With a goal, the lean takes one step along the straight path to
   the goal's lean that arrives when the goal does, limited by
-  `LeanShiftRate` and `LeanRotationRate`, unless `LeanLimiter.Next` holds it;
+  `LeanShiftRate` and `LeanRotationRate`, unless `LeanLimiter.Next` holds it, or
+  it would turn a swinging leg's joint past the joint speed limit this tick;
   without a goal it is held. A goal below `LowBodyHeight` is approached only
   down to that height, or to where the body already is, until every foot is
   grounded in its hard region at the goal's lean: a foot cannot step out from

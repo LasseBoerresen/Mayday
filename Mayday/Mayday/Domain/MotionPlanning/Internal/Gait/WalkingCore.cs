@@ -76,7 +76,8 @@ public static class WalkingCore
     /// <item><b>Body speed.</b> The factor the next tick ramps toward is set by the grounded foot with the least
     /// travel left to its hard region's edge for its drift (<see cref="BodySpeedLimit"/>).</item>
     /// <item><b>Lean.</b> One rate-limited step toward the goal's lean, held when it would take a foot out of reach or
-    /// leave the most urgent grounded leg no room to lift (<see cref="LeanLimiter"/>).</item>
+    /// leave the most urgent grounded leg no room to lift (<see cref="LeanLimiter"/>), or turn a swinging leg's joint
+    /// too fast.</item>
     /// </list>
     /// </remarks>
     public static WalkingTickResult Next(
@@ -130,19 +131,10 @@ public static class WalkingCore
         // Stage 7: how fast the feet left on the ground let the body move next tick.
         var limit = footprints.IsSome ? LimitBodySpeed(legs, commanded, lean, tick) : BodySpeedLimit.None;
 
-        // Stage 8: one step toward the goal's lean, unless it takes a foot out of reach or leaves no leg room to lift.
-        // A low goal is approached down to the low body height until every foot stands where it reaches there.
+        // Stage 8: one step toward the goal's lean, where the feet and joints allow it.
+        var nextToLift = steps.Bind(st => NextToLift(legs, remaining, st));
         var (appliedLean, leanHeld) = goal.Match(
-            g => LeanLimiter.Next(
-                lean,
-                LeanGoalFor(g.Lean, lean, legs, tick),
-                g.LeanArrivesIn,
-                dt,
-                legs,
-                steps.Bind(st => NextToLift(legs, remaining, st)),
-                regions,
-                parameters,
-                SampleInterval),
+            g => StepLean(g, lean, legs, nextToLift, dt, jointSpeedLimit, tick),
             () => (lean, false));
 
         var (targets, outside) = Emit(legs, appliedLean, tick);
@@ -272,6 +264,26 @@ public static class WalkingCore
                 GroundMotion.DriftSpeed(g.Leg.Position, commanded))),
             commanded,
             tick.Parameters);
+    }
+
+    // Stage 8: one step toward the goal's lean, unless it takes a foot out of reach, leaves no leg room to lift or turns
+    // a swinging leg's joint too fast. A low goal is approached down to the low body height until every foot stands
+    // where it reaches there.
+    static (Transform Lean, bool Held) StepLean(
+        WalkingGoal goal,
+        Transform applied,
+        Dictionary<MaydayLegId, LegState> legs,
+        Option<MaydayLegId> nextToLift,
+        TimeSpan dt,
+        RotationalSpeed jointSpeedLimit,
+        Tick tick)
+    {
+        var next = LeanLimiter.Next(
+            applied, LeanGoalFor(goal.Lean, applied, legs, tick), goal.LeanArrivesIn, dt, legs, nextToLift, tick.Regions,
+            tick.Parameters, SampleInterval);
+
+        // A swing is planned at a lean that stands still; the lean waits while moving it too would turn a joint too fast.
+        return next.Lean != applied && TurnsTooFast(legs, next.Lean, jointSpeedLimit, tick) ? (applied, true) : next;
     }
 
     // Stage 9: each tip in the thorax frame, and whether it lies outside its hard region. Keeps in legs the posture
@@ -462,6 +474,15 @@ public static class WalkingCore
         return hasEntered;
     }
 
+    // Whether a swinging leg would turn a joint faster than the limit to be where it is at this lean this tick.
+    static bool TurnsTooFast(
+        Dictionary<MaydayLegId, LegState> legs, Transform lean, RotationalSpeed jointSpeedLimit, Tick tick) =>
+        Swinging(legs).Any(l => LargestTurn(
+                l.Leg.LastCommandedPosture,
+                tick.Reach.PostureFor(
+                    l.LegId, LegFrame.ViewOf(l.LegId, lean)(l.Leg.Position), l.Leg.LastCommandedPosture))
+            > jointSpeedLimit * SampleInterval);
+
     // Whether no joint turns faster than the headroom between consecutive samples, looked up starting from the posture
     // last commanded to the leg.
     static bool TurnsWithinLimit(
@@ -472,9 +493,7 @@ public static class WalkingCore
         foreach (var sample in LegFrameSamples(legId, swing, sinceLift, lean))
         {
             var posture = tick.Reach.PostureFor(legId, sample, previous);
-            if (Turn(previous.CoxaAngle, posture.CoxaAngle) > largestTurn
-                || Turn(previous.FemurAngle, posture.FemurAngle) > largestTurn
-                || Turn(previous.TibiaAngle, posture.TibiaAngle) > largestTurn)
+            if (LargestTurn(previous, posture) > largestTurn)
                 return false;
 
             previous = posture;
@@ -482,6 +501,12 @@ public static class WalkingCore
 
         return true;
     }
+
+    // How far the joint that turns most turns between two postures.
+    static Angle LargestTurn(MaydayLegPosture from, MaydayLegPosture to) =>
+        UnitMath.Max(
+            Turn(from.CoxaAngle, to.CoxaAngle),
+            UnitMath.Max(Turn(from.FemurAngle, to.FemurAngle), Turn(from.TibiaAngle, to.TibiaAngle)));
 
     // How far a joint turns between two angles, the short way round.
     static Angle Turn(Angle from, Angle to)
