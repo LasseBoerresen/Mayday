@@ -17,6 +17,7 @@ internal sealed class SittingAndStanding(MaydayMotionPlanner planner, TimeProvid
     static readonly TimeSpan LongestMove = TimeSpan.FromSeconds(40);
 
     static readonly Length LeanReached = Length.FromMeters(0.001);
+    static readonly Length StanceWidthReached = Length.FromMeters(0.001);
 
     /// <summary>
     /// Blocks until the body stands at <see cref="Motion.StandingStill"/> with every foot on its footprint. The goal
@@ -24,6 +25,13 @@ internal sealed class SittingAndStanding(MaydayMotionPlanner planner, TimeProvid
     /// </summary>
     /// <exception cref="TimeoutException">It does not get there within 40 s.</exception>
     internal void StandUp() => MoveTo(Motion.StandingStill);
+
+    /// <summary>
+    /// Blocks until the body stands at <see cref="Motion.StandingStill"/> with every foot on its footprint at
+    /// <paramref name="stanceRadius"/>, stepping in place to get there. The goal stays set.
+    /// </summary>
+    /// <exception cref="TimeoutException">It does not get there within 40 s.</exception>
+    internal void StepTo(Length stanceRadius) => MoveTo(Motion.StandingStill with { StanceRadius = stanceRadius });
 
     /// <summary>
     /// Blocks until the body sits at <see cref="Motion.Sitting"/>, then clears the goal and blocks until the planner is
@@ -56,15 +64,23 @@ internal sealed class SittingAndStanding(MaydayMotionPlanner planner, TimeProvid
     void MoveTo(Motion motion)
     {
         planner.Goal = timeProvider.ScheduleIn(motion, TimeSpan.Zero);
-        WaitUntil(status => IsAt(motion, status), $"reach {motion.Lean.Xyz.Z.Meters:F2} m on its footprints");
+        WaitUntil(status => IsAt(motion, status),
+            $"reach {motion.Lean.Xyz.Z.Meters:F2} m on its footprints at {StanceWidthAt(motion).Meters:F3} m");
     }
 
     static bool IsAt(Motion motion, MaydayPlannerStatus status) =>
         status.AppliedLean.Exists(lean => (lean.Xyz - motion.Lean.Xyz).Length <= LeanReached)
-        && status.AppliedStanceWidth.Exists(width => status.Legs.Exists(legs => MaydayLegId.AllLegIds.All(l =>
+        && status.AppliedStanceWidth.Exists(width => (width - StanceWidthAt(motion)).Abs() <= StanceWidthReached
+            && status.Legs.Exists(legs => MaydayLegId.AllLegIds.All(l =>
             legs[l].Phase == MaydayPlannerStatus.Phase.Grounded
             && (legs[l].GroundPosition - Stance.GetFootprintInGroundFrameFor(l, width)).Length
                 <= WalkingParameters.Default.SettleTolerance)));
+
+    // The planner widens the stance of a low body.
+    static Length StanceWidthAt(Motion motion) =>
+        motion.Lean.Xyz.Z < WalkingParameters.Default.LowBodyHeight
+            ? UnitMath.Max(motion.StanceRadius, WalkingParameters.Default.LowStanceWidth)
+            : motion.StanceRadius;
 
     void WaitUntil(Func<MaydayPlannerStatus, bool> condition, string outcome)
     {

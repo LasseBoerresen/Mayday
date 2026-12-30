@@ -175,6 +175,18 @@ Stands Mayday up and sits it down three times by the planner's goal. File:
 | `GivenSittingEchoRobotWithAStartedPlanner_WhenStandingUpAndSittingDownThreeTimes_ThenItGetsThereEachTimeAndTurnsIdle` | The echo twin, with the planner running its own loop beside the thread that sets the goals, on an [`AcceleratedClock`](Base/README.md) five times as fast as the real one, so the class runs in `WallClockCollection`, without parallel tests. |
 | `GivenSittingRobot_WhenStandingUpAndSittingDownThreeTimes_ThenNoFootDragsAndNoServoFails` (`[ManualRobotFact]`) | The human confirms after each move that no foot dragged under load, and at the end that no servo failed. |
 
+### `StandStepSitTests`
+
+Stands Mayday up from sitting by the planner's goal, steps its feet out to 1.2
+times the default stance width and back in place, and sits it down: the one
+automatic test that the real robot stands and steps. File:
+`StandStepSitTests.cs`.
+
+| Test | What it checks |
+|---|---|
+| `GivenSittingRobot_WhenStandingUpSteppingOutAndInAndSittingDown_ThenEveryJointFollowsAndNoServoFails` (`[PhysicalRobotFact]`) | At rest, 1 s after each of the four moves, every measured joint angle is within 0.015 rev of its commanded one and no servo reports a hardware error. Prints the three largest differences. It does not see a foot slip or the body tip over. Needs about 0.5 m of clear floor around Mayday. |
+| `GivenSittingEchoRobot_WhenStandingUpSteppingOutAndInAndSittingDown_ThenEveryTipIsWhereItsStepPutsIt` | The echo twin, on a [`SimulatedClock`](Base/README.md): after each move the tips' mean height below the body and distance from its centre are those of the move, within 0.01 m. |
+
 ### `DefaultMaydayDirectMotionCommanderTests`
 
 Checks that the default commander passes direct posture and tip commands to
@@ -259,7 +271,8 @@ Helper: [Base](./Base/README.md).
   changes both.
 - The manual tests skip unless both `MAYDAY_ROBOT_IS_CLEAR_TO_MOVE` and
   `MAYDAY_HUMAN_IS_PRESENT` are `True` (`TestConfiguration`). They are not
-  `[PhysicalRobotFact]`, so the pre-push gate never runs them unattended.
+  `[PhysicalRobotFact]`, so the pre-push gate never runs them unattended. It
+  does run `StandStepSitTests`.
 - In a `finally`, even after a failed assertion or a missing answer, a manual
   test first sits down by the goal `Motion.Sitting` while the planner still ticks,
   then cancels tracking, waits 1 s for the loop to stop and cancels the joints'
