@@ -315,13 +315,10 @@ Avoid constructing concrete actuator hardware inside controllers; `Mayday.Robots
   [Integration/Domain/MotionPlanning](../../MaydayTests/Integration/Domain/MotionPlanning/README.md).
   `SwayStep`, the sway's goal step, has unit tests in
   [Unit/Behaviors/Internal](../../MaydayTests/Unit/Behaviors/Internal/README.md).
-- `MaydayTests.Integration.MaydayRobotTests` starts the terminal, baby-legs
-  and sway robots on a background task, awaits `StopAsync(2 s)` after 0.5 s
-  and returns without waiting for `Start()`. The robot stops being driven when
-  `StopAsync` cancels the token, but the terminal and baby-legs `Start()` keep
-  running on their thread until the wake-up's sleeps end. Their only check is
-  that nothing throws on the test thread. These tests are `PhysicalRobotFact`
-  and move the robot: run them only after the operator confirms the robot, port
+- `MaydayTests.Integration.MaydayRobotTests` starts the sway robot on a
+  background task, awaits `StopAsync(2 s)` after 0.5 s and then `Start()`, so
+  an error in it fails the test. This test is a `PhysicalRobotFact` and moves
+  the robot: run it only after the operator confirms the robot, port
   and operating conditions. Its echo test stops a hand-built sway robot once
   it sways after standing up.
 

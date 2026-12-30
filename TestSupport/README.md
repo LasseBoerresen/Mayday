@@ -32,8 +32,9 @@ File: `PhysicalRobotFactAttribute.cs`.
 | Constructor | Sets `Skip` to `TestConfiguration.MaydayRobotIsNotClearToMoveReason` unless `TestConfiguration.IsRobotClearToMove()` is true. |
 | Trait | `Tier=Physical`, reported by `PhysicalRobotTraitDiscoverer`. |
 
-Used by `DynamixelTests.Integration.NativeSerialPortCommunicationBusTests` and
-`MaydayTests.Integration.MaydayRobotTests`.
+Used by `DynamixelTests.Integration.NativeSerialPortCommunicationBusTests` and, in
+`MaydayTests.Integration`, `MaydayRobotTests`, `MaydayLegTests` and
+`Domain.MotionPlanning.StandStepSitTests`.
 
 ### `PhysicalRobotTheoryAttribute`
 
@@ -46,8 +47,7 @@ File: `PhysicalRobotTheoryAttribute.cs`.
 | Constructor | Sets `Skip` to `MaydayRobotIsNotClearToMoveReason` unless `IsRobotClearToMove()` is true. |
 | Trait | `Tier=Physical`, through `PhysicalRobotTraitDiscoverer`. |
 
-Used by `MaydayTests.Integration.RotationDirectionOnRobotTests` and
-`MaydayTests.Integration.MaydayLegTests`.
+Used by `MaydayTests.Integration.RotationDirectionOnRobotTests`.
 
 ### `PhysicalRobotTraitDiscoverer`
 
@@ -218,8 +218,8 @@ File: `TestTerminal.cs`.
 | `ReadLine()` | Returns null when the queue is empty, without waiting. Otherwise dequeues the next line, echoes it with `Console.WriteLine` and returns it. |
 | `InputLine(line)` | Adds `line` to the end of the queue. |
 
-Used by `MaydayTests.Integration.MaydayRobotTests` and Ellie's
-`EndToEnd/EllieTests.cs`.
+Used by the terminal behaviors' tests of `RobotDomainTests`, `MaydayTests` and
+`EllieMainTests`, and by Ellie's `EndToEnd/EllieTests.cs`.
 
 ### `TestObjectFactory`
 

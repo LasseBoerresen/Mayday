@@ -69,8 +69,8 @@ holds it (see Invariants), so it does not give a second robot.
 
 | Method | Direct motion commander | Planner | Behavior controller | Called by |
 |---|---|---|---|---|
-| `CreateWithTerminalPostureBehaviorController(Terminal, TimeProvider)` | `DefaultMaydayDirectMotionCommander` | `TrackingMaydayMotionPlanner`, never started | `TerminalPostureBehaviorController`, reading commands from the `Terminal` and printing tip positions from the structure | Tests only |
-| `CreateWithBabyLegsBehaviorController(TimeProvider)` | `StepByStepLearningMaydayDirectMotionCommander` with `InverseLegKinematicsNeuralNetwortTensorflowNetImpl` | `TrackingMaydayMotionPlanner`, never started | `BabyLegsBehaviorController` | `Main` (`Train`), tests |
+| `CreateWithTerminalPostureBehaviorController(Terminal, TimeProvider)` | `DefaultMaydayDirectMotionCommander` | `TrackingMaydayMotionPlanner`, never started | `TerminalPostureBehaviorController`, reading commands from the `Terminal` and printing tip positions from the structure | None |
+| `CreateWithBabyLegsBehaviorController(TimeProvider)` | `StepByStepLearningMaydayDirectMotionCommander` with `InverseLegKinematicsNeuralNetwortTensorflowNetImpl` | `TrackingMaydayMotionPlanner`, never started | `BabyLegsBehaviorController` | `Main` (`Train`) |
 | `CreateWithSwayBehavior(TimeProvider)` | None | `TrackingMaydayMotionPlanner` | `SwayBehaviorController` | `Program.cs` (`Run`), tests |
 
 The behaviors are described in [Mayday.Behaviors](../Behaviors/README.md).
@@ -191,11 +191,11 @@ Treat factory methods returning `Eff<MaydayRobot>` as potentially hardware-affec
   it checks only that creating the effect does not throw. It opens the FTDI
   adapter when that is plugged in (see Side Effects).
 - `MaydayTests.Integration.MaydayRobotTests`, despite its namespace, tests
-  `MaydayRobotFactory` and `MaydayRobot`: it starts the terminal, baby-legs
-  and sway robots on a background task, awaits `StopAsync(2 s)` after 0.5 s
-  and returns without waiting for `Start()`, which ends later. Those tests are
-  `PhysicalRobotFact` and move the robot: run them only after the operator
-  confirms the robot, port and operating conditions. Its hardware-free test
+  `MaydayRobotFactory` and `MaydayRobot`: it starts the sway robot on
+  a background task, awaits `StopAsync(2 s)` after 0.5 s and then `Start()`.
+  That test is a `PhysicalRobotFact` and moves the robot: run it only after the
+  operator confirms the robot, port and operating conditions. No test builds
+  the terminal and baby-legs robots. Its hardware-free test
   stops a hand-built sway robot on an echo structure.
 - `MaydayTests.Unit.Robots.Base.MaydayRobotTests` checks the stop order and
   `StopNow` with a mocked behavior:

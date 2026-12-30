@@ -59,12 +59,13 @@ planner's loop and the test at once. File: `RecordingMaydayStructure.cs`.
 ### `SittingAndStanding`
 
 Stands a robot up and sits it down through its planner's goal, echo or real,
-and waits until it is there. Used by the manual tests. File:
+and waits until it is there. Used by the manual tests and `StandStepSitTests`. File:
 `SittingAndStanding.cs`.
 
 | Member | What it does |
 |---|---|
 | `StandUp()` | Sets `Motion.StandingStill` and blocks until the body is there on its footprints. Throws `TimeoutException`, with the planner's status, after 40 s. |
+| `StepTo(stanceRadius)` | The same to `Motion.StandingStill` at that stance width, stepping in place. |
 | `SitDown()` | The same to `Motion.Sitting`, then clears the goal and blocks until the planner is idle. |
 | `TrySitDown()` | `SitDown`, writing a timeout to the console instead of throwing it. |
 
