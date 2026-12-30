@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Amends the reviewer's tool boundary in [ADR 0010](0010-local-claude-review-of-every-pull-request.md); the rest of ADR 0010 stands.
+Accepted. Amends the reviewer's tool boundary in [ADR 0010](0010-local-claude-review-of-every-pull-request.md); the rest of ADR 0010 stands. The four tools named below are replaced by two in [ADR 0027](0027-pr-reviewer-reads-linear-through-two-generic-tools.md), after the connector renamed its tools.
 
 ## Context
 

@@ -149,6 +149,16 @@ Describe 'review-pr.ps1' {
             $prompt | Should -Match 'look (it|them) up'
         }
 
+        It 'GivenOpenPullRequest_WhenRun_ThenPromptLimitsLinearReadsToTheIssuesAndProjectsInvolved' {
+            # Given: the Linear tools can read any entity, such as the owner's notifications, and the review is posted
+            # as a comment (ADR 0027)
+
+            # When: the review run in BeforeAll
+
+            # Then
+            $script:Prompt | Should -Match 'In Linear, read only issues and projects that the pull request or your review mentions'
+        }
+
         It 'GivenOpenPullRequest_WhenRun_ThenPromptAsksForMajorOrMinorFindingsUnderAVerdictLine' {
             # Given: the authoring session fixes Major findings and stops at a review without any
             # (docs/designs/may-84-review-loop.md)
@@ -364,10 +374,9 @@ Describe 'claude review wiring' {
         # grant its write tools too
         $linear = @([regex]::Matches($review.DefaultValue.Extent.Text, 'mcp__claude_ai_Linear[\w*]*') | ForEach-Object { $_.Value })
 
-        # Then: exactly these four read tools
+        # Then: exactly these two read tools
         ($linear | Sort-Object) | Should -Be @(
-            'mcp__claude_ai_Linear__get_issue', 'mcp__claude_ai_Linear__get_project',
-            'mcp__claude_ai_Linear__list_issues', 'mcp__claude_ai_Linear__list_projects')
+            'mcp__claude_ai_Linear__RetrieveEntities', 'mcp__claude_ai_Linear__SearchEntities')
     }
 
     It 'GivenWorkflows_WhenListed_ThenNoneReviewsPullRequestsOnGitHub' {

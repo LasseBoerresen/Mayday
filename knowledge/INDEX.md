@@ -30,6 +30,7 @@ Start here before significant work. Read [CLAUDE.md](../CLAUDE.md), the affected
 - [ADR 0024: The turn-end gate skips script tests that a change cannot affect](../docs/adr/0024-turn-end-gate-skips-unaffected-script-tests.md) (amends ADR 0006)
 - [ADR 0025: Sitting and standing are body heights of the walking planner](../docs/adr/0025-sitting-and-standing-are-body-heights.md) (amends ADR 0022)
 - [ADR 0026: PR descriptions show a changed design in before and after diagrams](../docs/adr/0026-pr-descriptions-show-a-changed-design-in-diagrams.md) (amends ADR 0015)
+- [ADR 0027: The PR reviewer reads Linear through two generic tools](../docs/adr/0027-pr-reviewer-reads-linear-through-two-generic-tools.md) (amends ADR 0012)
 
 ## Architectural Constraints
 
