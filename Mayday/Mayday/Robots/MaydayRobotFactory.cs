@@ -7,6 +7,7 @@ using Mayday.DataAccess;
 using Mayday.Domain;
 using Mayday.Domain.MotionPlanning;
 using RobotDomain.Behavior;
+using RobotDomain.Structures;
 using Mayday.Robots.Base;
 
 namespace Mayday.Robots;
@@ -61,6 +62,36 @@ public class MaydayRobotFactory(
                 CreatePlanner(structure, timeProvider), cts.Token, timeProvider, fatalErrorHandler))
             .Map(behaviorController => new MaydayRobot(behaviorController, cts));
     }
+
+    /// <summary>
+    /// A Mayday driven live by a person with <paramref name="keyboard"/>, shown the keys and the motion on
+    /// <paramref name="screen"/>.
+    /// </summary>
+    public Eff<MaydayRobot> CreateWithKeyboardBehavior(Keyboard keyboard, Screen screen, TimeProvider timeProvider)
+    {
+        CancellationTokenSource cts = new();
+        var jointFactoryEff = DynamixelJointFactory.Create(JointLimits.Defaults.SpeedMax, cts, timeProvider, fatalErrorHandler);
+
+        return CreateWithKeyboardBehavior(jointFactoryEff, cts, keyboard, screen, timeProvider);
+    }
+
+    /// <summary>
+    /// The same robot on the joints of <paramref name="jointFactoryEff"/>, such as echo joints.
+    /// </summary>
+    /// <param name="cts">The robot's token source, which the joints share; the robot cancels it when it stops.</param>
+    public Eff<MaydayRobot> CreateWithKeyboardBehavior<TJointFactory>(
+        Eff<TJointFactory> jointFactoryEff,
+        CancellationTokenSource cts,
+        Keyboard keyboard,
+        Screen screen,
+        TimeProvider timeProvider)
+        where TJointFactory : JointFactory =>
+        jointFactoryEff
+            .Map(jointFactory => new MaydayLegFactory(jointFactory, LegPostureByPositionMap))
+            .Map(legFactory => new MaydayStructureFactory(legFactory).CreateDefault())
+            .Map(structure => new KeyboardBehaviorController(
+                CreatePlanner(structure, timeProvider), keyboard, screen, cts.Token, timeProvider, fatalErrorHandler))
+            .Map(behaviorController => new MaydayRobot(behaviorController, cts));
 
     // Every robot has a planner, which its direct motion commander checks is idle, and every planner walks with the
     // same parameters and limits. A planner that is never started builds no leg regions.

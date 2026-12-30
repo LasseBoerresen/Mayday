@@ -2,12 +2,13 @@
 
 ## Overview
 
-Provide terminal IO behind a replaceable interface, so consumers can substitute
-a test terminal for console input/output.
+Provide terminal IO, whole lines, single key presses and lines that stay in
+place, behind replaceable
+interfaces, so consumers can substitute test doubles for the console.
 
 ## Responsibility
 
-Provide terminal IO behind a replaceable interface.
+Provide terminal IO behind replaceable interfaces.
 
 ## Interface
 
@@ -18,6 +19,19 @@ Provide terminal IO behind a replaceable interface.
 - Known other implementation: `TestSupport.TestTerminal`
   ([TestSupport/TestTerminal.cs](../../TestSupport/TestTerminal.cs)), a
   test double fed from a `Queue<string>` of input lines.
+
+- `Generic.Terminals.Keyboard` (`Keyboard.cs`): interface with
+  `Option<ConsoleKey> ReadKey()`, the oldest key press not read yet, or none
+  without waiting. A held key gives a press per repeat; its release is not
+  reported, as a console does not say.
+- `Generic.Terminals.SystemKeyboard` (`SystemKeyboard.cs`): `Keyboard` backed by
+  `Console.KeyAvailable` and `Console.ReadKey`.
+- `Generic.Terminals.Screen` (`Screen.cs`): interface with
+  `Show(IReadOnlyList<string> lines)`, which shows the lines in place of those
+  shown before.
+- `Generic.Terminals.AnsiScreen` (`AnsiScreen.cs`): `Screen` at the top of a
+  terminal, drawn with ANSI escape codes to a `TextWriter`.
+  `AnsiScreen.OfConsole()` draws on the console.
 
 ## Key Concepts
 
@@ -38,11 +52,22 @@ Do not expose device-specific robotics operations here.
 - `Write` and `WriteLine` accept null values (`string? value`).
 - `SystemTerminal` holds no state; every call goes straight to `Console`.
 
+- `SystemKeyboard.ReadKey` throws `InvalidOperationException` when the process
+  has no console input or it is redirected. Ctrl+C is never read: it stays the
+  console's cancel signal.
+- `AnsiScreen` writes only when the lines change, each time in one write, and
+  lets only the part of the terminal below them scroll, so other console output
+  does not push them away.
+
 ## Side Effects
 
 - `SystemTerminal.Write` / `WriteLine` write to the process's standard output.
 - `SystemTerminal.ReadLine` reads standard input and blocks until a line or
   end of input arrives.
+- `SystemKeyboard.ReadKey` takes the key press from the console without showing it.
+- `AnsiScreen.Show` clears the terminal the first time. `OfConsole` makes a
+  Windows console follow escape codes, and lets the whole console scroll again
+  when the process exits.
 - `Terminal` itself has no side effects; they depend on the implementation.
 
 ## Architectural Constraints
@@ -56,7 +81,8 @@ Do not assume console IO is available in headless tests.
 ## Verification
 
 - Build: `dotnet build Generic\Generic.csproj`
-- No tests target this namespace directly; `TestTerminal` (in `TestSupport`)
+- `SystemKeyboard` and `AnsiScreen` have unit tests in
+  [GenericTests](../../GenericTests/Unit/Terminals/README.md). `TestTerminal` (in `TestSupport`)
   exercises the `Terminal` contract in the Mayday and Ellie tests, run by
   `scripts\gate.ps1`.
 

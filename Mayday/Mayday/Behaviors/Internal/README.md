@@ -10,6 +10,46 @@ without a planner, a scheduler or the robot.
 
 ## Interface
 
+### `PlannerGoalLoop`
+
+The loop of a behavior that moves the robot only by the planner's goal. The
+behavior decides the goal; only this loop sets it on the planner. Sealed
+class, constructed with the planner, the robot's token, the clock and the
+`FatalErrorHandler`. File: `PlannerGoalLoop.cs`.
+
+| Member | What it does |
+|---|---|
+| `Run(nextGoal, interval)` | Starts the planner, then blocks while it sets the planner's goal to what `nextGoal` returns, none included, every `interval` on a `PeriodicScheduler`, until `End`, a stop or the robot's token ends the loop. |
+| `End()` | Ends the loop after the current call, whose goal is still set and stays. |
+| `StopAsync(deadline)` | Clears the planner's goal, under the lock held while each next goal is asked for and set, so no goal is set after it; ends the loop with the loop's own token; and polls the planner's status every 50 ms until it is idle or `deadline` is cancelled, without failing. |
+
+### `PlannerStatusExtensions`
+
+`HasReachedHeightOf(motion)`: whether the planner's applied lean is within
+0.001 m of the motion's height. File: `PlannerStatusExtensions.cs`.
+
+### `KeyboardMotion`
+
+What each key press does to the motion Mayday is driven at. Static class. File:
+`KeyboardMotion.cs`; `KeyBinding.cs` holds the record of one key, its effect in
+at most 7 characters and the change it makes.
+
+| Member | What it does |
+|---|---|
+| `Bindings` | Every key that changes the motion. |
+| `Press(key, motion)` | The motion after the press; none for an unbound key. Speeds are kept within `WalkingParameters.Default`, the stance width within its range, and the lean within 98% of `ReachBudget.Measured`, so rounding never takes a goal over the budget. A body below `LowBodyHeight` gets no twist, as the planner would not walk it. |
+| `SpeedStep`, `TurnStep`, `HeightStep`, `ShiftStep`, `TiltStep`, `StanceStep` | What one press changes: 0.01 m/s, 0.01 rev/s, 0.01 m, 0.004 m, 0.005 rev, 0.01 m. |
+
+### `KeyboardPanel`
+
+The picture a person drives by, as at most 29 lines of plain ASCII of at
+most 80 characters, so it fits a terminal of 80 by 30. Static class. File: `KeyboardPanel.cs`.
+
+| Member | What it does |
+|---|---|
+| `Draw(heading, wanted, twist, lean)` | The heading; the keys where they sit on a keyboard, each with its effect from `KeyboardMotion.Bindings`; and a table of the motion asked for beside the twist and lean given as Mayday's now. |
+| `Keys` | The keys drawn. A test checks that they are the bound ones. |
+
 ### `SwayStep`
 
 How the sway picks each part of its goal. Static class. File: `SwayStep.cs`.
@@ -57,10 +97,14 @@ target is drawn from and the reach budget its leans are drawn within. File:
 
 ## Side Effects
 
-- None. The random draws advance the given generator; `SwayGoals.Next`
-  replaces its current target when it draws a new one.
+- `PlannerGoalLoop.Run` starts the planner and keeps the calling thread busy
+  (`PeriodicScheduler`); it and `StopAsync` set the planner's goal.
+- The random draws advance the given generator; `SwayGoals.Next` replaces its
+  current target when it draws a new one.
 
 ## Verification
 
+- `PlannerGoalLoop` is tested through the controllers that use it, in
+  [Integration/Behaviors](../../../MaydayTests/Integration/Behaviors/README.md).
 - Unit tests: [Unit/Behaviors/Internal](../../../MaydayTests/Unit/Behaviors/Internal/README.md),
   `dotnet test Mayday\MaydayTests\MaydayTests.csproj --filter "FullyQualifiedName~MaydayTests.Unit.Behaviors"`.

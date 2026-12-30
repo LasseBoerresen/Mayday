@@ -12,6 +12,12 @@
       "environmentVariables": {
         "mayday_startup_mode" : "Train"
       }
+    },
+    "Keyboard": {
+      "commandName": "Project",
+      "environmentVariables": {
+        "mayday_startup_mode" : "Keyboard"
+      }
     }
   }
 }
