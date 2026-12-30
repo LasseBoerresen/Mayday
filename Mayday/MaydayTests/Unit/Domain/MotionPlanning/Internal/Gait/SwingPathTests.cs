@@ -96,14 +96,14 @@ public class SwingPathTests
         public override string ToString() => Id;
     }
 
-    // Default parameters: ratio 2.5, settle speed 10 cm/s, 0.3 s to 0.8 s.
+    // Default parameters: ratio 5, settle speed 20 cm/s, 0.3 s to 0.8 s.
     public static TheoryData<DurationInput> DataFor_GivenDistanceAndDrift_WhenNominalDuration_ThenIsDistanceOverSwingSpeedClamped() =>
     [
-        new(Id: "no drift: the settle speed", DistanceCm: 6, DriftSpeedCmPerS: 0, DurationExpectedSeconds: 0.6),
-        new(Id: "slow drift: the settle speed", DistanceCm: 6, DriftSpeedCmPerS: 2, DurationExpectedSeconds: 0.6),
-        new(Id: "fast drift: 2.5 times the drift", DistanceCm: 8, DriftSpeedCmPerS: 8, DurationExpectedSeconds: 0.4),
+        new(Id: "no drift: the settle speed", DistanceCm: 12, DriftSpeedCmPerS: 0, DurationExpectedSeconds: 0.6),
+        new(Id: "slow drift: the settle speed", DistanceCm: 12, DriftSpeedCmPerS: 2, DurationExpectedSeconds: 0.6),
+        new(Id: "fast drift: 5 times the drift", DistanceCm: 16, DriftSpeedCmPerS: 8, DurationExpectedSeconds: 0.4),
         new(Id: "short: clamped to 0.3 s", DistanceCm: 1, DriftSpeedCmPerS: 0, DurationExpectedSeconds: 0.3),
-        new(Id: "long: clamped to 0.8 s", DistanceCm: 10, DriftSpeedCmPerS: 0, DurationExpectedSeconds: 0.8),
+        new(Id: "long: clamped to 0.8 s", DistanceCm: 20, DriftSpeedCmPerS: 0, DurationExpectedSeconds: 0.8),
     ];
 
     [Theory]

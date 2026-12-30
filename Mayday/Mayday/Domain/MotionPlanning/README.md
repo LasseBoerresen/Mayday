@@ -135,8 +135,8 @@ File: `WalkingParameters.cs`.
 | `MinimumStep` | 2 cm | Shortest step while drifting. |
 | `MaxStepLength` | 8 cm | Cap on the longest step. |
 | `SettleTolerance` | 1 cm | How far from its landing point a foot may stay. |
-| `SwingToDriftRatio` | 2.5 | Swing speed over drift speed. |
-| `SettleSpeed` | 10 cm/s | Floor of the swing speed. |
+| `SwingToDriftRatio` | 5 | Swing speed over drift speed. |
+| `SettleSpeed` | 0.2 m/s | Floor of the swing speed. |
 | `MinSwingDuration`, `MaxSwingDuration` | 0.3 s, 0.8 s | Range of the nominal swing duration; the longest swing. |
 | `MaxLegsInAir` | 2 | Legs swinging at once. |
 | `StabilityMargin` | 3 cm | How far inside the support area the centre of mass stays when a leg lifts. |
