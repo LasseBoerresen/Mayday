@@ -38,7 +38,8 @@ namespace Mayday.Domain.MotionPlanning;
 /// <param name="CommandedStanceWidth">The goal's stance width; none without a goal.</param>
 /// <param name="AppliedStanceWidth">
 /// The stance width the feet step to: the goal's, clamped to <see cref="WalkingParameters.StanceWidthRange"/>, or
-/// <see cref="WalkingParameters.LowStanceWidth"/> if that is wider while the body is low or going there; none without a goal, and before the first tick with one.
+/// <see cref="WalkingParameters.LowStanceWidth"/> if that is wider while the body is low or going there, or walks below
+/// <see cref="WalkingParameters.LowWalkingHeight"/>; none without a goal, and before the first tick with one.
 /// </param>
 /// <param name="WidthClamped">
 /// The goal's stance width lay outside <see cref="WalkingParameters.StanceWidthRange"/>, so the feet step to the

@@ -28,6 +28,9 @@ public sealed record WalkingParameters
         // around standing stay above 0.104 m, so walking and swaying never count as low.
         lowBodyHeight: Length.FromMeters(0.09),
         lowStanceWidth: Length.FromMeters(0.25),
+        // Walking at the default 0.215 m stance on echo, some direction gets stuck at a body height of 0.1 m or less, a
+        // foot having drifted to where no swing out of it stays in its hard region; at 0.102 m and up none does.
+        lowWalkingHeight: Length.FromMeters(0.105),
         liftHeight: Length.FromCentimeters(3),
         vHalf: Speed.FromCentimetersPerSecond(3),
         minimumStep: Length.FromCentimeters(2),
@@ -60,7 +63,8 @@ public sealed record WalkingParameters
     /// <summary>Checks every value and builds the parameters.</summary>
     /// <exception cref="ArgumentOutOfRangeException">
     /// A <paramref name="stanceWidthRange"/> whose least width is zero or less or above its greatest, or without
-    /// <paramref name="lowStanceWidth"/> in it; a length, speed, acceleration, rate or duration of zero or less; <paramref name="liftHeight"/> below 3 cm;
+    /// <paramref name="lowStanceWidth"/> in it; a <paramref name="lowWalkingHeight"/> below
+    /// <paramref name="lowBodyHeight"/>; a length, speed, acceleration, rate or duration of zero or less; <paramref name="liftHeight"/> below 3 cm;
     /// <paramref name="maxLegsInAir"/> outside 1 to 3; <paramref name="jointSpeedHeadroom"/> of 0% or less, or above
     /// 100%; <paramref name="minSwingDuration"/> above <paramref name="maxSwingDuration"/>; or
     /// <paramref name="swingToDriftRatio"/> of at most 6 / <paramref name="maxLegsInAir"/> − 1.
@@ -69,6 +73,7 @@ public sealed record WalkingParameters
         (Length Min, Length Max) stanceWidthRange,
         Length lowBodyHeight,
         Length lowStanceWidth,
+        Length lowWalkingHeight,
         Length liftHeight,
         Speed vHalf,
         Length minimumStep,
@@ -115,6 +120,9 @@ public sealed record WalkingParameters
         if (lowStanceWidth < stanceWidthRange.Min || lowStanceWidth > stanceWidthRange.Max)
             throw new ArgumentOutOfRangeException(
                 nameof(lowStanceWidth), lowStanceWidth, $"Must lie in {nameof(stanceWidthRange)}.");
+        if (lowWalkingHeight < lowBodyHeight)
+            throw new ArgumentOutOfRangeException(
+                nameof(lowWalkingHeight), lowWalkingHeight, $"Must not be below {nameof(lowBodyHeight)}.");
         if (liftHeight < LowestLiftHeight)
             throw new ArgumentOutOfRangeException(
                 nameof(liftHeight), liftHeight, $"Must be at least {LowestLiftHeight.Centimeters} cm.");
@@ -140,6 +148,7 @@ public sealed record WalkingParameters
         StanceWidthRange = stanceWidthRange;
         LowBodyHeight = lowBodyHeight;
         LowStanceWidth = lowStanceWidth;
+        LowWalkingHeight = lowWalkingHeight;
         LiftHeight = liftHeight;
         VHalf = vHalf;
         MinimumStep = minimumStep;
@@ -177,9 +186,15 @@ public sealed record WalkingParameters
 
     /// <summary>
     /// The least stance width while the body is low: wide enough that every foot reaches the ground however low the body
-    /// may go.
+    /// may go. Also the least while walking below <see cref="LowWalkingHeight"/>.
     /// </summary>
     public Length LowStanceWidth { get; }
+
+    /// <summary>
+    /// The height of the thorax over the ground below which the feet stand at least <see cref="LowStanceWidth"/> wide to
+    /// walk: nearer the body, a foot can drift to where it has no room to lift.
+    /// </summary>
+    public Length LowWalkingHeight { get; }
 
     /// <summary>The height a swinging foot peaks at, above the ground.</summary>
     public Length LiftHeight { get; }

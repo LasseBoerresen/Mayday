@@ -175,10 +175,12 @@ so Mayday stands up from sitting, from legs in the air or from standing. After
 `Escape` it ignores the keys, sets `Motion.Sitting` until the body is there,
 clears the goal, waits until the planner is idle and returns.
 
-Walking is tested only at the standing height, 0.12 m. `R` and `F` let a person
-walk at any height from 0.09 m to 0.136 m, where some walking tests are known to
-fail (0.11 m and 0.13 m, see `Motion.StandingStill`): the walk may slow down or
-step oddly there. `C` goes back to the standing height.
+`R` and `F` let a person walk at any height from 0.09 m to 0.136 m. Below
+0.105 m the planner walks on a stance at least 0.25 m wide, so the feet step out
+when a low walk begins. Walking is tested at 0.12 m and from 0.09 m to 0.1 m. At
+other heights some walking tests are known to fail (0.11 m and 0.13 m, see
+`Motion.StandingStill`): the walk may slow down, step oddly or, on the narrowest
+stance (`Z`) with the body tilted, get stuck, when the speeds shown stay at 0.
 
 `StopAsync(deadline)` (Ctrl+C in `Program.cs`) clears the goal and waits until
 the planner is idle: Mayday stops walking and keeps its height, because sitting

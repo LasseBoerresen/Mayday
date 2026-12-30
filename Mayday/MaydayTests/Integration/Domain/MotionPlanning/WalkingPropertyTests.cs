@@ -24,7 +24,8 @@ namespace MaydayTests.Integration.Domain.MotionPlanning;
 /// </summary>
 /// <remarks>
 /// The walks of <see cref="WalkingAtTheCapPropertyTests"/>, <see cref="SwayWalkingPropertyTests"/>,
-/// <see cref="WidthWalkingPropertyTests"/> and <see cref="WalkingSequencePropertyTests"/> keep the same properties;
+/// <see cref="WidthWalkingPropertyTests"/>, <see cref="LowWalkingPropertyTests"/> and
+/// <see cref="WalkingSequencePropertyTests"/> keep the same properties;
 /// they are classes of their own so xUnit runs them in parallel.
 /// </remarks>
 [TestSubject(typeof(TrackingMaydayMotionPlanner))]
