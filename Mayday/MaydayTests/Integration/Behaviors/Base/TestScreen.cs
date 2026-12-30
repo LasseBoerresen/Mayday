@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Generic.Terminals;
 
 namespace MaydayTests.Integration.Behaviors.Base;
@@ -9,5 +10,12 @@ internal sealed class TestScreen : Screen
 
     public IReadOnlyList<string> Lines => _lines;
 
-    public void Show(IReadOnlyList<string> lines, params IReadOnlyList<Highlight> highlights) => _lines = lines;
+    /// <summary>Everything shown so far, oldest first; safe to read while more is shown.</summary>
+    public ConcurrentQueue<(IReadOnlyList<string> Lines, IReadOnlyList<Highlight> Highlights)> History { get; } = new();
+
+    public void Show(IReadOnlyList<string> lines, params IReadOnlyList<Highlight> highlights)
+    {
+        _lines = lines;
+        History.Enqueue((lines, highlights));
+    }
 }

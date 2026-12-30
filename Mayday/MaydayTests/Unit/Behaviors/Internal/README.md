@@ -34,9 +34,15 @@ picture to the test output.
 
 | Test | What it checks |
 |---|---|
-| `GivenTheBindings_WhenDrawn_ThenEveryKeyIsOnTheKeyboardOnce` | Every bound key and the quit key are drawn, once. |
-| `GivenWalkingSlowerThanAskedFor_WhenDraw_ThenShowsBothSpeedsInAPictureThatFitsATerminal` | The speeds and height asked for stand beside those now, rounded to 0.001 without a negative zero, in at most 29 ASCII lines of at most 80 characters. |
-| `GivenThePlannerHasNotTakenOver_WhenDraw_ThenShowsNoHeightNow` | The height now is blank before there is one. |
+| `GivenThePicture_WhenRead_ThenEveryKeyThatDoesSomethingIsInItOnceAndNoOther` | Every bound key and the quit key are drawn, once, and no unbound one. |
+| `GivenWalkingSlowerThanAskedFor_WhenDraw_ThenShowsBothSpeedsBesideTheArrowsInUse` | The speeds and height now stand before those asked for, beside the arrows in use only, rounded to 0.001 without a negative zero. |
+| `GivenStandingStillWhereAskedTo_WhenDraw_ThenShowsOnlyTheHeightTheStanceAndTheNose` | No other numbers, and each of these a single one. |
+| `GivenThePlannerHasNotTakenOver_WhenDraw_ThenShowsNoHeightNow` | The height now is a dash before there is one. |
+| `GivenEveryArrowInUse_WhenDraw_ThenTheNumbersCoverNeitherEachOtherNorThePictureAndItFitsATerminal` (walk and lean, each both ways) | The longest numbers fit beside their arrows and apart from each other, in at most 29 ASCII lines of at most 80 characters. |
+| `GivenOneKeyPressed_WhenDraw_ThenItsArrowShowsTheChange` (16 keys) | One press of a key that walks, shifts, tilts or twists shows its step beside that key's own arrow. |
+| `GivenOneKeyPressed_WhenDrawWithoutTheArrowsInUse_ThenOnlyTheArrowAtThatKeyIsLeftOut` (18 keys), `GivenStandingStillWhereAskedTo_WhenDrawWithoutTheArrowsInUse_ThenNothingIsLeftOut` | While blinked off, the whole arrow in use is blank and nothing else. |
+| `GivenWalkingForward_WhenDraw_ThenTheForwardArrowIsColoredOnlyWhileItIsShown` | The arrow in use is highlighted, but not its blanks. |
+| `GivenEveryBoundKeyFilled_WhenDraw_ThenEachKeysOwnNameIsFilledAndAnUnboundKeyIsIgnored` | Each key's highlight covers exactly its name. |
 
 ### `SwayStepTests`
 

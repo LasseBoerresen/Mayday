@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
+using Generic.Terminals;
 using JetBrains.Annotations;
 using LanguageExt;
 using Mayday.Behaviors;
@@ -73,6 +75,58 @@ public class KeyboardBehaviorControllerTests : IDisposable
     }
 
     [Fact]
+    public async Task GivenWalkingForward_WhenTimePasses_ThenTheForwardArrowBlinksOnceASecond()
+    {
+        // Given
+        _keyboard.Press(ConsoleKey.W);
+        _startTask = Task.Run(_controller.Start);
+        await RunUntil(() => IsWalking);
+
+        // When
+        var shownBefore = _screen.History.Count;
+        await RunUntil(() => _screen.History.Count >= shownBefore + 30);
+        var arrows = _screen.History.Skip(shownBefore).Take(30).Select(shown => shown.Lines[2].PadRight(80)[20]).ToList();
+
+        // Then: on and off for half a second each, wherever in that the first one was seen.
+        var sinceTheFirstChange = arrows.SkipWhile(a => a == arrows[0]).ToList();
+        Assert.InRange(sinceTheFirstChange.Count, 25, 29);
+        var other = arrows[0] == '^' ? ' ' : '^';
+        Assert.All(
+            sinceTheFirstChange.Select((a, i) => (a, i)),
+            x => Assert.Equal(x.i / 5 % 2 == 0 ? other : arrows[0], x.a));
+    }
+
+    // A held key repeats its press.
+    [Theory]
+    [InlineData(false, "##..##......")]
+    [InlineData(true, "##..##..##..")]
+    public async Task GivenStanding_WhenAKeyIsPressed_ThenItsNameBlinksTwiceOrForAsLongAsItIsHeld(
+        bool isHeld, string expected)
+    {
+        // Given
+        _startTask = Task.Run(_controller.Start);
+        await RunUntil(() => IsAtHeightOf(Motion.StandingStill));
+        await RunUntil(() => _screen.History.Last().Highlights.Count == 0);
+
+        // When
+        var shownBefore = _screen.History.Count;
+        _keyboard.Press(ConsoleKey.Spacebar);
+        await RunUntil(() =>
+        {
+            if (isHeld)
+                _keyboard.Press(ConsoleKey.Spacebar);
+            return _screen.History.Count >= shownBefore + 14;
+        });
+
+        // Then: filled for two renewals, 0.2 s, plain for two, and so on.
+        var filled = _screen.History.Skip(shownBefore)
+            .Select(shown => shown.Highlights.Any(h => h.Style == HighlightStyle.Filled))
+            .SkipWhile(isFilled => !isFilled)
+            .Take(12);
+        Assert.Equal(expected, string.Concat(filled.Select(isFilled => isFilled ? '#' : '.')));
+    }
+
+    [Fact]
     public async Task GivenStanding_WhenQuitIsPressedThenOtherKeys_ThenIgnoresThemSitsDownAndReturnsWithThePlannerIdle()
     {
         // Given
@@ -110,12 +164,21 @@ public class KeyboardBehaviorControllerTests : IDisposable
         Assert.False(IsAtHeightOf(Motion.Sitting));
     }
 
-    // The speeds in the line "  forward   0.020   0.015 m/s".
+    // The speeds beside the forward arrow, "0.015 / 0.020 m/s", or, negative, beside the backward one. No number beside
+    // either is standing still.
     (Speed Wanted, Speed Now) ShownForward()
     {
-        var line = _screen.Lines.Single(l => l.StartsWith("  forward"));
-        var parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        return (SpeedOf(parts[1]), SpeedOf(parts[2]));
+        var (wanted, now) = Beside(line: 2);
+        var (wantedBack, nowBack) = Beside(line: 13);
+        return (wanted - wantedBack, now - nowBack);
+
+        (Speed Wanted, Speed Now) Beside(int line)
+        {
+            var numbers = Regex.Match(_screen.Lines[line], @"(-?\d\.\d{3}) / (\d\.\d{3}) m/s");
+            return numbers.Success
+                ? (SpeedOf(numbers.Groups[2].Value), SpeedOf(numbers.Groups[1].Value))
+                : (Speed.Zero, Speed.Zero);
+        }
 
         static Speed SpeedOf(string metersPerSecond) =>
             Speed.FromMetersPerSecond(double.Parse(metersPerSecond, CultureInfo.InvariantCulture));

@@ -144,7 +144,7 @@ public class MaydayRobotTests
         await startTask.WaitAsync(MaxWait);
 
         // Then
-        Assert.Contains(screen.Lines, l => l.StartsWith("  forward") && l.Contains("0.010"));
+        Assert.Contains(screen.Lines, l => l.Contains(" / 0.010 m/s"));
         Assert.True(cts.IsCancellationRequested);
         Assert.Empty(errors.Exceptions);
     }
