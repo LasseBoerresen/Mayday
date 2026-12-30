@@ -401,7 +401,9 @@ public static class WalkingCore
 
         var fitting = Durations(nominal, parameters.MaxSwingDuration)
             .Select(d => d == nominal ? swing : swing.Lengthened(d))
-            .FirstOrDefault(s => TurnsWithinLimit(legId, s, TimeSpan.Zero, leg.LastCommandedPosture, lean, tick));
+            // A longer swing is at other points at the ticks.
+            .FirstOrDefault(s => KeepsToHardRegion(legId, s, TimeSpan.Zero, lean, tick)
+                && TurnsWithinLimit(legId, s, TimeSpan.Zero, leg.LastCommandedPosture, lean, tick));
         if (fitting is null)
             return (null, Block.SwingJointSpeed);
 

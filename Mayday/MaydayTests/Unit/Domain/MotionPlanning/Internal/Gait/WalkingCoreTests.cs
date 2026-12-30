@@ -472,6 +472,34 @@ public class WalkingCoreTests
     }
 
     [Fact]
+    public void GivenASwingThatOnlyKeepsInReachBetweenTicks_WhenItIsLengthened_ThenItIsInReachAtEveryTick()
+    {
+        // Given: a step of 0.35 s, whose ticks miss its highest point by 0.0007 m; the body so low that only that point
+        // is above the hard region; and joints just too slow for 0.35 s, but not for 0.4 s, whose ticks hit the point.
+        var lean = Transform.FromXyz(new Xyz(0, 0, 0.0375));
+        var distance = Parameters.SettleSpeed.MetersPerSecond * 0.35;
+        var low = MaydayLegId.AllLegIds.Select(l =>
+        {
+            var offset = Stance.GetFootprintInGroundFrameFor(l, GaitReach.LowStanceWidth) - Footprints[l];
+            return (l, offset.X.Meters, offset.Y.Meters - (l == MaydayLegId.LeftCenter ? distance : 0));
+        }).ToArray();
+        var standing = StandingAt(low);
+        var foot = ((GroundedLeg)standing.Legs.LC).Position;
+        var posture = Reach.PostureFor(
+            MaydayLegId.LeftCenter, InLegFrame(MaydayLegId.LeftCenter, foot, lean), MaydayLegPosture.Standing);
+        var state = standing.WithLeg(MaydayLegId.LeftCenter, new GroundedLeg(foot, posture)) with { AppliedLean = lean };
+
+        // When
+        var result = Next(state, GoalOf(Twist.Zero, lean), RotationalSpeed.FromRevolutionsPerSecond(0.33));
+
+        // Then
+        var swing = Assert.IsType<SwingingLeg>(result.State.Legs.LC).Swing;
+        Assert.True(swing.Duration > TimeSpan.FromSeconds(0.35), $"The swing lasts {swing.Duration}.");
+        Assert.All(swing.PositionsFrom(TimeSpan.Zero, Dt), p => Assert.True(
+            Regions.InHard(MaydayLegId.LeftCenter, InLegFrame(MaydayLegId.LeftCenter, p, lean)), $"{p} is out of reach."));
+    }
+
+    [Fact]
     public void GivenASwingAimedAwayFromItsLandingPoint_WhenNext_ThenItIsReAimedThere()
     {
         // Given: the left front foot lifted to step 2 cm past its footprint, though at zero twist it lands on it.
