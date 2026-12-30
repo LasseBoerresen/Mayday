@@ -144,13 +144,8 @@ public static class WalkingCore
         var (targets, outside) = Emit(legs, appliedLean, tick);
 
         var isIdle = goal.IsNone && legs.Values.All(l => l is GroundedLeg) && ramp.IsAtRest;
-        var legStatuses = MaydayLegId.AllLegIds.ToDictionary(l => l, l => new LegStatus(
-            Phase: legs[l] is GroundedLeg ? Phase.Grounded : Phase.Swinging,
-            GroundPosition: PositionOf(legs[l]),
-            RemainingTravel: remaining[l],
-            SwingProgress: legs[l] is SwingingLeg s ? s.Progress : 0,
-            BlockedBy: blocked[l],
-            OutsideHardRegion: outside[l]));
+        var legStatuses = MaydayLegId.AllLegIds.ToDictionary(
+            l => l, l => StatusOf(legs[l], remaining[l], blocked[l], outside[l]));
 
         return new WalkingTickResult(
             new WalkingState(MaydayStructureSet<LegState>.FromLegDict(legs), ramp, appliedLean, limit.Factor),
@@ -168,6 +163,14 @@ public static class WalkingCore
                 MaydayStructureSet<LegStatus>.FromLegDict(legStatuses),
                 tick.Reach.Lookups));
     }
+
+    static LegStatus StatusOf(LegState leg, Length remainingTravel, Block blockedBy, bool outsideHardRegion) => new(
+        Phase: leg is GroundedLeg ? Phase.Grounded : Phase.Swinging,
+        GroundPosition: PositionOf(leg),
+        RemainingTravel: remainingTravel,
+        SwingProgress: leg is SwingingLeg s ? s.Progress : 0,
+        BlockedBy: blockedBy,
+        OutsideHardRegion: outsideHardRegion);
 
     static (Length Width, bool Clamped) ClampedWidth(Length width, (Length Min, Length Max) range) =>
         width < range.Min ? (range.Min, true)

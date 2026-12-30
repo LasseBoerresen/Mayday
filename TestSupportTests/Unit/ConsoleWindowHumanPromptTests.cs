@@ -164,18 +164,8 @@ public class ConsoleWindowHumanPromptTests
                 else if (File.Exists(question))
                 {
                     Show($"question: {File.ReadAllText(question)}");
-                    var answer = _answers.Dequeue();
-                    if (answer is null)
+                    if (!TryAnswer(next))
                         return;
-                    if (answer == NeverAnswers)
-                    {
-                        _killed.Token.WaitHandle.WaitOne();
-                        return;
-                    }
-
-                    var temporary = ConsoleWindowHumanPrompt.PathFor(Directory, next, "answer") + ".tmp";
-                    File.WriteAllText(temporary, answer);
-                    File.Move(temporary, ConsoleWindowHumanPrompt.PathFor(Directory, next, "answer"));
                     next++;
                 }
                 else if (File.Exists(close))
@@ -183,6 +173,24 @@ public class ConsoleWindowHumanPromptTests
                 else
                     Thread.Sleep(10);
             }
+        }
+
+        // False when the script closes the window instead of answering, or never answers and the window was killed.
+        bool TryAnswer(int question)
+        {
+            var answer = _answers.Dequeue();
+            if (answer is null)
+                return false;
+            if (answer == NeverAnswers)
+            {
+                _killed.Token.WaitHandle.WaitOne();
+                return false;
+            }
+
+            var path = ConsoleWindowHumanPrompt.PathFor(Directory, question, "answer");
+            File.WriteAllText(path + ".tmp", answer);
+            File.Move(path + ".tmp", path);
+            return true;
         }
 
         void Show(string line)

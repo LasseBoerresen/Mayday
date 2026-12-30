@@ -239,28 +239,32 @@ internal sealed class EchoWalk
     {
         foreach (var legId in MaydayLegId.AllLegIds)
         {
-            var phases = observations.Select(o => PhaseOf(o, legId)).ToList();
-            var swingTicks = 0;
-            var groundedSinceLanding = int.MaxValue;
-            for (var i = 1; i < phases.Count; i++)
+            // Phases alternate, so before a swing come its time on the ground and, unless it is the first, a swing.
+            var runs = PhaseRunsOf(observations.Select(o => PhaseOf(o, legId)));
+            for (var i = 2; i < runs.Count; i++)
             {
-                if (phases[i] == Phase.Swinging && phases[i - 1] == Phase.Grounded)
-                    Assert.True(
-                        groundedSinceLanding == int.MaxValue || groundedSinceLanding >= swingTicks,
-                        $"{id}, tick {i}: P9, {legId} lifted {groundedSinceLanding} ticks after a "
-                        + $"{swingTicks}-tick swing.");
-
-                if (phases[i] == Phase.Swinging)
-                {
-                    swingTicks = phases[i - 1] == Phase.Swinging ? swingTicks + 1 : 1;
-                    groundedSinceLanding = 0;
-                }
-                else if (phases[i - 1] == Phase.Swinging)
-                    groundedSinceLanding = 1;
-                else if (groundedSinceLanding != int.MaxValue)
-                    groundedSinceLanding++;
+                var (swing, grounded, next) = (runs[i - 2], runs[i - 1], runs[i]);
+                Assert.True(
+                    next.Phase != Phase.Swinging || grounded.Ticks >= swing.Ticks,
+                    $"{id}, tick {next.Start}: P9, {legId} lifted {grounded.Ticks} ticks after a "
+                    + $"{swing.Ticks}-tick swing.");
             }
         }
+    }
+
+    // The phases with consecutive equal ones joined, each with the tick it starts at and how many ticks it lasts.
+    static IReadOnlyList<(Phase Phase, int Start, int Ticks)> PhaseRunsOf(IEnumerable<Phase> phases)
+    {
+        List<(Phase Phase, int Start, int Ticks)> runs = [];
+        foreach (var (tick, phase) in phases.Index())
+        {
+            if (runs.Count > 0 && runs[^1].Phase == phase)
+                runs[^1] = runs[^1] with { Ticks = runs[^1].Ticks + 1 };
+            else
+                runs.Add((phase, tick, 1));
+        }
+
+        return runs;
     }
 
     // P10: every foot within the settle tolerance of its footprint at the stance width, the default if none.

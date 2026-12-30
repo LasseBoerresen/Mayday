@@ -1,14 +1,15 @@
 <#
 .SYNOPSIS
-    Builds a .NET project or solution and fails when a method exceeds the cyclomatic complexity threshold.
+    Builds a .NET project or solution and fails when a method exceeds the cyclomatic or the cognitive complexity threshold.
 
 .DESCRIPTION
-    The threshold lives in CodeMetricsConfig.txt and the rule's severity in .editorconfig (see quality-gates/install),
-    so a plain `dotnet build` enforces the same limit. This script is the fast early warning: it builds, collects the
-    CA1502 errors and exits 2 with them, which Claude Code feeds back to Claude. Any other build failure also exits 2,
-    with the tail of the build output. Exits 0 otherwise.
+    The thresholds live in CodeMetricsConfig.txt (cyclomatic, CA1502) and SonarLint.xml (cognitive, S3776), and the
+    rules' severities in .editorconfig (see quality-gates/install), so a plain `dotnet build` enforces the same limits.
+    This script is the fast early warning: it builds, collects the CA1502 and S3776 errors and exits 2 with them, which
+    Claude Code feeds back to Claude. Any other build failure also exits 2, with the tail of the build output. Exits 0
+    otherwise.
 
-    Baseline (ratchet) mode, for code that already has violations: when complexity-baseline.json exists next to the
+    Baseline (ratchet) mode, for code that already has CA1502 violations (it does not cover S3776): when complexity-baseline.json exists next to the
     project (or with -InitBaseline) this script is the arbiter and the repository's own build must not fail on the
     recorded violations, so set CA1502 to severity `warning` in .editorconfig (the script itself builds with
     WarningsNotAsErrors=CA1502, so it works either way). It tolerates the recorded violations, fails on a new
@@ -115,9 +116,9 @@ $buildExit = $LASTEXITCODE
 
 if (-not $baselineMode) {
     if ($buildExit -eq 0) { exit 0 }
-    $violations = $output -split "`r?`n" | Where-Object { $_ -match 'error CA1502' } | Sort-Object -Unique
+    $violations = $output -split "`r?`n" | Where-Object { $_ -match 'error (CA1502|S3776):' } | Sort-Object -Unique
     if ($violations) {
-        Stop-Gate "Cyclomatic complexity gate failed. Refactor these methods (extract methods, replace branches with data or polymorphism):`n$($violations -join "`n")"
+        Stop-Gate "Complexity gate failed. Refactor these methods (extract methods, flatten nesting, replace branches with data or polymorphism):`n$($violations -join "`n")"
     }
     $tail = ($output -split "`r?`n" | Select-Object -Last 40) -join "`n"
     Stop-Gate "Build failed:`n$tail"

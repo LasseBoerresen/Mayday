@@ -109,12 +109,7 @@ public sealed record WalkingParameters
         RequirePositive(leanShiftRate.MetersPerSecond, nameof(leanShiftRate));
         RequirePositive(leanRotationRate.RadiansPerSecond, nameof(leanRotationRate));
 
-        if (stanceWidthRange.Min <= Length.Zero || stanceWidthRange.Min > stanceWidthRange.Max)
-            throw new ArgumentOutOfRangeException(
-                nameof(stanceWidthRange), stanceWidthRange, "Must be above zero, the least width first.");
-        if (lowStanceWidth < stanceWidthRange.Min || lowStanceWidth > stanceWidthRange.Max)
-            throw new ArgumentOutOfRangeException(
-                nameof(lowStanceWidth), lowStanceWidth, $"Must lie in {nameof(stanceWidthRange)}.");
+        RequireStanceWidths(stanceWidthRange, lowStanceWidth);
         if (liftHeight < LowestLiftHeight)
             throw new ArgumentOutOfRangeException(
                 nameof(liftHeight), liftHeight, $"Must be at least {LowestLiftHeight.Centimeters} cm.");
@@ -243,6 +238,16 @@ public sealed record WalkingParameters
 
     /// <summary>The share of the joint speed limit a planned swing may use.</summary>
     public Ratio JointSpeedHeadroom { get; }
+
+    static void RequireStanceWidths((Length Min, Length Max) stanceWidthRange, Length lowStanceWidth)
+    {
+        if (stanceWidthRange.Min <= Length.Zero || stanceWidthRange.Min > stanceWidthRange.Max)
+            throw new ArgumentOutOfRangeException(
+                nameof(stanceWidthRange), stanceWidthRange, "Must be above zero, the least width first.");
+        if (lowStanceWidth < stanceWidthRange.Min || lowStanceWidth > stanceWidthRange.Max)
+            throw new ArgumentOutOfRangeException(
+                nameof(lowStanceWidth), lowStanceWidth, $"Must lie in {nameof(stanceWidthRange)}.");
+    }
 
     static void RequirePositive(double value, string name)
     {
