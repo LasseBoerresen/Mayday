@@ -18,7 +18,7 @@ Mayday executable startup and selection of the configured robot behavior.
 
 ## Public APIs
 
-Executable entry point in `Program.cs`; `StartupMode` selects Run or Train.
+Executable entry point in `Program.cs`; `StartupMode` selects Run, Train or Keyboard.
 
 ## Interface
 
@@ -61,11 +61,19 @@ position ([ADR 0019](../../docs/adr/0019-behaviors-stop-gracefully.md)).
 |---|---|---|
 | `Run` | `MaydayRobotFactory.CreateWithSwayBehavior` | `SwayBehaviorController` over a `TrackingMaydayMotionPlanner`. |
 | `Train` | `MaydayRobotFactory.CreateWithBabyLegsBehaviorController` | `BabyLegsBehaviorController` over a `StepByStepLearningMaydayDirectMotionCommander` with `InverseLegKinematicsNeuralNetwortTensorflowNetImpl`. |
+| `Keyboard` | `MaydayRobotFactory.CreateWithKeyboardBehavior` with a `SystemKeyboard` and an `AnsiScreen` | `KeyboardBehaviorController` over a `TrackingMaydayMotionPlanner`: a person drives. Escape sits the robot down and ends the process. |
+
+`Keyboard` needs a terminal: with its input redirected, it fails before
+any hardware is touched. Start it with:
+
+```powershell
+$env:mayday_startup_mode = 'Keyboard'; dotnet run --no-launch-profile -c Release --project Mayday\Mayday
+```
 
 #### `StartupMode`
 
 Names the behavior the executable starts. Enum in namespace `Mayday`:
-`Run` (0), `Train` (1). File: `StartupMode.cs`.
+`Run` (0), `Train` (1), `Keyboard` (2). File: `StartupMode.cs`.
 
 #### `mayday_startup_mode`
 
@@ -76,8 +84,8 @@ whitespace is ignored.
 | Value | Result |
 |---|---|
 | unset | Fails with `No startup mode specified in environment variable: mayday_startup_mode`. |
-| `Run`, `Train` | Starts that mode. |
-| a number | Parsed as the enum value: `0` starts `Run`, `1` starts `Train`, any other number fails with `Invalid startup mode: <number>`. |
+| `Run`, `Train`, `Keyboard` | Starts that mode. |
+| a number | Parsed as the enum value: `0` starts `Run`, `1` starts `Train`, `2` starts `Keyboard`, any other number fails with `Invalid startup mode: <number>`. |
 | comma-separated names | Combined bitwise: `Run,Train` starts `Train`. |
 | anything else | Fails with `Invalid startup mode: <value>`. |
 
@@ -85,7 +93,7 @@ whitespace is ignored.
 
 | File | What it does |
 |---|---|
-| `Properties/launchSettings.json` | Launch profiles `Run` and `Train`, each setting `mayday_startup_mode` to its name. |
+| `Properties/launchSettings.json` | Launch profiles `Run`, `Train` and `Keyboard`, each setting `mayday_startup_mode` to its name. |
 | `appsettings.json` | Logging levels. No code reads it, and `Mayday.csproj` does not copy it to the output. |
 
 `DefaultLegPostureByPositionMap.json` lives in [DataAccess](./DataAccess/README.md);
@@ -183,10 +191,10 @@ Fatal errors in the robot's periodic tasks end the process
 - A started planner reads `DefaultLegRegions.json` beside it, or, when it is
   missing or was saved for another map or build, builds the regions (about
   2 s) and writes it.
-- Both modes open the Dynamixel serial port through
-  `DynamixelJointFactory.Create` and initialize every joint, which enables
+- Every mode opens the Dynamixel serial port through
+  `DynamixelJointFactory.Create` and initializes every joint, which enables
   actuator torque. A port that cannot be opened fails startup.
-- Both modes start a background loop in `PeriodicallyBatchedJointDriver` that
+- Every mode starts a background loop in `PeriodicallyBatchedJointDriver` that
   writes the joints' goal angles every 20 ms. The first `PeriodicScheduler`
   raises the whole process to `ProcessPriorityClass.High` and requests the
   high-resolution Windows timer (`HighResolutionWindowsTimerSetting`).
@@ -195,6 +203,7 @@ Fatal errors in the robot's periodic tasks end the process
   up and changes its stance width. `Train` sets the neutral posture, then kicks the legs in a loop.
 - The behavior runs until Ctrl+C or until `Start()` ends. Nothing disposes the
   joint factory, so the port stays open until the process ends.
+- `Keyboard` stands the robot up, then moves it as the keys say.
 - `Train` builds and compiles a TensorFlow.NET model and prints its summary to
   the console.
 - `FailFastFatalErrorHandler` writes the exception to the console before

@@ -56,7 +56,7 @@ Running the effect then builds, in order:
    planner, the commander, or the structure as a read-only
    `MaydayStructureView`. Every robot builds a `TrackingMaydayMotionPlanner`,
    because a direct motion commander refuses commands unless the planner is
-   idle; only sway starts it and sets goals. It gets `ReachBudget.Measured`, so
+   idle; only sway and the keyboard behavior start it and set goals. It gets `ReachBudget.Measured`, so
    it clamps lean goals to what the default posture map covers,
    `WalkingParameters.Default`, the map, the regions repo, the joint speed
    limit `JointLimits.Defaults.SpeedMax` and a 0.5 s goal timeout. A planner
@@ -71,6 +71,7 @@ holds it (see Invariants), so it does not give a second robot.
 |---|---|---|---|---|
 | `CreateWithTerminalPostureBehaviorController(Terminal, TimeProvider)` | `DefaultMaydayDirectMotionCommander` | `TrackingMaydayMotionPlanner`, never started | `TerminalPostureBehaviorController`, reading commands from the `Terminal` and printing tip positions from the structure | Tests only |
 | `CreateWithBabyLegsBehaviorController(TimeProvider)` | `StepByStepLearningMaydayDirectMotionCommander` with `InverseLegKinematicsNeuralNetwortTensorflowNetImpl` | `TrackingMaydayMotionPlanner`, never started | `BabyLegsBehaviorController` | `Main` (`Train`), tests |
+| `CreateWithKeyboardBehavior(Keyboard, Screen, TimeProvider)` | None | `TrackingMaydayMotionPlanner` | `KeyboardBehaviorController`, reading keys from the `Keyboard` and drawing on the `Screen`. An overload takes the joint factory and the token source, so it also runs on echo joints | `Program.cs` (`Keyboard`), tests |
 | `CreateWithSwayBehavior(TimeProvider)` | None | `TrackingMaydayMotionPlanner` | `SwayBehaviorController` | `Program.cs` (`Run`), tests |
 
 The behaviors are described in [Mayday.Behaviors](../Behaviors/README.md).
@@ -101,7 +102,7 @@ Concrete composition, cancellation token ownership, alternative behavior configu
 dependencies. The code uses `Dynamixel` (`DynamixelJointFactory`),
 `Mayday.Domain` (`LegPostureByPositionMap` and the leg, structure, planner
 and commander types), `RobotDomain` (`BehaviorController`, `FatalErrorHandler`), `Generic`
-(`Terminal`) and `LanguageExt` (`Eff`, `Unit`). `MaydayRobotFactory.cs` has a
+(`Terminal`, `Keyboard`) and `LanguageExt` (`Eff`, `Unit`). `MaydayRobotFactory.cs` has a
 `using Mayday.DataAccess;` that no code uses. `Program.cs` and `MaydayTests`
 use it.
 
@@ -111,7 +112,7 @@ Compose concrete objects here rather than in the shared domain.
 
 Take everything that depends on how the robot is used as a constructor or
 method parameter: today the leg posture map, the `FatalErrorHandler`, the
-`TimeProvider` and the `Terminal`. Startup IO and process concerns belong in
+`TimeProvider`, the `Terminal` and the `Keyboard`. Startup IO and process concerns belong in
 the caller (`Program.cs`): reading files, environment variables and launch
 settings, choosing the behavior, and how the process blocks and ends. The
 actuator hardware is the exception today: every factory method creates the
@@ -124,9 +125,9 @@ another adapter or the normal process priority through this namespace.
 
 - Each robot's `CancellationTokenSource` drives its
   `PeriodicallyBatchedJointDriver`, its behavior controller and, for the sway
-  robot, the planner's tracking loop (`SwayBehaviorController` calls
-  `motionPlanner.Start(ct)`; the terminal and baby-legs robots have no
-  planner). Cancelling it ends them all: the goal writes to the servos
+  and keyboard robots, the planner's tracking loop (their controllers call
+  `motionPlanner.Start(ct)`; the terminal and baby-legs robots never start
+  their planner). Cancelling it ends them all: the goal writes to the servos
   end within one 20 ms period, and the behavior ends after its current step,
   which for the terminal robot means after the next input line. It is not an
   emergency stop: the robot holds its last commanded position (see
@@ -185,8 +186,8 @@ Treat factory methods returning `Eff<MaydayRobot>` as potentially hardware-affec
 
 - Run: `dotnet build Mayday\Mayday\Mayday.csproj`.
 - `dotnet test Mayday\MaydayTests\MaydayTests.csproj --filter "FullyQualifiedName~MaydayTests.Unit.Robots"`
-  runs `MaydayDayRobotFactoryTests`, which calls `CreateWithSwayBehavior` but
-  never runs the returned effect, so its assertion inside `Map` never runs and
+  runs `MaydayDayRobotFactoryTests`, which calls `CreateWithSwayBehavior` and
+  `CreateWithKeyboardBehavior` but never runs the returned effect, so its assertion inside `Map` never runs and
   it checks only that creating the effect does not throw. It opens the FTDI
   adapter when that is plugged in (see Side Effects).
 - `MaydayTests.Integration.MaydayRobotTests`, despite its namespace, tests
@@ -194,8 +195,8 @@ Treat factory methods returning `Eff<MaydayRobot>` as potentially hardware-affec
   and sway robots on a background task, awaits `StopAsync(2 s)` after 0.5 s
   and returns without waiting for `Start()`, which ends later. Those tests are
   `PhysicalRobotFact` and move the robot: run them only after the operator
-  confirms the robot, port and operating conditions. Its hardware-free test
-  stops a hand-built sway robot on an echo structure.
+  confirms the robot, port and operating conditions. Its hardware-free tests
+  stop a hand-built sway robot and the factory's keyboard robot on echo joints.
 - `MaydayTests.Unit.Robots.Base.MaydayRobotTests` checks the stop order and
   `StopNow` with a mocked behavior:
   `dotnet test Mayday\MaydayTests\MaydayTests.csproj --filter "FullyQualifiedName~MaydayTests.Unit.Robots"`.

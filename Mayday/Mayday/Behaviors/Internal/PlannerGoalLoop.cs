@@ -32,7 +32,7 @@ public sealed class PlannerGoalLoop(
 
     /// <summary>
     /// Starts the planner, then blocks while it sets the planner's goal to what <paramref name="nextGoal"/> returns, none
-    /// included, every <paramref name="interval"/>, until a stop or the robot's token ends the loop. After
+    /// included, every <paramref name="interval"/>, until <see cref="End"/>, a stop or the robot's token ends the loop. After
     /// a stop requested before it, it returns without calling it.
     /// </summary>
     public void Run(Func<Option<Timed<Motion>>> nextGoal, TimeSpan interval)
@@ -42,6 +42,11 @@ public sealed class PlannerGoalLoop(
         periodicScheduler.Run(
             () => SetUnlessStopped(nextGoal), Duration.FromSeconds(interval.TotalSeconds), _loopCancelTokenSource.Token);
     }
+
+    /// <summary>
+    /// Ends the loop after the current call, whose goal is still set and stays: for a behavior that is done.
+    /// </summary>
+    public void End() => _loopCancelTokenSource.Cancel();
 
     /// <summary>
     /// Clears the planner's goal, ends the loop, and completes once the planner is idle, with every foot down and the

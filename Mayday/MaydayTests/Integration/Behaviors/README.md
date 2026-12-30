@@ -29,6 +29,22 @@ one renewal at a time.
 | `GivenPlannerStillMovingItsFeet_WhenStopAsync_ThenCompletesOnlyOnceThePlannerIsIdle` | On a mocked planner that is not idle, `StopAsync` clears the goal and is still running after 200 ms; it completes once the status turns idle. |
 | `GivenPlannerThatNeverTurnsIdle_WhenStopAsyncWithADeadline_ThenCompletesAtTheDeadlineWithoutFailing` | On a mocked planner that never turns idle, `StopAsync` with a 200 ms deadline completes successfully once the deadline passes. |
 
+### `KeyboardBehaviorControllerTests`
+
+Test subject: `KeyboardBehaviorController`. File:
+`KeyboardBehaviorControllerTests.cs`. Each test drives an echo structure at
+`Sitting` through a real `TrackingMaydayMotionPlanner` on a `SimulatedClock`,
+one 0.1 s renewal at a time, waiting each time until the behavior has read the
+keys. The keys come from a `TestKeyboard` (`Base/TestKeyboard.cs`), a `Keyboard`
+whose keys the test presses; it also counts the reads that found none. What is
+shown goes to a `TestScreen` (`Base/TestScreen.cs`), which keeps the latest lines.
+
+| Test | What it checks |
+|---|---|
+| `GivenSitting_WhenStartedAndWalkForwardPressedTwice_ThenStandsUpWalksForwardUntilSpaceIsPressed` | It stands up by itself; `W` twice then walks at 0.02 m/s past 0.05 m without a timeout, with 0.02 m/s shown as asked for and the slower speed Mayday walks at beside it; `Space` stops the body, still standing, and both speeds shown fall to 0. |
+| `GivenStanding_WhenQuitIsPressedThenOtherKeys_ThenIgnoresThemSitsDownAndReturnsWithThePlannerIdle` | After `Escape`, `G` and `W` do nothing; the body sits, `Start` returns, the planner has no goal and is idle, and the robot's token stays uncancelled. |
+| `GivenWalking_WhenStopAsync_ThenStopsWithoutSittingAndSetsNoGoalAfter` | Stopped while walking, the planner turns idle without a goal or sitting, and a key pressed later sets none. |
+
 ### `BabyLegsBehaviorControllerTests`
 
 Test subject: `BabyLegsBehaviorController`. File:
