@@ -92,7 +92,8 @@
 
 .PARAMETER ListTestsCommand
     With -Physical: receives a test project, the configuration and a test filter and returns the fully qualified
-    names of the project's matching tests. Defaults to dotnet test --list-tests on that project.
+    names of the project's matching tests. Defaults to dotnet test --list-tests on that project. The gate runs it for
+    every project at the same time, each in a runspace of its own, so it must not use the caller's variables.
 
 .PARAMETER TestRunCommand
     With -Physical: receives a test project, the configuration, a test filter, a results file path and whether to
@@ -322,25 +323,61 @@ function Get-PhysicalTierRuns {
     }
 }
 
+# Runs $ListTestsCommand for every listing (Project, Filter) at the same time, because each takes seconds and they need
+# nothing from each other, and returns each listing's Tests and ExitCode, in the order given.
+function Invoke-Listings([object[]] $Listings) {
+    $list = {
+        param($Command, $RepoRoot, $Project, $Configuration, $Filter)
+        Set-Location $RepoRoot
+        $global:LASTEXITCODE = 0
+        $tests = @(& ([scriptblock]::Create($Command)) $Project $Configuration $Filter)
+        [pscustomobject]@{ Tests = $tests; ExitCode = $global:LASTEXITCODE }
+    }
+    $pool = [runspacefactory]::CreateRunspacePool(1, $Listings.Count)
+    $pool.Open()
+    try {
+        $running = foreach ($listing in $Listings) {
+            $shell = [powershell]::Create()
+            $shell.RunspacePool = $pool
+            [void] $shell.AddScript($list.ToString()).AddArgument($ListTestsCommand.ToString()).AddArgument($RepoRoot).
+                AddArgument($listing.Project).AddArgument($Configuration).AddArgument($listing.Filter)
+            [pscustomobject]@{ Shell = $shell; Handle = $shell.BeginInvoke() }
+        }
+        foreach ($run in $running) {
+            # A listing that throws must fail the gate, not pass for one without tests.
+            try { $run.Shell.EndInvoke($run.Handle) | Select-Object -Last 1 }
+            catch { [pscustomobject]@{ Tests = @("$($_.Exception.Message)"); ExitCode = 1 } }
+            finally { $run.Shell.Dispose() }
+        }
+    }
+    finally { $pool.Dispose() }
+}
+
 # The physical test methods of every test project, each with its project, by whether they are quarantined, in
 # $script:PhysicalMethods. Fails when listing fails or lists no physical test that is not quarantined in any project:
 # a gate that ran no physical test must not record a physical pass.
 function Read-PhysicalMethods {
     $script:PhysicalMethods = @{ $false = @(); $true = @() }
-    foreach ($quarantined in $false, $true) {
-        $filter = 'Tier=Physical&Quarantine' + $(if ($quarantined) { '=' } else { '!=' }) + 'true'
-        foreach ($project in $TestProjects) {
-            $global:LASTEXITCODE = 0
-            $listed = @(& $ListTestsCommand $project $Configuration $filter)
-            if ($LASTEXITCODE -ne 0) {
-                Write-Host "Listing the tests matching '$filter' in $project failed (exit $LASTEXITCODE)."
-                return
+    $listings = @(foreach ($quarantined in $false, $true) {
+            $filter = 'Tier=Physical&Quarantine' + $(if ($quarantined) { '=' } else { '!=' }) + 'true'
+            foreach ($project in $TestProjects) {
+                [pscustomobject]@{ Project = $project; Filter = $filter; Quarantined = $quarantined }
             }
-            # A theory may be listed once per case; its cases run together, by method.
-            $script:PhysicalMethods[$quarantined] += @($listed | ForEach-Object { ($_ -split '\(')[0] } | Sort-Object -Unique |
-                ForEach-Object { [pscustomobject]@{ Project = $project; Method = $_ } })
+        })
+    $results = @(Invoke-Listings $listings)
+    for ($i = 0; $i -lt $listings.Count; $i++) {
+        $listing = $listings[$i]
+        if ($results[$i].ExitCode -ne 0) {
+            Write-Host "Listing the tests matching '$($listing.Filter)' in $($listing.Project) failed (exit $($results[$i].ExitCode))."
+            $results[$i].Tests | ForEach-Object { Write-Host "  $_" }
+            $global:LASTEXITCODE = $results[$i].ExitCode
+            return
         }
+        # A theory may be listed once per case; its cases run together, by method.
+        $script:PhysicalMethods[$listing.Quarantined] += @($results[$i].Tests | ForEach-Object { ($_ -split '\(')[0] } |
+                Sort-Object -Unique | ForEach-Object { [pscustomobject]@{ Project = $listing.Project; Method = $_ } })
     }
+    $global:LASTEXITCODE = 0
     if ($script:PhysicalMethods[$false].Count -eq 0) {
         Write-Host 'No physical test is listed: the gate would pass without moving the robot.'
         $global:LASTEXITCODE = 1

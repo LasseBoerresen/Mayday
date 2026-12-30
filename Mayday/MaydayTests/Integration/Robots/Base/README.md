@@ -32,7 +32,7 @@ and `Unit/Robots/MaydayDayRobotFactoryTests.cs`.
 
 - None when the property is read. Every `MaydayRobotFactory.Create...`
   method calls `DynamixelJointFactory.Create`, which touches the FTDI adapter
-  when it is plugged in (opens it, sets latency, reads the COM port name,
+  when it is plugged in (opens it, reads the COM port name,
   closes it) while the effect is built; running the effect opens the serial port and initializes
   the joints.
 

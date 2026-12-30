@@ -154,11 +154,12 @@ another adapter or the normal process priority through this namespace.
 ## Side Effects
 
 - Calling a factory method, before its effect runs, opens the FTDI adapter
-  (serial number `FT2H2YMW`), requests 1 ms latency, reads its COM port name
+  (serial number `FT2H2YMW`), reads its COM port name
   and closes it again, when the adapter is plugged in and free
-  (`NativeSerialPortCommunicationBus.CreateInitialized`). The latency request
-  does not change the COM port's latency (a `TODO` there).
-- Running the effect opens the serial port and keeps it open, and starts the
+  (`NativeSerialPortCommunicationBus.CreateInitialized`).
+- Running the effect sets the adapter's latency timer to 1 ms when it is
+  higher, for which Windows asks for administrator rights (see
+  [Dynamixel](../../../Dynamixel/README.md)), opens the serial port and keeps it open, and starts the
   `PeriodicallyBatchedJointDriver` loop that writes goal angles every 20 ms,
   before any joint exists. The first `PeriodicScheduler` in the process raises
   it to `ProcessPriorityClass.High`. It then initializes every joint of the

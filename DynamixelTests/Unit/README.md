@@ -104,6 +104,21 @@ File: `FtdiStatusTests.cs`.
 | `GivenOk_WhenCheck_ThenSucceeds` | `FT_OK` is a success. |
 | `GivenDeviceNotFound_WhenCheck_ThenFailsNamingTheAttemptAndTheStatus` | Any other status is an error naming the attempt and the status. |
 
+### `FtdiLatencyTimerTests`
+
+Checks when `FtdiLatencyTimer` asks to set an adapter's latency timer, on a
+scratch key of the current user's registry, without an adapter or
+administrator rights. File: `FtdiLatencyTimerTests.cs`.
+
+| Test | What it checks |
+|---|---|
+| `GivenAdapterAt16Ms_WhenEnsureAtMost1Ms_ThenSetsItElevatedAndRestartsOnlyThatAdapter` | One elevated command, for the adapter with the serial number only. |
+| `GivenAdapterAlreadyAt1Ms_WhenEnsureAtMost1Ms_ThenNeverAsksForAdministratorRights` | No command. |
+| `GivenAdapterNeverSeen_WhenEnsureAtMost1Ms_ThenDoesNothing` | No command. |
+| `GivenUserRefusesToElevate_WhenEnsureAtMost1Ms_ThenReturnsWithTheTimerUnchanged` | A refusal does not throw. |
+| `GivenSettingWrittenButRestartFails_WhenEnsureAtMost1Ms_ThenWarns` | The console shows a warning with the exit code, because the adapter still runs at the old latency. |
+| `GivenProgram_WhenRun_ThenReturnsItsExitCode` | `FtdiLatencyTimer.Run` waits for the program and returns its exit code. |
+
 ### `DynamixelJointFactoryTests`
 
 Checks that joints from `DynamixelJointFactory` delegate to the `JointDriver`.

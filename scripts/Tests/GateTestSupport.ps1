@@ -44,6 +44,16 @@ $script:FakeList = Join-Path $TestDrive 'fake-list.ps1'
 Set-Content -Path $script:FakeList -Value @'
 param($Project, $Configuration, $Filter, $Scenario)
 $scenarioData = Get-Content -Path $Scenario -Raw | ConvertFrom-Json
+if ($scenarioData.listThrows -eq $Filter) { throw 'the listing broke' }
+if ($scenarioData.listTogether) {
+    # Every listing waits until all of them have started, which only happens when they run at the same time.
+    Set-Content -Path "$Scenario.$([guid]::NewGuid().ToString('N')).started" -Value ''
+    $deadline = [DateTime]::UtcNow.AddSeconds(15)
+    while (@(Get-ChildItem -Path "$Scenario.*.started").Count -lt $scenarioData.listTogether) {
+        if ([DateTime]::UtcNow -gt $deadline) { exit 9 }
+        Start-Sleep -Milliseconds 20
+    }
+}
 $key = "$Project|$Filter"
 $listed = if ($scenarioData.lists.PSObject.Properties.Name -contains $key) { $scenarioData.lists.$key } else { $scenarioData.lists.$Filter }
 @($listed) | Where-Object { $_ }

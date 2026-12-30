@@ -85,9 +85,9 @@ All types are in namespace `Dynamixel`.
   composition uses `CreateInitialized`, and only `DynamixelTests` constructs it
   directly, over a fake `DynamixelPort`.
   - `static Eff<NativeSerialPortCommunicationBus> CreateInitialized()`: opens
-    the FTDI device with serial number `FT2H2YMW`, requests 1 ms latency (see Common Pitfalls),
+    the FTDI device with serial number `FT2H2YMW`,
     reads its COM port name and closes it; then creates the SDK port and packet
-    handlers, opens the port (`FailedToOpenPortException` on failure), sets
+    handlers, makes sure the adapter's latency timer is at 1 ms (see Common Pitfalls), opens the port (`FailedToOpenPortException` on failure), sets
     4,000,000 bit/s and a 2 ms packet timeout, which has no effect (see Common
   Pitfalls).
   - Group reads and writes use SDK sync groups, one per `ControlRegister`,
@@ -108,7 +108,9 @@ All types are in namespace `Dynamixel`.
   bus reaches the SDK only through it after `CreateInitialized`, so
   `DynamixelTests` (granted `InternalsVisibleTo`) can construct the bus over a
   fake port without hardware. `FtdiStatus.Check` turns a status of the FTDI
-  library into success or an error naming the attempt.
+  library into success or an error naming the attempt. `FtdiLatencyTimer`
+  reads the adapter's latency timer in Windows and sets it when it is higher
+  than wanted.
 - `LowLevelCommunicationBusNativeInterop`
   (`LowLevelCommunicationBusNativeInterop.cs`): `public static` `DllImport`
   bindings to `Lib\dxl_x64_c_4_0_2.dll` (port handler, packet handler, sync and
@@ -254,9 +256,15 @@ Opening ports and enabling/moving motors are explicit hardware actions; do not r
   `dxl_x64_c_4_0_2.dll`.
 - `CreateInitialized` finds the adapter by FTDI serial number and a Windows COM
   port name; it works only on Windows with that adapter.
-- `CreateInitialized` asks the FTDI device for 1 ms latency, but its comment
-  records that this does not change the COM port's latency; set it by hand in
-  Windows Device Manager.
+- Windows gives a new adapter a latency timer of 16 ms, which every transfer
+  that waits for an answer then takes. `CreateInitialized` checks the setting
+  whenever its effect runs, so in tests and in production. Above 1 ms, Windows
+  asks for administrator rights, and an elevated command writes the setting and
+  restarts the adapter. Windows keeps it, so this happens once per adapter and
+  computer, and again after its driver is reinstalled. When the rights are
+  refused, the console shows a warning, the robot works at the old latency, and
+  the next run asks again. The FTDI library's own `SetLatency` does not work:
+  it holds only until the library closes the device.
 
 ## Verification
 

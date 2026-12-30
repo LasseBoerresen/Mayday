@@ -38,8 +38,8 @@ robot gets the right behavior controller.
 
 - Building the effect is not hardware-free. `DynamixelJointFactory.Create`
   calls `NativeSerialPortCommunicationBus.CreateInitialized`, whose
-  `ConfigurePortLatencyAndGetComPortName` runs immediately: it opens the FTDI
-  adapter with serial number `FT2H2YMW`, sets its latency to 1 ms, reads its
+  `GetComPortName` runs immediately: it opens the FTDI
+  adapter with serial number `FT2H2YMW`, reads its
   COM port name and closes it again. Without the adapter,
   `OpenBySerialNumber` returns a failure status and the method returns an
   error effect instead of throwing, which the test does not inspect.
