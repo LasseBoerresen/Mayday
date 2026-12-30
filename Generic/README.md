@@ -16,8 +16,9 @@ make sense unchanged in a project that has nothing to do with robots.
 
 ## Public APIs
 
-`Generic.Terminals.Terminal`, `SystemTerminal`, `Keyboard`, `SystemKeyboard`, and extension methods for units,
-time, dictionaries, and sequences.
+`Generic.Terminals.Terminal`, `SystemTerminal`, `Keyboard`, `SystemKeyboard`,
+`Screen`, `AnsiScreen`, and extension methods for units, time, dictionaries, and
+sequences.
 
 ## Local Interface & Invariants
 
@@ -87,9 +88,9 @@ All types below are `public static` classes in namespace `Generic`.
 
 ## Subdirectories
 
-- Terminals: [./Terminals/README.md](./Terminals/README.md) - `Terminal` and
-  `Keyboard` interfaces and console-backed `SystemTerminal` and `SystemKeyboard`,
-  the substitutable terminal IO boundary.
+- Terminals: [./Terminals/README.md](./Terminals/README.md) - `Terminal`,
+  `Keyboard` and `Screen` interfaces and console-backed `SystemTerminal`,
+  `SystemKeyboard` and `AnsiScreen`, the substitutable terminal IO boundary.
 
 ## Key Concepts
 
@@ -129,7 +130,10 @@ never the reverse, so it never needs to know which projects use it.
 - `NextDoubleNeg1ToPos1` advances the state of the `Random` passed in.
 - `ExceptionHelper.ThrowExceptionOnAnyKey` writes to the console, blocks on
   `Console.ReadKey`, and always throws.
-- `SystemTerminal` reads standard input and writes standard output
+- `SystemTerminal` reads standard input and writes standard output,
+  `SystemKeyboard.ReadKey` takes key presses from the console, and
+  `AnsiScreen.OfConsole` makes a Windows console follow escape codes and
+  restores its scrolling when the process exits
   (see [Terminals](./Terminals/README.md)).
 
 ## Architectural Constraints
