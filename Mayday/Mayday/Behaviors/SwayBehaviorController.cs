@@ -4,9 +4,6 @@ using Mayday.Domain;
 using Mayday.Domain.MotionPlanning;
 using RobotDomain.Behavior;
 using RobotDomain.Time;
-using UnitsNet;
-using Duration = UnitsNet.Duration;
-using Length = UnitsNet.Length;
 
 namespace Mayday.Behaviors;
 
@@ -19,17 +16,9 @@ public class SwayBehaviorController(
 {
     readonly SwayGoals _goals = new(new Random(), ReachBudget.Measured);
 
-    // Ends the sway loop on a graceful stop, while the planner keeps the robot's shared token until the hard cancel.
-    readonly CancellationTokenSource _loopCancelTokenSource = CancellationTokenSource.CreateLinkedTokenSource(ct);
-
-    // Guards _stopRequested and the goal the loop sets, so no goal is set after a stop has cleared it.
-    readonly Lock _stopLock = new();
-    bool _stopRequested;
+    readonly PlannerGoalLoop _loop = new(motionPlanner, ct, timeProvider, fatalErrorHandler);
 
     bool _hasStoodUp;
-
-    // Within this of the standing height, the body has stood up.
-    static readonly Length StandingTolerance = Length.FromMeters(0.001);
     
     /// <summary>
     /// Blocks while the behavior runs: starts the planner, stands up by the goal <see cref="Motion.StandingStill"/>,
@@ -41,16 +30,8 @@ public class SwayBehaviorController(
     /// </summary>
     public Unit Start()
     {
-        motionPlanner.Start(ct);
-        SetGoalsUntilStopped();
+        _loop.Run(SetNextGoal, SwayGoals.RenewalInterval);
         return Unit.Default;
-    }
-
-    void SetGoalsUntilStopped()
-    {
-        PeriodicScheduler periodicScheduler = new(timeProvider, fatalErrorHandler);
-        periodicScheduler.Run(
-            SetGoalOnce, Duration.FromSeconds(SwayGoals.RenewalInterval.TotalSeconds), _loopCancelTokenSource.Token);
     }
 
     /// <summary>
@@ -59,38 +40,7 @@ public class SwayBehaviorController(
     /// whichever comes first; it never fails because of the deadline. It does not wait for <see cref="Start"/>, which
     /// returns up to one 0.25 s renewal later. The planner keeps running until the robot cancels <c>ct</c>.
     /// </summary>
-    public async Task StopAsync(CancellationToken deadline)
-    {
-        lock (_stopLock)
-        {
-            _stopRequested = true;
-            motionPlanner.Goal = Option<Timed<Motion>>.None;
-        }
-
-        await _loopCancelTokenSource.CancelAsync();
-
-        try
-        {
-            while (!motionPlanner.Status.IsIdle)
-                await Task.Delay(IdlePollInterval, timeProvider, deadline);
-        }
-        catch (OperationCanceledException) when (deadline.IsCancellationRequested)
-        {
-            // The deadline passed first; the caller stops the robot's loops anyway.
-        }
-    }
-
-    // The planner's tick: its status cannot change faster.
-    static readonly TimeSpan IdlePollInterval = TimeSpan.FromMilliseconds(50);
-
-    void SetGoalOnce()
-    {
-        lock (_stopLock)
-        {
-            if (!_stopRequested)
-                SetNextGoal();
-        }
-    }
+    public Task StopAsync(CancellationToken deadline) => _loop.StopAsync(deadline);
 
     /// <summary>
     /// Until the body stands, sets the standing goal, due now, so the planner rises as fast as its lean rate allows.
@@ -98,8 +48,7 @@ public class SwayBehaviorController(
     /// </summary>
     void SetNextGoal()
     {
-        _hasStoodUp |= motionPlanner.Status.AppliedLean.Exists(
-            lean => (lean.Xyz.Z - Motion.StandingStill.Lean.Xyz.Z).Abs() <= StandingTolerance);
+        _hasStoodUp |= motionPlanner.Status.HasReachedHeightOf(Motion.StandingStill);
         if (_hasStoodUp)
             SetNextSwayGoal();
         else

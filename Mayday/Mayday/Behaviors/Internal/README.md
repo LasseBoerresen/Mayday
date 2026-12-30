@@ -10,6 +10,22 @@ without a planner, a scheduler or the robot.
 
 ## Interface
 
+### `PlannerGoalLoop`
+
+The loop of a behavior that moves the robot only by setting the planner's
+goal. Sealed class, constructed with the planner, the robot's token, the clock
+and the `FatalErrorHandler`. File: `PlannerGoalLoop.cs`.
+
+| Member | What it does |
+|---|---|
+| `Run(setNextGoal, interval)` | Starts the planner, then blocks while it calls `setNextGoal` every `interval` on a `PeriodicScheduler`, until a stop or the robot's token ends the loop. |
+| `StopAsync(deadline)` | Clears the planner's goal, under the lock each call of `setNextGoal` takes, so no goal is set after it; ends the loop with the loop's own token; and polls the planner's status every 50 ms until it is idle or `deadline` is cancelled, without failing. |
+
+### `PlannerStatusExtensions`
+
+`HasReachedHeightOf(motion)`: whether the planner's applied lean is within
+0.001 m of the motion's height. File: `PlannerStatusExtensions.cs`.
+
 ### `SwayStep`
 
 How the sway picks each part of its goal. Static class. File: `SwayStep.cs`.
@@ -57,10 +73,14 @@ target is drawn from and the reach budget its leans are drawn within. File:
 
 ## Side Effects
 
-- None. The random draws advance the given generator; `SwayGoals.Next`
-  replaces its current target when it draws a new one.
+- `PlannerGoalLoop.Run` starts the planner and keeps the calling thread busy
+  (`PeriodicScheduler`); it and `StopAsync` set the planner's goal.
+- The random draws advance the given generator; `SwayGoals.Next` replaces its
+  current target when it draws a new one.
 
 ## Verification
 
+- `PlannerGoalLoop` is tested through the controllers that use it, in
+  [Integration/Behaviors](../../../MaydayTests/Integration/Behaviors/README.md).
 - Unit tests: [Unit/Behaviors/Internal](../../../MaydayTests/Unit/Behaviors/Internal/README.md),
   `dotnet test Mayday\MaydayTests\MaydayTests.csproj --filter "FullyQualifiedName~MaydayTests.Unit.Behaviors"`.
