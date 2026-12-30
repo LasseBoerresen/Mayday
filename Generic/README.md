@@ -16,7 +16,7 @@ make sense unchanged in a project that has nothing to do with robots.
 
 ## Public APIs
 
-`Generic.Terminals.Terminal`, `SystemTerminal`, and extension methods for units,
+`Generic.Terminals.Terminal`, `SystemTerminal`, `Keyboard`, `SystemKeyboard`, and extension methods for units,
 time, dictionaries, and sequences.
 
 ## Local Interface & Invariants
@@ -87,8 +87,9 @@ All types below are `public static` classes in namespace `Generic`.
 
 ## Subdirectories
 
-- Terminals: [./Terminals/README.md](./Terminals/README.md) - `Terminal` interface and
-  console-backed `SystemTerminal`, the substitutable terminal IO boundary.
+- Terminals: [./Terminals/README.md](./Terminals/README.md) - `Terminal` and
+  `Keyboard` interfaces and console-backed `SystemTerminal` and `SystemKeyboard`,
+  the substitutable terminal IO boundary.
 
 ## Key Concepts
 

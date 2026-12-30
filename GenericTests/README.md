@@ -12,6 +12,7 @@ builds no robot project. The conventions are in
 | Folder | What it holds |
 |---|---|
 | [Unit](./Unit/README.md) | `UnitsNetExtensionsTests`: angles almost equal modulo full turns. |
+| [Unit/Terminals](./Unit/Terminals/README.md) | `SystemKeyboardTests`: reading a key fails without a console. |
 
 ## Dependencies
 
