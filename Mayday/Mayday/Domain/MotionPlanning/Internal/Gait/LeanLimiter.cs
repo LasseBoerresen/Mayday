@@ -72,7 +72,11 @@ public static class LeanLimiter
                 shift > largestShift ? largestShift / shift : 1.0,
                 rotation > largestRotation ? largestRotation / rotation : 1.0));
 
-        return withinRates == 1.0 ? candidate : applied.InDirectionTo(goal, onPath * withinRates);
+        if (withinRates < 1.0)
+            return applied.InDirectionTo(goal, onPath * withinRates);
+
+        // The goal itself, not a sum that ends a rounding error off it: a goal at the low body height is not below it.
+        return onPath == 1.0 ? goal : candidate;
     }
 
     static bool Allows(

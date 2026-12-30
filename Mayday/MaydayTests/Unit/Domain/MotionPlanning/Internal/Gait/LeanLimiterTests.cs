@@ -73,6 +73,22 @@ public class LeanLimiterTests
     }
 
     [Fact]
+    public void GivenAGoalDueAlready_WhenStepping_ThenEndsExactlyAtTheGoal()
+    {
+        // Given: tilted leans, whose steps are turned and turned back in float, from many heights.
+        var goal = Transform.FromXyz(new Xyz(0, 0, 0.09));
+        var tilted = Q.FromRpy(new Rpy(0.01, 0.005, 0));
+        var leans = Enumerable.Range(0, 60).Select(mm => new Transform(new Xyz(0, 0, 0.0607 + mm / 1000.0), tilted)).ToList();
+
+        // When: 0.02 m/s takes at most 1.5 s.
+        for (var t = TimeSpan.Zero; t < TimeSpan.FromSeconds(2); t += Dt)
+            leans = leans.Select(l => LeanLimiter.Step(l, goal, TimeSpan.Zero, Dt, Parameters)).ToList();
+
+        // Then
+        Assert.All(leans, l => Assert.Equal(goal, l));
+    }
+
+    [Fact]
     public void GivenTheLeanAtItsGoal_WhenNext_ThenStaysAndIsNotHeld()
     {
         // Given
