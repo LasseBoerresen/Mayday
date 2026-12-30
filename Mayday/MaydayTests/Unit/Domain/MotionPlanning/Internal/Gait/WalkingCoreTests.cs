@@ -584,6 +584,28 @@ public class WalkingCoreTests
         });
     }
 
+    [Theory]
+    [InlineData(2, 0, true)]
+    [InlineData(0, 0.01, true)]
+    [InlineData(0, 0, false)]
+    public void GivenALeanBelowTheLowWalkingHeight_WhenNext_ThenTheStanceWidensOnlyForAGoalThatMoves(
+        double forwardCmPerS, double yawRevPerS, bool widens)
+    {
+        // Given
+        var lean = StandingLean with { Xyz = new Xyz(0, 0, GaitReach.LowWalkingHeight.Meters - 0.001) };
+        var twist = Forward(forwardCmPerS) with
+        {
+            Rpy = RpySpeed.Zero with { Y = RotationalSpeed.FromRevolutionsPerSecond(yawRevPerS) },
+        };
+
+        // When
+        var result = TickFor(StandingAt(), GoalOf(twist, lean, TimeSpan.Zero), Dt).Last();
+
+        // Then
+        Assert.Equal(Some(widens ? GaitReach.LowStanceWidth : GaitReach.StanceWidth), result.Status.AppliedStanceWidth);
+        Assert.False(result.Status.TwistClamped);
+    }
+
     [Fact]
     public void GivenALowBody_WhenTheGoalRises_ThenTheFeetStayWideUntilItHasRisenAndThenStepToTheGoalsWidth()
     {

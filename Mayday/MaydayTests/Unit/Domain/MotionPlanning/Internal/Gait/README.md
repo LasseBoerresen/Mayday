@@ -33,6 +33,7 @@ tip moves sideways and up); one 50 ms tick per call.
 | `GivenAFootAndItsLandingPointOutsideItsHardRegion_WhenNext_ThenItCannotLift` | `SwingReach`. |
 | `GivenAFootJustOutsideItsHardRegionWithinTheSettleToleranceOfHome_WhenNext_ThenItStepsIn` | It lifts although it is nearer home than `SettleTolerance`. |
 | `GivenStanding_WhenTheGoalIsLowWithATwist_ThenTheFeetStepWiderAndTheBodySinksWithoutWalking` | The feet land at `LowStanceWidth`, the body does not move, the lean arrives. |
+| `GivenALeanBelowTheLowWalkingHeight_WhenNext_ThenTheStanceWidensOnlyForAGoalThatMoves` (theory) | At least `LowStanceWidth` to walk or turn, the goal's width to stand still. |
 | `GivenALowBody_WhenTheGoalRises_ThenTheFeetStayWideUntilItHasRisenAndThenStepToTheGoalsWidth` | The width follows the applied height, and the feet end on the goal's footprints. |
 | `GivenAFootWhereItCannotReachUnderALowGoal_WhenTicking_ThenTheBodyWaitsAtTheLowBodyHeightUntilItHasSteppedIn` | The lean stays at or above `LowBodyHeight` until every foot stands in reach at the goal. |
 | `GivenAFootHeldInTheAirOverItsFootprint_WhenTheGoalLeans_ThenItStepsDownBeforeTheLeanMoves` | The lean is held until the foot lifts, and the foot lands on the ground. |

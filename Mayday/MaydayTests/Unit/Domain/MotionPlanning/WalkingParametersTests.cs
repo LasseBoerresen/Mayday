@@ -86,6 +86,10 @@ public class WalkingParametersTests
             () => Changed(v => v with { LowStanceWidth = D.StanceWidthRange.Max + Length.FromMeters(0.001) }),
             "lowStanceWidth"),
         new(
+            "low walking height below the low body height",
+            () => Changed(v => v with { LowWalkingHeight = D.LowBodyHeight - Length.FromMeters(0.001) }),
+            "lowWalkingHeight"),
+        new(
             "lift height below 3 cm",
             () => Changed(v => v with { LiftHeight = Length.FromCentimeters(2.9) }),
             "liftHeight"),
@@ -175,6 +179,7 @@ public class WalkingParametersTests
         (Length Min, Length Max) StanceWidthRange,
         Length LowBodyHeight,
         Length LowStanceWidth,
+        Length LowWalkingHeight,
         Length LiftHeight,
         Speed VHalf,
         Length MinimumStep,
@@ -197,13 +202,13 @@ public class WalkingParametersTests
         Ratio JointSpeedHeadroom)
     {
         public static Values Default => new(
-            D.StanceWidthRange, D.LowBodyHeight, D.LowStanceWidth, D.LiftHeight, D.VHalf, D.MinimumStep, D.MaxStepLength, D.SettleTolerance, D.SwingToDriftRatio,
+            D.StanceWidthRange, D.LowBodyHeight, D.LowStanceWidth, D.LowWalkingHeight, D.LiftHeight, D.VHalf, D.MinimumStep, D.MaxStepLength, D.SettleTolerance, D.SwingToDriftRatio,
             D.SettleSpeed, D.MinSwingDuration, D.MaxSwingDuration, D.MaxLegsInAir, D.StabilityMargin,
             D.SoftRegionMargin, D.AverageLinearAcceleration, D.AverageAngularAcceleration, D.MinRampDuration,
             D.MaxSpeed, D.MaxTurnRate, D.LeanShiftRate, D.LeanRotationRate, D.JointSpeedHeadroom);
 
         public WalkingParameters Create() => new(
-            StanceWidthRange, LowBodyHeight, LowStanceWidth, LiftHeight, VHalf, MinimumStep, MaxStepLength, SettleTolerance, SwingToDriftRatio, SettleSpeed,
+            StanceWidthRange, LowBodyHeight, LowStanceWidth, LowWalkingHeight, LiftHeight, VHalf, MinimumStep, MaxStepLength, SettleTolerance, SwingToDriftRatio, SettleSpeed,
             MinSwingDuration, MaxSwingDuration, MaxLegsInAir, StabilityMargin, D.CenterOfMassOffset, SoftRegionMargin,
             AverageLinearAcceleration, AverageAngularAcceleration, MinRampDuration, MaxSpeed, MaxTurnRate, LeanShiftRate,
             LeanRotationRate, JointSpeedHeadroom);

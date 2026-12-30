@@ -58,6 +58,8 @@ public static class WalkingCore
     /// <item><b>Low body.</b> While the lean or its goal is below <see cref="WalkingParameters.LowBodyHeight"/>, the
     /// stance is at least <see cref="WalkingParameters.LowStanceWidth"/> wide and the body does not walk or turn. The
     /// lean goes below that height only once every foot stands where it is in reach at the goal's lean.</item>
+    /// <item><b>Walking low.</b> While the goal walks or turns with the lean or its goal below
+    /// <see cref="WalkingParameters.LowWalkingHeight"/>, the stance is at least as wide too.</item>
     /// <item><b>Twist.</b> The goal's twist is scaled down to <see cref="WalkingParameters.MaxSpeed"/> and
     /// <see cref="WalkingParameters.MaxTurnRate"/>, then by the body-speed factor the last tick left, and ramped
     /// toward.</item>
@@ -92,9 +94,13 @@ public static class WalkingCore
         // The body is low, or about to be: the feet stand wide enough to reach the ground there, and do not walk.
         var isLow = goal.Exists(g => IsLow(g.Lean, parameters) || IsLow(state.AppliedLean, parameters));
 
+        var needsLowStance = isLow || goal.Exists(g => WalksLow(g, state.AppliedLean, parameters));
+
         // The footprints at the goal's stance width, clamped to the widths the legs have room to step at.
         var width = goal.Map(g => ClampedWidth(g.StanceWidth, parameters.StanceWidthRange))
-            .Map(w => isLow && w.Width < parameters.LowStanceWidth ? (Width: parameters.LowStanceWidth, w.Clamped) : w);
+            .Map(w => needsLowStance && w.Width < parameters.LowStanceWidth
+                ? (Width: parameters.LowStanceWidth, w.Clamped)
+                : w);
         var footprints = width.Map(w => MaydayLegId.AllLegIds.ToDictionary(
             l => l, l => Stance.GetFootprintInGroundFrameFor(l, w.Width)));
 
@@ -175,6 +181,17 @@ public static class WalkingCore
         : (width, false);
 
     static bool IsLow(Transform lean, WalkingParameters parameters) => lean.Xyz.Z < parameters.LowBodyHeight;
+
+    // Whether the goal walks or turns with the body, now or at the goal's lean, too low to walk at a narrow stance.
+    static bool WalksLow(WalkingGoal goal, Transform applied, WalkingParameters parameters) =>
+        Moves(goal.Twist)
+        && UnitMath.Min(goal.Lean.Xyz.Z, applied.Xyz.Z) < parameters.LowWalkingHeight;
+
+    // Compares numbers: UnitsNet takes 0 cm/s and 0 m/s for different speeds.
+    static bool Moves(Twist twist) =>
+        twist.Xyz.X.MetersPerSecond != 0
+        || twist.Xyz.Y.MetersPerSecond != 0
+        || twist.Rpy.Y.RevolutionsPerSecond != 0;
 
     // The goal's lean; or, while it is low and some foot is not yet grounded where it is in reach there, that lean no
     // lower than the low body height, or than the body is already. Feet that still had to step out from under a low

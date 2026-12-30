@@ -126,6 +126,14 @@ Walks for a minute in each direction at the fastest twist. File: `WalkingAtTheCa
 |---|---|
 | `GivenStandingRobot_WhenWalkingAMinuteAtTheCap_ThenEveryPropertyHolds` (theory: forward, backward, sideways, turn in place, a mix) | A simulated minute at the twist (5 cm/s or 0.03 rev/s, the cap), then 8 s at zero twist and 1 s without a goal: P1–P7 and P13 every tick, P8 and P9 while walking, P10 at the end of the settling, P11, and that some leg lifted. Prints lifts, distance and the most lookups. |
 
+#### `LowWalkingPropertyTests`
+
+Walks with the body low. File: `LowWalkingPropertyTests.cs`.
+
+| Test | What it checks |
+|---|---|
+| `GivenStandingLowAtTheDefaultWidth_WhenWalking_ThenTheBodyKeepsUpAndEveryPropertyHolds` (theory: 0.09 m and 0.1 m; forward, sideways, forward turning each way) | Lowered at the default width, 20 s at the cap keep P1 to P7 and P13 every tick, and P8 from 5 s on, once the feet have stepped out. Without the wider stance the body stops for good. |
+
 #### `WalkingPropertyTests`
 
 Shorter walks: stopping, turning around and leaning. File: `WalkingPropertyTests.cs`.

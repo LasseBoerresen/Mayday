@@ -129,6 +129,7 @@ File: `WalkingParameters.cs`.
 | `StanceWidthRange` | 0.21 m to 0.315 m | Stance widths the planner walks with, where every leg has room for the minimum step around its footprint at the standing lean, as `StepRoomTests` measures; lengths, not shares of `Stance.DefaultStanceRadius`, because the legs' coverage does not move with the default. Its least width must be above zero and at most its greatest. |
 | `LowBodyHeight` | 0.09 m | Thorax height over the ground below which the body is low: the feet stand at least `LowStanceWidth` wide and the body does not walk. |
 | `LowStanceWidth` | 0.25 m | Least stance width while the body is low, where every foot reaches the ground at every height from 0.03 m to standing. Must lie in `StanceWidthRange`. |
+| `LowWalkingHeight` | 0.105 m | Thorax height below which the feet stand at least `LowStanceWidth` wide to walk or turn: nearer the body, a foot can drift to where no swing out stays in its hard region, and the body then stops for good. Must not be below `LowBodyHeight`. |
 | `LiftHeight` | 3 cm | Swing peak height. |
 | `VHalf` | 3 cm/s | Drift speed at which a step is half the longest step the leg has room for. |
 | `MinimumStep` | 2 cm | Shortest step while drifting. |
@@ -244,7 +245,7 @@ for `IsIdle` and steer by `Pose`. File: `MaydayPlannerStatus.cs`.
 | `IsIdle` | No goal, every foot down and the body at rest: the planner sends nothing. |
 | `IsSeeding` | A goal is set, and the planner waits for the legs' commanded goals to arrive before it takes over. |
 | `CommandedTwist`, `CommandedLean`, `CommandedStanceWidth` | The goal's values, the lean after the reach clamp; `None` without a goal. |
-| `AppliedStanceWidth`, `WidthClamped` | The stance width the feet step to, the goal's clamped to `WalkingParameters.StanceWidthRange` and, while the body is low or going there, at least `LowStanceWidth`, `None` without a goal; whether the goal's width lay outside the range. |
+| `AppliedStanceWidth`, `WidthClamped` | The stance width the feet step to, the goal's clamped to `WalkingParameters.StanceWidthRange` and, while the body is low or going there, or walks below `LowWalkingHeight`, at least `LowStanceWidth`, `None` without a goal; whether the goal's width lay outside the range. |
 | `AchievedTwist`, `TwistClamped` | How fast the body moved this tick; whether the goal's twist was scaled down to `MaxSpeed` and `MaxTurnRate`, or to zero because the body is low. |
 | `TimedOut` | The goal was not set again within the goal timeout, so its twist was replaced by zero. |
 | `AppliedLean`, `LeanHeld` | The lean sent this tick, `None` until the planner takes over, and again from when a goal is set on a planner that turned idle until it takes over afresh; whether the lean was kept where it was this tick, because the step toward the goal would take a foot out of reach or crowd the next leg to lift. |
@@ -416,6 +417,10 @@ wide stance, so a goal below it, or a body still below it, widens the stance
 to `LowStanceWidth` and zeroes the twist. The body sinks past that height only
 once every foot stands where it reaches at the goal's lean, and the feet step
 in to the goal's width once it has risen past it again.
+
+Between that height and `WalkingParameters.LowWalkingHeight` the body stands at
+the goal's width, but walks and turns on a stance at least `LowStanceWidth`
+wide, so every foot that drifts keeps room to lift.
 
 Mayday sits down and stands up as it does anything else, by a goal: setting
 `Motion.Sitting` steps the feet out and lowers the body to the floor, setting

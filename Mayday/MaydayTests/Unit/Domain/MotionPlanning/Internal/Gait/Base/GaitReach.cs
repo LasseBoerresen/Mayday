@@ -29,12 +29,15 @@ sealed class GaitReach : LegReach
     /// <summary>The low body height, below <see cref="StandingLean"/>'s, fixed like the widths.</summary>
     public static readonly Length LowBodyHeight = Length.FromMeters(0.06);
 
+    /// <summary>Between <see cref="LowBodyHeight"/> and <see cref="StandingLean"/>'s height.</summary>
+    public static readonly Length LowWalkingHeight = Length.FromMeters(0.07);
+
     /// <summary>The least stance width of a low body, a step wider than <see cref="StanceWidth"/>.</summary>
     public static readonly Length LowStanceWidth = StanceWidth * 1.1;
 
     /// <summary>
-    /// The robot's default walking parameters, but with <see cref="StanceWidthRange"/>, <see cref="LowBodyHeight"/> and
-    /// <see cref="LowStanceWidth"/>.
+    /// The robot's default walking parameters, but with <see cref="StanceWidthRange"/>, <see cref="LowBodyHeight"/>,
+    /// <see cref="LowStanceWidth"/> and <see cref="LowWalkingHeight"/>.
     /// </summary>
     public static readonly WalkingParameters Parameters = WithStabilityMargin(WalkingParameters.Default.StabilityMargin);
 
@@ -46,7 +49,7 @@ sealed class GaitReach : LegReach
     {
         var d = WalkingParameters.Default;
         return new WalkingParameters(
-            StanceWidthRange, LowBodyHeight, LowStanceWidth, d.LiftHeight, d.VHalf, d.MinimumStep, d.MaxStepLength, d.SettleTolerance, d.SwingToDriftRatio,
+            StanceWidthRange, LowBodyHeight, LowStanceWidth, LowWalkingHeight, d.LiftHeight, d.VHalf, d.MinimumStep, d.MaxStepLength, d.SettleTolerance, d.SwingToDriftRatio,
             d.SettleSpeed, d.MinSwingDuration, d.MaxSwingDuration, d.MaxLegsInAir, margin, d.CenterOfMassOffset,
             d.SoftRegionMargin, d.AverageLinearAcceleration, d.AverageAngularAcceleration, d.MinRampDuration,
             d.MaxSpeed, d.MaxTurnRate, d.LeanShiftRate, d.LeanRotationRate, d.JointSpeedHeadroom);
