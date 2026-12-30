@@ -3,6 +3,7 @@ using LanguageExt;
 using Mayday.Domain;
 using Mayday.Domain.MotionPlanning;
 using Mayday.Domain.MotionPlanning.Internal.Gait;
+using RobotDomain.Geometry;
 using TestSupport;
 using UnitsNet;
 using Xunit;
@@ -15,7 +16,6 @@ namespace MaydayTests.Unit.Domain.MotionPlanning.Internal.Gait;
 public class BodySpeedLimitTests
 {
     static readonly WalkingParameters Parameters = WalkingParameters.Default;
-    static readonly Length Allowance = Length.FromCentimeters(1.5);
 
     public record TestInput(
         TestId Id,
@@ -26,17 +26,17 @@ public class BodySpeedLimitTests
         public override string ToString() => Id;
     }
 
-    // Default MaxSwingDuration 0.8 s: at 5 cm/s a foot drifts 4 cm during the longest swing.
+    // At 0.05 m/s a foot drifts 0.04 m during the longest swing of 0.8 s and 0.0075 m during the shortest ramp of 0.3 s.
     public static TheoryData<TestInput> DataFor_GivenGroundedLegs_WhenFor_ThenTheLegWithTheLeastRoomSetsTheFactor() =>
     [
         new("no leg drifts: no limit", [(MaydayLegId.LeftFront, 1, 0)], 1, None),
-        new("room for the longest swing and the allowance: no limit", [(MaydayLegId.LeftFront, 6, 5)], 1, None),
-        new("travel of the allowance: stop", [(MaydayLegId.LeftFront, 1.5, 5)], 0, Some(MaydayLegId.LeftFront)),
-        new("travel below the allowance: stop", [(MaydayLegId.LeftFront, 0.5, 5)], 0, Some(MaydayLegId.LeftFront)),
-        new("in between: in proportion", [(MaydayLegId.LeftFront, 3.5, 5)], 0.5, Some(MaydayLegId.LeftFront)),
+        new("room for the swing, braking and the margin: no limit", [(MaydayLegId.LeftFront, 5.26, 5)], 1, None),
+        new("travel of the margin: stop", [(MaydayLegId.LeftFront, 0.5, 5)], 0, Some(MaydayLegId.LeftFront)),
+        new("no travel: stop", [(MaydayLegId.LeftFront, 0, 5)], 0, Some(MaydayLegId.LeftFront)),
+        new("in between: in proportion", [(MaydayLegId.LeftFront, 2.875, 5)], 0.5, Some(MaydayLegId.LeftFront)),
         new(
             "several legs: the least room",
-            [(MaydayLegId.LeftFront, 3.5, 5), (MaydayLegId.RightBack, 2.5, 5), (MaydayLegId.LeftCenter, 1, 0)],
+            [(MaydayLegId.LeftFront, 2.875, 5), (MaydayLegId.RightBack, 1.6875, 5), (MaydayLegId.LeftCenter, 1, 0)],
             0.25,
             Some(MaydayLegId.RightBack)),
     ];
@@ -50,23 +50,37 @@ public class BodySpeedLimitTests
             l.LegId, Length.FromCentimeters(l.HardTravelCm), Speed.FromCentimetersPerSecond(l.DriftCmPerS)));
 
         // When
-        var limit = BodySpeedLimit.For(legs, Allowance, Parameters);
+        var limit = BodySpeedLimit.For(legs, Forward(Speed.FromMetersPerSecond(0.05)), Parameters);
 
         // Then
         Assert.Equal(input.FactorExpected, limit.Factor, 1e-9);
         Assert.Equal(input.LimitingLegExpected, limit.LimitingLeg);
     }
 
-    [Fact]
-    public void GivenDefaultParameters_WhenBrakingAllowance_ThenIsWhatTheFarthestFootMovesWhileBraking()
+    [Theory]
+    [InlineData(0.03, 0.05)]
+    [InlineData(0.03, 0.2)]
+    [InlineData(0.03, 1)]
+    [InlineData(0.08, 0.08)] // Room to walk so fast that braking takes longer than the shortest ramp.
+    public void GivenAFootNearItsEdge_WhenForAFasterTwist_ThenTheBodyStillStopsJustInTimeAndMovesNoSlower(
+        double travelMeters, double metersPerSecond)
     {
-        // Given: 0.3 s, the shortest ramp, to brake from 5 cm/s and 0.03 rev/s; the farthest footprint 26.88 cm out.
-        var farthest = Length.FromCentimeters(26.88);
+        // Given
+        var travel = Length.FromMeters(travelMeters);
+        var commanded = Speed.FromMetersPerSecond(metersPerSecond);
 
         // When
-        var allowance = BodySpeedLimit.BrakingAllowance(Parameters, farthest);
+        var factor = BodySpeedLimit.For([(MaydayLegId.LeftFront, travel, commanded)], Forward(commanded), Parameters).Factor;
 
-        // Then: (5 cm/s + 0.03 · 2π rad/s · 26.88 cm) · 0.3 s / 2.
-        Assert.Equal((5 + 0.03 * 2 * Math.PI * 26.88) * 0.3 / 2, allowance.Centimeters, 1e-9);
+        // Then: the longest swing at that share, then a ramp to rest over its own duration.
+        var speed = commanded * factor;
+        var braking = Math.Max(
+            Parameters.MinRampDuration.TotalSeconds,
+            speed.MetersPerSecond / Parameters.AverageLinearAcceleration.MetersPerSecondSquared);
+        var moved = Length.FromMeters(
+            speed.MetersPerSecond * (Parameters.MaxSwingDuration.TotalSeconds + braking / 2));
+        Assert.Equal((travel - BodySpeedLimit.Margin).Meters, moved.Meters, 1e-8); // The braking time is whole 100 ns.
     }
+
+    static Twist Forward(Speed speed) => new(XyzSpeed.Zero with { X = speed }, RpySpeed.Zero);
 }

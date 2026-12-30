@@ -74,7 +74,7 @@ On `Base/GaitReach`'s regions, every foot on its footprint.
 | Test | What it checks |
 |---|---|
 | `GivenGroundedLegs_WhenFor_ThenTheLegWithTheLeastRoomSetsTheFactor` (theory) | The factor formula, its clamps, non-drifting legs and the limiting leg. |
-| `GivenDefaultParameters_WhenBrakingAllowance_ThenIsWhatTheFarthestFootMovesWhileBraking` | About 1.5 cm by default. |
+| `GivenAFootNearItsEdge_WhenForAFasterTwist_ThenTheBodyStillStopsJustInTimeAndMovesNoSlower` (theory: 0.05, 0.2 and 1 m/s near the edge, and 0.08 m/s with room to walk so fast that braking takes longer than the shortest ramp) | The longest swing and the ramp to rest use up the foot's room but for the margin, whatever twist is commanded. |
 
 ### `MinimumJerkTests`
 

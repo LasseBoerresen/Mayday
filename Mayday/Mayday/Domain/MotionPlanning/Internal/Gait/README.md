@@ -193,8 +193,8 @@ regions. File: `BodySpeedLimit.cs`.
 | Member | What it does |
 |---|---|
 | `Factor`, `LimitingLeg`, `None` | The share of the commanded twist, 0 to 1, and the leg that set it; `None` is 1, set by no leg. |
-| `BrakingAllowance(parameters, farthestFootprint)` | How far a foot moves while the body brakes from `MaxSpeed` and `MaxTurnRate`: half the farthest footprint's speed over the ramp duration. About 1.5 cm by default. |
-| `For(groundedLegs, brakingAllowance, parameters)` | Per drifting leg with travel `T` to its hard region's edge at drift speed `v`, `(T − allowance) / (v · MaxSwingDuration)` clamped to 0..1; the smallest, with its leg, or `None`. |
+| `Margin` | 0.005 m: what a foot keeps to its hard region's edge. |
+| `For(groundedLegs, commanded, parameters)` | Per drifting leg, the largest share of the commanded twist, 0 to 1, at which its travel to its hard region's edge, less `Margin`, lasts for `MaxSwingDuration` and then the ramp to rest from that share; the smallest, with its leg, or `None`. Braking counts from the speed the body moves at, so commanding a faster twist never slows it. |
 
 ### `LeanFit`
 

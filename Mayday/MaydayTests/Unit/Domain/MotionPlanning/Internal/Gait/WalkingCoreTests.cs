@@ -221,14 +221,14 @@ public class WalkingCoreTests
     [Fact]
     public void GivenAFootThatCannotLiftNearItsHardRegionsEdge_WhenWalking_ThenTheBodySlowsByItsRoomAndNamesIt()
     {
-        // Given: the left front foot moved back along its drift until it has under 3 cm to the edge of its hard region,
+        // Given: the left front foot moved back along its drift until it has under 2 cm to the edge of its hard region,
         // where it wants to lift but cannot while its neighbour, the left centre leg, swings.
         var twist = Forward(2);
         var lean = StandingLean;
         var offset = Enumerable.Range(0, 200)
             .Select(mm => -mm / 1000.0)
             .First(x => Regions.HardTravel(
-                MaydayLegId.LeftFront, Footprints[MaydayLegId.LeftFront] + new Xyz(x, 0, 0), twist, lean).Centimeters < 3);
+                MaydayLegId.LeftFront, Footprints[MaydayLegId.LeftFront] + new Xyz(x, 0, 0), twist, lean).Centimeters < 2);
         var standing = StandingAt((MaydayLegId.LeftFront, offset, 0));
         var swing = SwingPath.Between(
             Footprints[MaydayLegId.LeftCenter], Footprints[MaydayLegId.LeftCenter], TimeSpan.FromSeconds(0.8), Parameters);

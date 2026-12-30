@@ -128,9 +128,7 @@ public static class WalkingCore
         steps.IfSome(st => StepLegs(legs, blocked, remaining, st, twist, ramp.Target, lean, leansToReach, tick));
 
         // Stage 7: how fast the feet left on the ground let the body move next tick.
-        var limit = footprints.Match(
-            fp => LimitBodySpeed(legs, fp, commanded, lean, tick),
-            () => BodySpeedLimit.None);
+        var limit = footprints.IsSome ? LimitBodySpeed(legs, commanded, lean, tick) : BodySpeedLimit.None;
 
         // Stage 8: one step toward the goal's lean, unless it takes a foot out of reach or leaves no leg room to lift.
         // A low goal is approached down to the low body height until every foot stands where it reaches there.
@@ -263,19 +261,16 @@ public static class WalkingCore
     // Stage 7, over the legs grounded after this tick's lifts, at the capped commanded twist.
     static BodySpeedLimit LimitBodySpeed(
         Dictionary<MaydayLegId, LegState> legs,
-        Dictionary<MaydayLegId, Xyz> footprints,
         Twist commanded,
         Transform lean,
         Tick tick)
     {
-        var farthest = footprints.Values.Max(f => HorizontalDistance(f, Xyz.Zero));
-        var allowance = BodySpeedLimit.BrakingAllowance(tick.Parameters, farthest);
         return BodySpeedLimit.For(
             Grounded(legs).Select(g => (
                 g.LegId,
                 tick.Regions.HardTravel(g.LegId, g.Leg.Position, commanded, lean),
                 GroundMotion.DriftSpeed(g.Leg.Position, commanded))),
-            allowance,
+            commanded,
             tick.Parameters);
     }
 

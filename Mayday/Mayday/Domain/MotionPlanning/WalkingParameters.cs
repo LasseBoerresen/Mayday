@@ -49,7 +49,7 @@ public sealed record WalkingParameters
         minRampDuration: TimeSpan.FromSeconds(0.3),
         // Within what the gait sustains, measured on echo with the 1/128 m map and the 1 rev/s joint speed limit over
         // a minute in each of 8 directions (MAY-121 Step 6): full speed up to 6 cm/s, and about 0.043 rev/s of a
-        // commanded 0.05 rev/s turn. The braking allowance grows with both.
+        // commanded 0.05 rev/s turn.
         maxSpeed: Speed.FromCentimetersPerSecond(5),
         maxTurnRate: RotationalSpeed.FromRevolutionsPerSecond(0.03),
         leanShiftRate: Speed.FromCentimetersPerSecond(2),
