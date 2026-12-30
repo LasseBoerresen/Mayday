@@ -146,6 +146,32 @@ Describe 'gate.ps1 -Physical' {
         $result.Output | Should -Match 'Listing the tests matching .* failed \(exit 3\)'
     }
 
+    It 'GivenListingThePhysicalTestsThrows_WhenRun_ThenFailsWithItsMessage' {
+        # Given
+        $scenario = New-Scenario
+        $scenario.listThrows = $script:QuarantinedPhysicalList
+
+        # When
+        $result = Invoke-PhysicalGate $scenario
+
+        # Then
+        $result.ExitCode | Should -Not -Be 0
+        $result.Output | Should -Match 'the listing broke'
+        Get-Runs | Should -BeNullOrEmpty
+    }
+
+    It 'GivenTwoProjects_WhenRun_ThenListsAllTheirPhysicalTestsAtTheSameTime' {
+        # Given: two projects, each listed with and without the quarantined tests; every listing waits for the others
+        $scenario = New-Scenario
+        $scenario.listTogether = 4
+
+        # When
+        $result = Invoke-PhysicalGate $scenario -Projects 'A/ATests.csproj', 'B/BTests.csproj'
+
+        # Then
+        $result.ExitCode | Should -Be 0
+    }
+
     It 'GivenNoQuarantinedPhysicalTest_WhenRun_ThenPasses' {
         # Given: an empty quarantine is the goal, not a fault
         $scenario = New-Scenario
