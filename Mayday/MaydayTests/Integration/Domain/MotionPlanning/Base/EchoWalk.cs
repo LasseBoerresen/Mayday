@@ -118,7 +118,7 @@ internal sealed class EchoWalk
     }
 
     /// <summary>
-    /// P1 to P7 and P13 on every tick. While a robot stands up, P5 and P7 hold for each foot from when it first is in its
+    /// P1 to P7, P13 and P15 (neighbouring legs keep <see cref="LegClearance.Least"/> apart) on every tick. While a robot stands up, P5 and P7 hold for each foot from when it first is in its
     /// hard region.
     /// </summary>
     internal void AssertEveryTickProperty(string id) => AssertEveryTickProperty(id, Observations);
@@ -167,6 +167,14 @@ internal sealed class EchoWalk
             Assert.True(
                 entered.All(l => !legs[l].OutsideHardRegion),
                 $"{tick}: P7, a leg is flagged outside its hard region.");
+
+            // P15
+            foreach (var (a, b) in Neighbours)
+            {
+                var apart = LegClearance.Between(a, legs[a].GroundPosition, b, legs[b].GroundPosition, lean);
+                Assert.True(
+                    apart >= LegClearance.Least, $"{tick}: P15, {a} and {b} are {apart.Meters:F3} m apart.");
+            }
 
             // P13
             Assert.True(

@@ -60,7 +60,7 @@ File: `StepRoomTests.cs`.
 
 | Test | What it checks |
 |---|---|
-| `GivenDefaultMap_WhenStandingStill_ThenEveryLegsShareHoldsA6CmStep` | On a 5 mm ground-plane grid, finds each leg's coverage as [`LegRegions`](../../../../Mayday/Domain/MotionPlanning/Internal/Gait/README.md) filters it: tips the map covers, at least 6 cm beyond the coxa mount along the leg's outward direction, with the femur at −0.25 rev or above, and overlaps between legs split by the nearer mount. Prints each leg's area, its largest disc and a coverage map, and asserts every leg's largest disc has a radius of at least 3 cm plus 1/64 m (a 6 cm step in any direction, with margin). |
+| `GivenDefaultMap_WhenStandingStill_ThenEveryLegsShareHoldsA6CmStep` | On a 5 mm ground-plane grid, finds each leg's coverage as [`LegRegions`](../../../../Mayday/Domain/MotionPlanning/Internal/Gait/README.md) filters it: tips the map covers, at least 6 cm beyond the coxa mount along the leg's outward direction, with the femur at −0.25 rev or above, and, stricter than `LegRegions`, whose legs' coverages overlap, overlaps between legs split by the nearer mount. Prints each leg's area, its largest disc and a coverage map, and asserts every leg's largest disc has a radius of at least 3 cm plus 1/64 m (a 6 cm step in any direction, with margin). |
 | `GivenDefaultMap_WhenStandingStillAtEveryWidthInTheRange_ThenEveryLegHasRoomForTheMinimumStepAtItsFootprint` | On the same coverage, each leg's room at its footprint scaled to a stance width: how far its coverage reaches from the footprint along the heading where it reaches least, on rays every 1/360 rev, to the last covered point within 0.5 mm. Prints the room from 0.19 m to 0.34 m, every 0.005 m, and the widest run of those widths around the default where every leg has room; asserts that every width in `WalkingParameters.StanceWidthRange`, every 0.005 m from its least and its greatest, leaves every leg at least half the minimum step, plus the soft-region margin, plus one region cell (0.0356 m). |
 
 ### `TrackingMaydayMotionPlannerTests`
@@ -102,7 +102,7 @@ the planner under a `FakeTimeProvider`. File: `SitDownStandUpByGoalTests.cs`.
 
 ### The walking property tests
 
-Five classes, which xUnit runs in parallel because a walk is deterministic and
+Six classes, which xUnit runs in parallel because a walk is deterministic and
 shares nothing that changes with another. Through
 [`EchoWalk`](Base/README.md) each walks the planner on an echo structure with the default map, recording what
 it sends (`RecordingMaydayStructure`), tick by tick under a `FakeTimeProvider`
@@ -116,15 +116,25 @@ flagged), P6 (no joint turns faster than the joint speed limit between ticks),
 P8 (the body keeps at least half the capped twist over every 2 s window after
 the first second), P9 (no leg lifts again within one swing of landing), P10 (feet home after
 settling), P11 (idle after the goal is cleared), P12 (the goal timeout), P13
-(at most 1,000 lookups a tick) and P14 (the pose).
+(at most 1,000 lookups a tick), P14 (the pose) and P15 (neighbouring legs at
+least `LegClearance.Least` apart).
 
 #### `WalkingAtTheCapPropertyTests`
 
-Walks for a minute in each direction at the fastest twist. File: `WalkingAtTheCapPropertyTests.cs`.
+Walks for a minute in each direction at 0.05 m/s or 0.03 rev/s, twists the body keeps up with at the default stance. File: `WalkingAtTheCapPropertyTests.cs`.
 
 | Test | What it checks |
 |---|---|
-| `GivenStandingRobot_WhenWalkingAMinuteAtTheCap_ThenEveryPropertyHolds` (theory: forward, backward, sideways, turn in place, a mix) | A simulated minute at the twist (5 cm/s or 0.03 rev/s, the cap), then 8 s at zero twist and 1 s without a goal: P1–P7 and P13 every tick, P8 and P9 while walking, P10 at the end of the settling, P11, and that some leg lifted. Prints lifts, distance and the most lookups. |
+| `GivenStandingRobot_WhenWalkingAMinuteAtTheCap_ThenEveryPropertyHolds` (theory: forward, backward, sideways, turn in place, a mix) | A simulated minute at the twist (0.05 m/s or 0.03 rev/s), then 8 s at zero twist and 1 s without a goal: P1–P7, P13 and P15 every tick, P8 and P9 while walking, P10 at the end of the settling, P11, and that some leg lifted. Prints lifts, distance and the most lookups. |
+
+#### `FastWalkingPropertyTests`
+
+Walks for 30 s at `MaxSpeed` and `MaxTurnRate`. File: `FastWalkingPropertyTests.cs`.
+
+| Test | What it checks |
+|---|---|
+| `GivenWideStance_WhenWalkingAtTheCap_ThenTheBodyKeepsUpStopsAndEveryPropertyHolds` (theory: forward, backward, sideways, turn in place) | At the 0.25 m stance, then 8 s at zero twist: P1 to P7, P13 and P15 every tick, P8 while walking, and P10 at the end. |
+| `GivenDefaultStance_WhenWalkingAtTheCap_ThenEveryPropertyHoldsAndTheBodyMovesOn` (theory: forward, sideways, turn in place, two walks that turn) | At the default stance the feet's room holds the body back, so P8 does not hold: the same properties every tick, and at least a quarter of the twist on average. |
 
 #### `LowWalkingPropertyTests`
 
@@ -132,7 +142,7 @@ Walks with the body low. File: `LowWalkingPropertyTests.cs`.
 
 | Test | What it checks |
 |---|---|
-| `GivenStandingLowAtTheDefaultWidth_WhenWalking_ThenTheBodyKeepsUpAndEveryPropertyHolds` (theory: 0.09 m and 0.1 m; forward, sideways, forward turning each way) | Lowered at the default width, 20 s at the cap keep P1 to P7 and P13 every tick, and P8 from 5 s on, once the feet have stepped out. Without the wider stance the body stops for good. |
+| `GivenStandingLowAtTheDefaultWidth_WhenWalking_ThenTheBodyKeepsUpAndEveryPropertyHolds` (theory: 0.09 m and 0.1 m; forward, sideways, forward turning each way) | Lowered at the default width, 20 s at up to 0.05 m/s keep P1 to P7, P13 and P15 every tick, and P8 from 5 s on, once the feet have stepped out. Without the wider stance the body stops for good. |
 
 #### `WalkingPropertyTests`
 
@@ -162,8 +172,8 @@ Sway, from its stand-up. File: `SwayWalkingPropertyTests.cs`.
 
 | Test | What it checks |
 |---|---|
-| `GivenSwaysWakeUp_WhenSwayingAMinuteAtZeroTwist_ThenTheBodyLeansAndEveryPropertyHolds` | Sway's stand-up: from `Sitting`, the goal `Motion.StandingStill`, observed for 14 s, each foot held to P5 and P7 from when it first is in its hard region; then a seeded random `SwayStep` lean every 2 s for a simulated minute: P1–P7 and P13 every tick, P10 at the end, and the body shifts more than 0.01 m from the standing lean during the sway, the rise left out. |
-| `GivenSwaysWakeUp_WhenSwayingThreeMinutesWithTwistAndWidth_ThenItStepsEveryPropertyHoldsAndThePoseStaysNear` | Sway's stand-up, as above, then three simulated minutes of seeded (166) `SwayGoals`, renewed every 0.25 s from the planner's pose as the controller renews them, then 8 s standing still: P1–P7 and P13 every tick, P10 at the end, no goal times out, the body turns, legs lift, counted from the end of the stand-up's step-in, at least 18 and at most 234 times (13 per leg per minute; 218 at the 0.215 m stance, 201 at 0.2675 m), and the dead-reckoned pose stays within the sway's range, 0.03 m and 0.02 rev of where the sway started, at every tick. Prints the lifts, the farthest pose and the widths. |
+| `GivenSwaysWakeUp_WhenSwayingAMinuteAtZeroTwist_ThenTheBodyLeansAndEveryPropertyHolds` | Sway's stand-up: from `Sitting`, the goal `Motion.StandingStill`, observed for 14 s, each foot held to P5 and P7 from when it first is in its hard region; then a seeded random `SwayStep` lean every 2 s for a simulated minute: P1–P7, P13 and P15 every tick, P10 at the end, and the body shifts more than 0.01 m from the standing lean during the sway, the rise left out. |
+| `GivenSwaysWakeUp_WhenSwayingThreeMinutesWithTwistAndWidth_ThenItStepsEveryPropertyHoldsAndThePoseStaysNear` | Sway's stand-up, as above, then three simulated minutes of seeded (166) `SwayGoals`, renewed every 0.25 s from the planner's pose as the controller renews them, then 8 s standing still: P1–P7, P13 and P15 every tick, P10 at the end, no goal times out, the body turns, legs lift, counted from the end of the stand-up's step-in, at least 18 and at most 234 times (13 per leg per minute; 218 at the 0.215 m stance, 201 at 0.2675 m), and the dead-reckoned pose stays within the sway's range, 0.03 m and 0.02 rev of where the sway started, at every tick. Prints the lifts, the farthest pose and the widths. |
 
 #### `WalkingSequencePropertyTests`
 

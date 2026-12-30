@@ -9,7 +9,8 @@ namespace Mayday.Domain.MotionPlanning.Internal.Gait;
 /// <summary>
 /// Where each leg can put its foot, per leg in the leg's own frame, as the leg is fixed to the thorax:
 /// <list type="bullet">
-/// <item><b>Coverage</b>: the tip positions the leg's reach covers, clear of the body and of the other legs.</item>
+/// <item><b>Coverage</b>: the tip positions the leg's reach covers, clear of the body. Legs' coverages overlap;
+/// <see cref="LegClearance"/> keeps the legs apart.</item>
 /// <item><b>Hard region</b>: the coverage less its outermost layer of cells, where the reach covers every point; no
 /// foot leaves it in normal operation.</item>
 /// <item><b>Soft region</b>: the part of the hard region at least a margin from its edge, where feet stay while
@@ -40,9 +41,6 @@ public sealed class LegRegions
     // Coverage filter: the tip at least this far beyond the leg's mount along its outward direction, the leg frame's
     // x axis. Without it, every leg's coverage reaches far under the body (knowledge/findings/leg-step-room.md).
     static readonly Length LeastDistanceBeyondMount = Length.FromCentimeters(6);
-
-    static readonly Dictionary<MaydayLegId, Transform> Mounts =
-        MaydayLegId.AllLegIds.ToDictionary(l => l, Thorax.TransformFor);
 
     /// <summary>
     /// The version of <see cref="Survey"/>. Bump it whenever the survey of an unchanged posture map can change: its
@@ -100,7 +98,6 @@ public sealed class LegRegions
     /// <item><paramref name="reach"/> covers its points toward at least one neighbour, and where it covers the centre,
     /// does so with a femur at <see cref="LegReach.LowestSafeFemurAngle"/> or above in the posture from
     /// <see cref="MaydayLegPosture.Standing"/>;</item>
-    /// <item>no other leg whose mount is nearer, seen from above in the thorax frame, passes the first two.</item>
     /// </list>
     /// A point is looked up at its nearest cell centre; a point outside the box is in no region. Asks
     /// <paramref name="reach"/> for a posture only where it covers.
@@ -116,9 +113,9 @@ public sealed class LegRegions
     public static LegRegions Build(LegReach reach) => From(Survey(reach));
 
     /// <summary>
-    /// The slow part of <see cref="Build"/>: per leg, the grid cells that pass the first two of its coverage
-    /// conditions, each with the neighbours toward which <paramref name="reach"/> covers its points. Asks
-    /// <paramref name="reach"/> for a posture only where it covers.
+    /// The slow part of <see cref="Build"/>: per leg, the grid cells that pass its coverage conditions, each with the
+    /// neighbours toward which <paramref name="reach"/> covers its points. Asks <paramref name="reach"/> for a posture
+    /// only where it covers.
     /// </summary>
     public static LegReachSurvey Survey(LegReach reach) =>
         // Legs are independent until their shares are split, and probing the reach is most of the work.
@@ -127,14 +124,14 @@ public sealed class LegRegions
 
     /// <summary>
     /// The regions <see cref="Build"/> gives for a reach whose <see cref="Survey"/> is <paramref name="survey"/>:
-    /// splits the legs' shares and erodes the hard regions, without asking a reach anything.
+    /// erodes the hard regions, without asking a reach anything.
     /// </summary>
     /// <exception cref="KeyNotFoundException">The survey lacks a leg.</exception>
     /// <exception cref="ArgumentException">A cell's centre is not the centre of a cell of the grid.</exception>
     public static LegRegions From(LegReachSurvey survey)
     {
         var reached = MaydayLegId.AllLegIds.ToDictionary(l => l, l => Grid.FromReachedCells(survey.Legs[l]));
-        var grids = MaydayLegId.AllLegIds.ToDictionary(l => l, l => reached[l].SharedWith(l, reached).Eroded());
+        var grids = MaydayLegId.AllLegIds.ToDictionary(l => l, l => reached[l].Eroded());
 
         return new LegRegions(grids);
     }
@@ -178,15 +175,15 @@ public sealed class LegRegions
         Travel(legId, groundPoint, twist, lean, _grids[legId].InHard);
 
     /// <summary>
-    /// The longest step the leg has room for at <paramref name="footprint"/>: twice the smaller of its soft-region
-    /// travel forward and backward along the drift path, at most <see cref="WalkingParameters.MaxStepLength"/>.
+    /// The longest step the leg has room for through <paramref name="footprint"/>: its soft-region travel forward and
+    /// backward along the drift path together, at most <see cref="WalkingParameters.MaxStepLength"/>.
     /// </summary>
     public Length MaxStep(
         MaydayLegId legId, Xyz footprint, Twist twist, Transform lean, WalkingParameters parameters)
     {
         var forward = RemainingTravel(legId, footprint, twist, lean, parameters);
         var backward = RemainingTravel(legId, footprint, GroundMotion.Reversed(twist), lean, parameters);
-        var room = 2 * (forward < backward ? forward : backward);
+        var room = forward + backward;
 
         return room < parameters.MaxStepLength ? room : parameters.MaxStepLength;
     }
@@ -225,7 +222,7 @@ public sealed class LegRegions
             CultureInfo.InvariantCulture, $"cells x and y {MinXy} to {MaxXy}, z {MinZ} to {MaxZ}");
 
         // Per cell, one bit per neighbour offset: whether the reach covers the cell's points toward that neighbour,
-        // zero for a cell the filters reject. The cells in the leg's share; the hard region; each hard cell's
+        // zero for a cell the filters reject. The cells in coverage; the hard region; each hard cell's
         // clearance.
         readonly int[] _reached;
         readonly bool[] _coverage;
@@ -371,23 +368,6 @@ public sealed class LegRegions
                     >= LegReach.LowestSafeFemurAngle);
         }
 
-        // These reached cells less those that another leg with a nearer mount reaches too.
-        public Grid SharedWith(MaydayLegId legId, Dictionary<MaydayLegId, Grid> reached)
-        {
-            var shared = (bool[])_coverage.Clone();
-            foreach (var cell in Cells.Where(c => _coverage[IndexOf(c)]))
-            {
-                var inThorax = (Mounts[legId] + Transform.FromXyz(CentreOf(cell))).Xyz;
-                var distance = HorizontalDistance(inThorax, Mounts[legId].Xyz);
-                shared[IndexOf(cell)] = !MaydayLegId.AllLegIds.Any(other =>
-                    other != legId
-                    && HorizontalDistance(inThorax, Mounts[other].Xyz) < distance
-                    && reached[other].Reaches(inThorax.ViewedFrom(other)));
-            }
-
-            return new Grid(_reached, shared, [], []);
-        }
-
         // This coverage with its hard region, the coverage less its outermost layer, and each hard cell's clearance.
         public Grid Eroded()
         {
@@ -417,12 +397,6 @@ public sealed class LegRegions
             && _hard.SequenceEqual(other._hard)
             && _clearanceMeters.SequenceEqual(other._clearanceMeters);
 
-        bool Reaches(Xyz point)
-        {
-            var cell = CellOf(point);
-            return InBox(cell) && _reached[IndexOf(cell)] != 0;
-        }
-
         public bool InCoverage(Xyz point)
         {
             var cell = CellOf(point);
@@ -443,8 +417,5 @@ public sealed class LegRegions
 
         static int SquaredCentreDistanceInCells((int I, int J, int K) a, (int I, int J, int K) b) =>
             (a.I - b.I) * (a.I - b.I) + (a.J - b.J) * (a.J - b.J) + (a.K - b.K) * (a.K - b.K);
-
-        static double HorizontalDistance(Xyz a, Xyz b) =>
-            Math.Sqrt(Math.Pow((a.X - b.X).Meters, 2) + Math.Pow((a.Y - b.Y).Meters, 2));
     }
 }

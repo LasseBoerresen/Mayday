@@ -6,6 +6,7 @@ using Mayday.Domain.Components;
 using Mayday.Domain.MotionPlanning;
 using Mayday.Domain.MotionPlanning.Internal.Gait;
 using MaydayTests.Unit.Base;
+using MaydayTests.Unit.Domain.MotionPlanning.Internal.Gait.Base;
 using RobotDomain.Geometry;
 using TestSupport;
 using UnitsNet;
@@ -103,7 +104,7 @@ public class LegRegionsTests
     }
 
     [Fact]
-    public void GivenReachOverlappingForEveryLeg_WhenBuild_ThenTheLegWithTheNearerMountGetsThePoint()
+    public void GivenReachOverlappingForEveryLeg_WhenBuild_ThenBothLegsCoverThePoint()
     {
         // Given
         var regions = LegRegions.Build(new BoxReach(Leg: null));
@@ -114,8 +115,8 @@ public class LegRegionsTests
         var centre = regions.InCoverage(MaydayLegId.LeftCenter, thoraxPoint.ViewedFrom(MaydayLegId.LeftCenter));
 
         // Then
-        Assert.True(front, "The left front leg, whose mount is nearer, should keep the point.");
-        Assert.False(centre, "The left centre leg should leave the point to the left front leg.");
+        Assert.True(front, "The left front leg should cover the point.");
+        Assert.True(centre, "The left centre leg should cover it too.");
     }
 
     [Fact]
@@ -183,28 +184,30 @@ public class LegRegionsTests
         Assert.Equal(travelExpectedCm, travel.Centimeters, 1e-9);
     }
 
-    public record MaxStepInput(TestId Id, double GroundY, Twist Twist, double MaxStepExpectedCm)
+    public record MaxStepInput(TestId Id, double GroundY, Twist Twist, double LongestCm, double MaxStepExpectedCm)
     {
         public override string ToString() => Id;
     }
 
-    public static TheoryData<MaxStepInput> DataFor_GivenFootprint_WhenMaxStep_ThenIsTwiceTheShorterTravelCapped() =>
+    public static TheoryData<MaxStepInput> DataFor_GivenFootprint_WhenMaxStep_ThenIsTheTravelBothWaysCapped() =>
     [
-        new("near the mount: twice the 3 cm toward it", GroundY: 0.22, Twist: Sideways(3), MaxStepExpectedCm: 6),
-        new("same both ways", GroundY: 0.22, Twist: Sideways(-3), MaxStepExpectedCm: 6),
-        new("room for more: capped at 8 cm", GroundY: 0.24, Twist: Sideways(3), MaxStepExpectedCm: 8),
-        new("no drift: capped at 8 cm", GroundY: 0.22, Twist: Twist.Zero, MaxStepExpectedCm: 8),
+        new("near the mount: 3 cm toward it and 7.5 cm away", GroundY: 0.22, Twist: Sideways(3), LongestCm: 20, MaxStepExpectedCm: 10.5),
+        new("same both ways", GroundY: 0.22, Twist: Sideways(-3), LongestCm: 20, MaxStepExpectedCm: 10.5),
+        new("room for more: capped", GroundY: 0.22, Twist: Sideways(3), LongestCm: 8, MaxStepExpectedCm: 8),
+        new("no drift: capped", GroundY: 0.22, Twist: Twist.Zero, LongestCm: 8, MaxStepExpectedCm: 8),
     ];
 
     [Theory]
-    [MemberData(nameof(DataFor_GivenFootprint_WhenMaxStep_ThenIsTwiceTheShorterTravelCapped))]
-    public void GivenFootprint_WhenMaxStep_ThenIsTwiceTheShorterTravelCapped(MaxStepInput input)
+    [MemberData(nameof(DataFor_GivenFootprint_WhenMaxStep_ThenIsTheTravelBothWaysCapped))]
+    public void GivenFootprint_WhenMaxStep_ThenIsTheTravelBothWaysCapped(MaxStepInput input)
     {
         // Given
         var footprint = new Xyz(0, input.GroundY, 0);
+        var parameters = GaitReach.WithMaxStepLength(Length.FromCentimeters(input.LongestCm));
 
         // When
-        var maxStep = BoxRegions.MaxStep(MaydayLegId.LeftCenter, footprint, input.Twist, LeanAtCellMinus4, Parameters);
+        var maxStep = BoxRegions.MaxStep(
+            MaydayLegId.LeftCenter, footprint, input.Twist, LeanAtCellMinus4, parameters);
 
         // Then
         Assert.Equal(input.MaxStepExpectedCm, maxStep.Centimeters, 1e-9);

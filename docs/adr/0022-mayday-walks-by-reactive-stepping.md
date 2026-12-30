@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. [ADR 0025](0025-sitting-and-standing-are-body-heights.md) amends **Seeding**: a foot outside its hard region steps in, and sway wakes up by goals alone.
+Accepted. [ADR 0025](0025-sitting-and-standing-are-body-heights.md) amends **Seeding**: a foot outside its hard region steps in, and sway wakes up by goals alone. [ADR 0027](0027-walking-legs-share-their-reach-and-keep-apart.md) amends **A reactive gait** and **Hard and soft regions**: the legs' regions overlap, a lift checks the distance to the other legs, and the twist is capped at 0.08 m/s and 0.05 rev/s.
 
 ## Context
 

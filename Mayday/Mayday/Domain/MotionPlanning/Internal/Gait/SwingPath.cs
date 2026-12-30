@@ -46,7 +46,12 @@ public sealed record SwingPath
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">A duration of zero or less.</exception>
     public static SwingPath Between(Xyz lift, Xyz landing, TimeSpan duration, WalkingParameters parameters) =>
-        Between(lift, landing, duration, UnitMath.Max(parameters.LiftHeight, lift.Z));
+        Between(lift, landing, duration, parameters.LiftHeight);
+
+    /// <summary>As above, rising to <paramref name="liftHeight"/>.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">A duration of zero or less.</exception>
+    public static SwingPath Between(Xyz lift, Xyz landing, TimeSpan duration, Length liftHeight) =>
+        Rising(lift, landing, duration, UnitMath.Max(liftHeight, lift.Z));
 
     /// <summary>
     /// The nominal duration of a swing over <paramref name="distance"/> by a foot drifting at
@@ -95,7 +100,7 @@ public sealed record SwingPath
     }
 
     /// <summary>The same swing, from the start, over the longer <paramref name="duration"/>.</summary>
-    public SwingPath Lengthened(TimeSpan duration) => Between(Lift, Landing, duration, Height);
+    public SwingPath Lengthened(TimeSpan duration) => Rising(Lift, Landing, duration, Height);
 
     /// <summary>
     /// The swing re-aimed at <paramref name="landing"/>, <paramref name="sinceLift"/> after lifting: the rest of
@@ -126,7 +131,7 @@ public sealed record SwingPath
         return reverses ? None : Some(new SwingPath(Lift, landing, Duration, Height, newX, newY, sinceLift));
     }
 
-    static SwingPath Between(Xyz lift, Xyz landing, TimeSpan duration, Length height)
+    static SwingPath Rising(Xyz lift, Xyz landing, TimeSpan duration, Length height)
     {
         var seconds = duration.TotalSeconds;
         return new SwingPath(

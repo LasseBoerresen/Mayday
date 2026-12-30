@@ -31,13 +31,14 @@ public sealed record WalkingParameters
         // Walking at the default 0.215 m stance on echo, some direction gets stuck at a body height of 0.1 m or less, a
         // foot having drifted to where no swing out of it stays in its hard region; at 0.102 m and up none does.
         lowWalkingHeight: Length.FromMeters(0.105),
-        liftHeight: Length.FromCentimeters(3),
+        // Higher than the lowest, as the links and servos give and the feet dragged at 0.03 m on the robot.
+        liftHeight: Length.FromMeters(0.045),
         vHalf: Speed.FromCentimetersPerSecond(3),
         minimumStep: Length.FromCentimeters(2),
         maxStepLength: Length.FromCentimeters(8),
         settleTolerance: Length.FromCentimeters(1),
-        swingToDriftRatio: 2.5,
-        settleSpeed: Speed.FromCentimetersPerSecond(10),
+        swingToDriftRatio: 5,
+        settleSpeed: Speed.FromMetersPerSecond(0.2),
         minSwingDuration: TimeSpan.FromSeconds(0.3),
         maxSwingDuration: TimeSpan.FromSeconds(0.8),
         maxLegsInAir: 2,
@@ -47,18 +48,20 @@ public sealed record WalkingParameters
         averageLinearAcceleration: Acceleration.FromCentimetersPerSecondSquared(20),
         averageAngularAcceleration: RotationalAcceleration.FromRevolutionsPerSecondSquared(0.2),
         minRampDuration: TimeSpan.FromSeconds(0.3),
-        // Within what the gait sustains, measured on echo with the 1/128 m map and the 1 rev/s joint speed limit over
-        // a minute in each of 8 directions (MAY-121 Step 6): full speed up to 6 cm/s, and about 0.043 rev/s of a
-        // commanded 0.05 rev/s turn. The braking allowance grows with both.
-        maxSpeed: Speed.FromCentimetersPerSecond(5),
-        maxTurnRate: RotationalSpeed.FromRevolutionsPerSecond(0.03),
+        // About what the gait sustains, measured on echo with the 1/128 m map and the 1 rev/s joint speed limit
+        // (MAY-164): commanded 0.08 m/s, 0.073 m/s forward and 0.068 m/s sideways at the 0.25 m stance, 0.044 and
+        // 0.035 m/s at 0.215 m; commanded 0.05 rev/s, all of it at 0.25 m and 0.046 rev/s at 0.215 m. The owner drove it
+        // on the robot, to almost 0.08 m/s at a wide stance.
+        maxSpeed: Speed.FromMetersPerSecond(0.08),
+        maxTurnRate: RotationalSpeed.FromRevolutionsPerSecond(0.05),
         leanShiftRate: Speed.FromCentimetersPerSecond(2),
         leanRotationRate: RotationalSpeed.FromRevolutionsPerSecond(0.05),
         jointSpeedHeadroom: Ratio.FromPercent(80));
 
-    // Three times the posture map's accuracy of about 1 cm (knowledge/findings/posture-map-accuracy.md), so a swing
+    /// <summary>The least a swinging foot rises.</summary>
+    // Three times the posture map's accuracy of about 0.01 m (knowledge/findings/posture-map-accuracy.md), so a swing
     // clears the ground by more than the map can misplace the foot.
-    static readonly Length LowestLiftHeight = Length.FromCentimeters(3);
+    public static readonly Length LowestLiftHeight = Length.FromCentimeters(3);
 
     /// <summary>Checks every value and builds the parameters.</summary>
     /// <exception cref="ArgumentOutOfRangeException">

@@ -130,14 +130,14 @@ public class WalkingCoreTests
         public override string ToString() => Id;
     }
 
-    // Default caps: 5 cm/s and 0.03 rev/s.
+    // Default caps: 0.08 m/s and 0.05 rev/s.
     public static TheoryData<CapInput> DataFor_GivenGoal_WhenRampedUp_ThenTheTwistIsCappedKeepingItsDirectionAndCurvature() =>
     [
         new("within the caps: kept", Forward(1.5), Forward(1.5), ClampedExpected: false),
-        new("walking too fast: scaled to the speed cap", Forward(8), Forward(5), ClampedExpected: true),
-        new("sideways too: the speed over both axes", TwistOf(6, 8, 0), TwistOf(3, 4, 0), ClampedExpected: true),
-        new("turning too fast: scaled to the turn cap", Turning(0.05), Turning(0.03), ClampedExpected: true),
-        new("walking and turning: the stricter cap scales both", TwistOf(2, 0, 0.06), TwistOf(1, 0, 0.03), ClampedExpected: true),
+        new("walking too fast: scaled to the speed cap", Forward(12), Forward(8), ClampedExpected: true),
+        new("sideways too: the speed over both axes", TwistOf(9, 12, 0), TwistOf(4.8, 6.4, 0), ClampedExpected: true),
+        new("turning too fast: scaled to the turn cap", Turning(0.08), Turning(0.05), ClampedExpected: true),
+        new("walking and turning: the stricter cap scales both", TwistOf(2, 0, 0.1), TwistOf(1, 0, 0.05), ClampedExpected: true),
     ];
 
     [Theory]
@@ -221,14 +221,14 @@ public class WalkingCoreTests
     [Fact]
     public void GivenAFootThatCannotLiftNearItsHardRegionsEdge_WhenWalking_ThenTheBodySlowsByItsRoomAndNamesIt()
     {
-        // Given: the left front foot moved back along its drift until it has under 3 cm to the edge of its hard region,
+        // Given: the left front foot moved back along its drift until it has under 2 cm to the edge of its hard region,
         // where it wants to lift but cannot while its neighbour, the left centre leg, swings.
         var twist = Forward(2);
         var lean = StandingLean;
         var offset = Enumerable.Range(0, 200)
             .Select(mm => -mm / 1000.0)
             .First(x => Regions.HardTravel(
-                MaydayLegId.LeftFront, Footprints[MaydayLegId.LeftFront] + new Xyz(x, 0, 0), twist, lean).Centimeters < 3);
+                MaydayLegId.LeftFront, Footprints[MaydayLegId.LeftFront] + new Xyz(x, 0, 0), twist, lean).Centimeters < 2);
         var standing = StandingAt((MaydayLegId.LeftFront, offset, 0));
         var swing = SwingPath.Between(
             Footprints[MaydayLegId.LeftCenter], Footprints[MaydayLegId.LeftCenter], TimeSpan.FromSeconds(0.8), Parameters);
@@ -432,13 +432,148 @@ public class WalkingCoreTests
         Assert.IsType<SwingingLeg>(result.State.Legs[leg]);
     }
 
+    [Fact]
+    public void GivenLittleRoomBehindAFootprint_WhenTheFootSteps_ThenItLandsMoreThanHalfAStepAheadOfIt()
+    {
+        // Given: walking to the left with the body leaned that way, toward the left centre foot, so that the ground
+        // carries that foot out of its region soon after its footprint; the foot stands past its footprint.
+        var leg = MaydayLegId.LeftCenter;
+        var twist = new Twist(XyzSpeed.Zero with { Y = Speed.FromMetersPerSecond(0.05) }, RpySpeed.Zero);
+        var lean = StandingLean with { Xyz = new Xyz(0, 0.06, StandingLean.Xyz.Z.Meters) };
+        var state = StandingAt((leg, 0, -0.02)) with
+        {
+            AppliedLean = lean,
+            BodySpeedFactor = 1,
+            Ramp = TwistRamp.AtRest.Next(twist, TimeSpan.FromSeconds(5), Parameters),
+        };
+        var past = Regions.RemainingTravel(leg, Footprints[leg], twist, lean, Parameters);
+        var step = StepLength.For(
+            Speed.FromMetersPerSecond(0.05), Regions.MaxStep(leg, Footprints[leg], twist, lean, Parameters), Parameters);
+
+        // When
+        // Only the landing point is at stake, not the robot's balance.
+        var result = WalkingCore.Next(
+            state, GoalOf(twist, lean), Dt, GaitReach.WithStabilityMargin(Length.FromNanometers(1)), Regions, Reach, FastJoints);
+
+        // Then
+        var ahead = Assert.IsType<SwingingLeg>(result.State.Legs[leg]).Swing.Landing.Y - Footprints[leg].Y;
+        Assert.True(past < step / 2, $"{past} of room is enough for half of {step}.");
+        Assert.Equal((step - past).Meters, ahead.Meters, 1e-6);
+    }
+
+    public record ClearanceInput(TestId Id, double CentreX, double CentreY, double? LandingXExpected)
+    {
+        public override string ToString() => Id;
+    }
+
+    // The left front foot, walking backward, lands up to 0.025 m behind its footprint at x = 0.195 m; the left centre
+    // foot stands this far off its own footprint, forward and inward, toward it.
+    public static TheoryData<ClearanceInput> DataFor_GivenANeighbouringLegInTheWay_WhenNext_ThenTheStepIsShortenedOrWaits() =>
+    [
+        new("far enough: the whole step", CentreX: 0.06, CentreY: -0.04, LandingXExpected: 0.17),
+        new("in the way of the whole step: three quarters of it", 0.08, -0.08, 0.176),
+        new("in the way of every step: no lift", 0.1, -0.08, null),
+    ];
+
+    [Theory]
+    [MemberData(nameof(DataFor_GivenANeighbouringLegInTheWay_WhenNext_ThenTheStepIsShortenedOrWaits))]
+    public void GivenANeighbouringLegInTheWay_WhenNext_ThenTheStepIsShortenedOrWaits(ClearanceInput input)
+    {
+        // Given: walking backward, the left centre leg held on the ground by its other neighbour's swing.
+        var twist = Forward(-5);
+        var standing = StandingAt(
+            (MaydayLegId.LeftFront, 0.03, 0), (MaydayLegId.LeftCenter, input.CentreX, input.CentreY));
+        var back = Footprints[MaydayLegId.LeftBack];
+        var held = new SwingingLeg(
+            SwingPath.Between(back, back, TimeSpan.FromSeconds(0.8), Parameters),
+            TimeSpan.Zero,
+            standing.Legs.LB.LastCommandedPosture);
+        var state = standing.WithLeg(MaydayLegId.LeftBack, held) with
+        {
+            Ramp = TwistRamp.AtRest.Next(twist, TimeSpan.FromSeconds(5), Parameters),
+            BodySpeedFactor = 1,
+        };
+
+        // When
+        // Only the clearance is at stake, not the robot's balance.
+        var result = WalkingCore.Next(
+            state, GoalOf(twist), Dt, GaitReach.WithStabilityMargin(Length.FromNanometers(1)), Regions, Reach, FastJoints);
+
+        // Then
+        var swing = (result.State.Legs.LF as SwingingLeg)?.Swing;
+        Assert.Equal(input.LandingXExpected, swing is null ? null : Math.Round(swing.Landing.X.Meters, 3));
+        Assert.Equal(swing is null ? Block.LegClearance : Block.None, result.Status.Legs.LF.BlockedBy);
+    }
+
+    public record LiftHeightInput(TestId Id, double BodyHeight, double LimitRevolutionsPerSecond, double HeightExpected)
+    {
+        public override string ToString() => Id;
+    }
+
+    // The fake reach ends just below the mounts, and its tibia turns one revolution per metre the foot rises.
+    public static TheoryData<LiftHeightInput> DataFor_GivenRoomAndJointSpeed_WhenAFootLifts_ThenItRisesAsHighAsTheyAllow() =>
+    [
+        new("room and fast joints: the lift height", BodyHeight: 0.08, LimitRevolutionsPerSecond: 10, HeightExpected: 0.045),
+        new("a low body: as high as the leg reaches", 0.05, 10, 0.04),
+        new("slow joints: lower rather than much slower", 0.08, 0.35, 0.035),
+    ];
+
+    [Theory]
+    [MemberData(nameof(DataFor_GivenRoomAndJointSpeed_WhenAFootLifts_ThenItRisesAsHighAsTheyAllow))]
+    public void GivenRoomAndJointSpeed_WhenAFootLifts_ThenItRisesAsHighAsTheyAllow(LiftHeightInput input)
+    {
+        // Given
+        var lean = Transform.FromXyz(new Xyz(0, 0, input.BodyHeight));
+        var state = StandingAt((MaydayLegId.LeftFront, 0.03, 0)) with { AppliedLean = lean };
+
+        // When
+        var result = Next(
+            state, GoalOf(Twist.Zero, lean), RotationalSpeed.FromRevolutionsPerSecond(input.LimitRevolutionsPerSecond));
+
+        // Then
+        var lifted = result.State.Legs[SwingingLegs(result.State).First()];
+        Assert.Equal(input.HeightExpected, ((SwingingLeg)lifted).Swing.Height.Meters, 1e-9);
+    }
+
+    [Theory]
+    [InlineData(1.01, true)]
+    [InlineData(2, false)]
+    public void GivenAFootRisingAtItsFastest_WhenTheGoalSinksTheBody_ThenTheLeanWaitsIfAJointWouldTurnTooFast(
+        double shareOfTheSwingsTurn, bool heldExpected)
+    {
+        // Given: the leg opposite the next to lift in a swing in place, a quarter through; the joint speed limit just
+        // above, or well above, what it needs.
+        var foot = Footprints[MaydayLegId.RightBack];
+        var swing = SwingPath.Between(foot, foot, TimeSpan.FromSeconds(0.8), Parameters);
+        var sinceLift = TimeSpan.FromSeconds(0.15);
+        MaydayLegPosture PostureAt(TimeSpan t) => Reach.PostureFor(
+            MaydayLegId.RightBack,
+            InLegFrame(MaydayLegId.RightBack, swing.PositionAt(t), StandingLean),
+            MaydayLegPosture.Standing);
+        var state = StandingAt().WithLeg(
+            MaydayLegId.RightBack, new SwingingLeg(swing, sinceLift, PostureAt(sinceLift)));
+        var turn = PostureAt(sinceLift + Dt).TibiaAngle - PostureAt(sinceLift).TibiaAngle;
+        var limit = RotationalSpeed.FromRevolutionsPerSecond(
+            shareOfTheSwingsTurn * turn.Revolutions / Dt.TotalSeconds);
+
+        // When
+        // Only the joint speed is at stake, not the robot's balance.
+        var result = WalkingCore.Next(
+            state, GoalOf(Twist.Zero, Transform.FromXyz(new Xyz(0, 0, 0.07))), Dt,
+            GaitReach.WithStabilityMargin(Length.FromNanometers(1)), Regions, Reach, limit);
+
+        // Then
+        Assert.Equal(heldExpected, result.Status.LeanHeld);
+        Assert.Equal(heldExpected, result.State.AppliedLean == StandingLean);
+    }
+
     public record JointSpeedInput(TestId Id, double LimitRevolutionsPerSecond, string SwingExpected)
     {
         public override string ToString() => Id;
     }
 
-    // A 3 cm step home at zero twist has a nominal swing of 0.3 s, whose 3 cm lift turns the fake tibia up to about
-    // 0.02 rev per 50 ms sample; over 0.8 s, under 0.008 rev.
+    // A 0.03 m step home at zero twist has a nominal swing of 0.3 s, whose lowest lift, 0.03 m, turns the fake tibia
+    // up to about 0.02 rev per 0.05 s sample; over 0.8 s, under 0.008 rev.
     public static TheoryData<JointSpeedInput> DataFor_GivenJointSpeedLimit_WhenAFootLifts_ThenItsSwingIsLengthenedAsNeeded() =>
     [
         new("fast joints: the nominal swing", LimitRevolutionsPerSecond: 10, SwingExpected: "nominal"),
@@ -472,6 +607,34 @@ public class WalkingCoreTests
     }
 
     [Fact]
+    public void GivenASwingThatOnlyKeepsInReachBetweenTicks_WhenItIsLengthened_ThenItIsInReachAtEveryTick()
+    {
+        // Given: a step of 0.35 s, whose ticks miss its highest point by 0.0007 m; the body so low that only that point
+        // is above the hard region; and joints just too slow for 0.35 s, but not for 0.4 s, whose ticks hit the point.
+        var lean = Transform.FromXyz(new Xyz(0, 0, 0.0375));
+        var distance = Parameters.SettleSpeed.MetersPerSecond * 0.35;
+        var low = MaydayLegId.AllLegIds.Select(l =>
+        {
+            var offset = Stance.GetFootprintInGroundFrameFor(l, GaitReach.LowStanceWidth) - Footprints[l];
+            return (l, offset.X.Meters, offset.Y.Meters - (l == MaydayLegId.LeftCenter ? distance : 0));
+        }).ToArray();
+        var standing = StandingAt(low);
+        var foot = ((GroundedLeg)standing.Legs.LC).Position;
+        var posture = Reach.PostureFor(
+            MaydayLegId.LeftCenter, InLegFrame(MaydayLegId.LeftCenter, foot, lean), MaydayLegPosture.Standing);
+        var state = standing.WithLeg(MaydayLegId.LeftCenter, new GroundedLeg(foot, posture)) with { AppliedLean = lean };
+
+        // When
+        var result = Next(state, GoalOf(Twist.Zero, lean), RotationalSpeed.FromRevolutionsPerSecond(0.33));
+
+        // Then
+        var swing = Assert.IsType<SwingingLeg>(result.State.Legs.LC).Swing;
+        Assert.True(swing.Duration > TimeSpan.FromSeconds(0.35), $"The swing lasts {swing.Duration}.");
+        Assert.All(swing.PositionsFrom(TimeSpan.Zero, Dt), p => Assert.True(
+            Regions.InHard(MaydayLegId.LeftCenter, InLegFrame(MaydayLegId.LeftCenter, p, lean)), $"{p} is out of reach."));
+    }
+
+    [Fact]
     public void GivenASwingAimedAwayFromItsLandingPoint_WhenNext_ThenItIsReAimedThere()
     {
         // Given: the left front foot lifted to step 2 cm past its footprint, though at zero twist it lands on it.
@@ -487,6 +650,23 @@ public class WalkingCoreTests
         var reAimed = Assert.IsType<SwingingLeg>(result.State.Legs.LF);
         Assert.Equal(Footprints[MaydayLegId.LeftFront], reAimed.Swing.Landing);
         Assert.Equal(swing.Duration, reAimed.Swing.Duration);
+    }
+
+    [Fact]
+    public void GivenALandingPointTooNearAnotherLeg_WhenNext_ThenTheSwingIsNotReAimedThere()
+    {
+        // Given: the left front foot lifted 0.07 m past its footprint to land 0.05 m past it, though at zero twist it
+        // lands on it; the left centre foot stands beside that footprint.
+        var lift = Footprints[MaydayLegId.LeftFront] + new Xyz(0.07, 0, 0);
+        var swing = SwingPath.Between(lift, lift - new Xyz(0.02, 0, 0), TimeSpan.FromSeconds(0.5), Parameters);
+        var standing = StandingAt((MaydayLegId.LeftCenter, 0.12, -0.08));
+        var state = standing.WithLeg(MaydayLegId.LeftFront, new SwingingLeg(swing, Dt, standing.Legs.LF.LastCommandedPosture));
+
+        // When
+        var result = Next(state, GoalOf(Twist.Zero));
+
+        // Then
+        Assert.Equal(swing.Landing, Assert.IsType<SwingingLeg>(result.State.Legs.LF).Swing.Landing);
     }
 
     public record LeanInput(TestId Id, double ShiftCentimeters, double ArrivesInSeconds, double ShiftExpectedCentimeters)

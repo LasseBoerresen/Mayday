@@ -130,13 +130,14 @@ File: `WalkingParameters.cs`.
 | `LowBodyHeight` | 0.09 m | Thorax height over the ground below which the body is low: the feet stand at least `LowStanceWidth` wide and the body does not walk. |
 | `LowStanceWidth` | 0.25 m | Least stance width while the body is low, where every foot reaches the ground at every height from 0.03 m to standing. Must lie in `StanceWidthRange`. |
 | `LowWalkingHeight` | 0.105 m | Thorax height below which the feet stand at least `LowStanceWidth` wide to walk or turn: nearer the body, a foot can drift to where no swing out stays in its hard region, and the body then stops for good. Must not be below `LowBodyHeight`. |
-| `LiftHeight` | 3 cm | Swing peak height. |
+| `LiftHeight` | 0.045 m | The most a swinging foot rises; less, down to `LowestLiftHeight`, where the leg's reach or the joint speed allows no more. |
+| `LowestLiftHeight` | 0.03 m | The least a swinging foot rises, three times the posture map's accuracy. A constant. |
 | `VHalf` | 3 cm/s | Drift speed at which a step is half the longest step the leg has room for. |
 | `MinimumStep` | 2 cm | Shortest step while drifting. |
 | `MaxStepLength` | 8 cm | Cap on the longest step. |
 | `SettleTolerance` | 1 cm | How far from its landing point a foot may stay. |
-| `SwingToDriftRatio` | 2.5 | Swing speed over drift speed. |
-| `SettleSpeed` | 10 cm/s | Floor of the swing speed. |
+| `SwingToDriftRatio` | 5 | Swing speed over drift speed. |
+| `SettleSpeed` | 0.2 m/s | Floor of the swing speed. |
 | `MinSwingDuration`, `MaxSwingDuration` | 0.3 s, 0.8 s | Range of the nominal swing duration; the longest swing. |
 | `MaxLegsInAir` | 2 | Legs swinging at once. |
 | `StabilityMargin` | 3 cm | How far inside the support area the centre of mass stays when a leg lifts. |
@@ -144,14 +145,14 @@ File: `WalkingParameters.cs`.
 | `SoftRegionMargin` | 1 cm | Clearance that defines a leg's soft region. |
 | `AverageLinearAcceleration`, `AverageAngularAcceleration` | 20 cm/s², 0.2 rev/s² | Average accelerations of a twist change. |
 | `MinRampDuration` | 0.3 s | Shortest twist change. |
-| `MaxSpeed`, `MaxTurnRate` | 5 cm/s, 0.03 rev/s | Fastest walk and turn; a faster goal is scaled down as a whole, keeping its direction and curvature. |
+| `MaxSpeed`, `MaxTurnRate` | 0.08 m/s, 0.05 rev/s | Fastest walk and turn; a faster goal is scaled down as a whole, keeping its direction and curvature. At the 0.25 m stance the body keeps up with both; at the default stance the feet's room holds it back, to about 0.044 m/s forward and 0.035 m/s sideways on echo. |
 | `LeanShiftRate`, `LeanRotationRate` | 2 cm/s, 0.05 rev/s | Lean rate limits. |
 | `JointSpeedHeadroom` | 80% | Share of the joint speed limit a planned swing may use. |
 | `Default` | | The values above. |
 
 The constructor throws `ArgumentOutOfRangeException` for a length, speed,
-acceleration, rate or duration of zero or less; a `LiftHeight` below 3 cm
-(three times the posture map's accuracy); a `MaxLegsInAir` outside 1 to 3; a
+acceleration, rate or duration of zero or less; a `LiftHeight` below
+`LowestLiftHeight`; a `MaxLegsInAir` outside 1 to 3; a
 `JointSpeedHeadroom` of 0% or less, or above 100%; a `MinSwingDuration` above
 `MaxSwingDuration`; and a `SwingToDriftRatio` of at most
 6 / `MaxLegsInAir` − 1, below which six legs cannot keep `MaxLegsInAir` in the
@@ -248,8 +249,8 @@ for `IsIdle` and steer by `Pose`. File: `MaydayPlannerStatus.cs`.
 | `AppliedStanceWidth`, `WidthClamped` | The stance width the feet step to, the goal's clamped to `WalkingParameters.StanceWidthRange` and, while the body is low or going there, or walks below `LowWalkingHeight`, at least `LowStanceWidth`, `None` without a goal; whether the goal's width lay outside the range. |
 | `AchievedTwist`, `TwistClamped` | How fast the body moved this tick; whether the goal's twist was scaled down to `MaxSpeed` and `MaxTurnRate`, or to zero because the body is low. |
 | `TimedOut` | The goal was not set again within the goal timeout, so its twist was replaced by zero. |
-| `AppliedLean`, `LeanHeld` | The lean sent this tick, `None` until the planner takes over, and again from when a goal is set on a planner that turned idle until it takes over afresh; whether the lean was kept where it was this tick, because the step toward the goal would take a foot out of reach or crowd the next leg to lift. |
-| `Legs` | Per leg, a `LegStatus`: `Phase` (`Grounded` or `Swinging`), `GroundPosition`, `RemainingTravel` in its soft region, `SwingProgress` (0 to 1), `BlockedBy` (`None`, `Neighbour`, `LegsInAir`, `SwingReach`, `SwingJointSpeed` or `Stability`: why a leg that wanted to lift did not) and `OutsideHardRegion`. `None` before the first tick. |
+| `AppliedLean`, `LeanHeld` | The lean sent this tick, `None` until the planner takes over, and again from when a goal is set on a planner that turned idle until it takes over afresh; whether the lean was kept where it was this tick, because the step toward the goal would take a foot out of reach, crowd the next leg to lift or turn a swinging leg's joint too fast. |
+| `Legs` | Per leg, a `LegStatus`: `Phase` (`Grounded` or `Swinging`), `GroundPosition`, `RemainingTravel` in its soft region, `SwingProgress` (0 to 1), `BlockedBy` (`None`, `Neighbour`, `LegsInAir`, `SwingReach`, `SwingJointSpeed`, `LegClearance` or `Stability`: why a leg that wanted to lift did not) and `OutsideHardRegion`. `None` before the first tick. |
 | `BodySpeedFactor`, `LimitedBy`, `LimitingLeg` | The share of the commanded twist, 0 to 1, the feet allow next tick; `Reach` when a leg's room to its hard region's edge set it, else `None`; that leg. |
 | `Pose` | The body's pose summed from the achieved twist since the planner last took over from idle, relative to where it was then. It drifts with foot slip, so it suits reporting, and steering that only has to stay near where the body was: sway walks back toward its start by it. |
 | `TickDuration`, `PostureLookups` | How long the tick's computation took, and how many posture lookups it made. |

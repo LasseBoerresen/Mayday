@@ -38,11 +38,23 @@ tip moves sideways and up); one 50 ms tick per call.
 | `GivenAFootWhereItCannotReachUnderALowGoal_WhenTicking_ThenTheBodyWaitsAtTheLowBodyHeightUntilItHasSteppedIn` | The lean stays at or above `LowBodyHeight` until every foot stands in reach at the goal. |
 | `GivenAFootHeldInTheAirOverItsFootprint_WhenTheGoalLeans_ThenItStepsDownBeforeTheLeanMoves` | The lean is held until the foot lifts, and the foot lands on the ground. |
 | `GivenJointSpeedLimit_WhenAFootLifts_ThenItsSwingIsLengthenedAsNeeded` (theory) | The nominal swing for fast joints, a longer one up to the longest for slower joints, and no lift (`SwingJointSpeed`) when even the longest is too fast. |
+| `GivenRoomAndJointSpeed_WhenAFootLifts_ThenItRisesAsHighAsTheyAllow` (theory) | `LiftHeight` with room and fast joints; lower under a low body, or when a higher swing would take much longer. |
+| `GivenLittleRoomBehindAFootprint_WhenTheFootSteps_ThenItLandsMoreThanHalfAStepAheadOfIt` | The whole step fits although the room past the footprint is under half a step. |
+| `GivenANeighbouringLegInTheWay_WhenNext_ThenTheStepIsShortenedOrWaits` (theory) | The whole step past a leg far enough away, three quarters of it past a nearer one, and no lift (`LegClearance`) past one nearer still. |
+| `GivenAFootRisingAtItsFastest_WhenTheGoalSinksTheBody_ThenTheLeanWaitsIfAJointWouldTurnTooFast` (theory) | The lean is held when the swing alone already needs the joint speed limit, and moves when it needs half. |
+| `GivenASwingThatOnlyKeepsInReachBetweenTicks_WhenItIsLengthened_ThenItIsInReachAtEveryTick` | A lengthened swing is checked for reach at its own ticks, not at those of the nominal one. |
 | `GivenASwingAimedAwayFromItsLandingPoint_WhenNext_ThenItIsReAimedThere` | Re-aim to the new landing point at the same duration. |
+| `GivenALandingPointTooNearAnotherLeg_WhenNext_ThenTheSwingIsNotReAimedThere` | A re-aim that would come within `LegClearance.Least` of a leg on the ground is refused. |
 | `GivenEveryFootHomeAndTheBodyAtRest_WhenTheGoalLeans_ThenTheLeanMovesTowardItWithinTheRate` (theory) | The lean steps along its path to arrive in time, at most the shift rate, all the way when it arrives this tick; the tips follow the applied lean. |
 | `GivenWalking_WhenTheGoalLeans_ThenTheLeanMovesTowardIt` | While walking, the lean moves toward a 1 cm goal without moving away, past 5 mm within 3 s. |
 | `GivenAFootAtTheEdgeOfItsHardRegion_WhenTheGoalLeansItOut_ThenTheLeanIsHeldAndReported` | The lean is held and `LeanHeld` reported. |
 | `GivenStanding_WhenNext_ThenEachLegKeepsThePostureTheReachGivesItsTarget` | Each leg's last commanded posture is the lookup of its target. |
+
+### `LegClearanceTests`
+
+| Test | What it checks |
+|---|---|
+| `GivenTwoLegs_WhenBetween_ThenIsTheLeastDistanceBetweenTheirLines` (theory) | Side by side, a foot beside the other leg, crossing, a raised foot, and mounts moved by the lean; the same either way round. |
 
 ### `LeanLimiterTests`
 
@@ -74,7 +86,7 @@ On `Base/GaitReach`'s regions, every foot on its footprint.
 | Test | What it checks |
 |---|---|
 | `GivenGroundedLegs_WhenFor_ThenTheLegWithTheLeastRoomSetsTheFactor` (theory) | The factor formula, its clamps, non-drifting legs and the limiting leg. |
-| `GivenDefaultParameters_WhenBrakingAllowance_ThenIsWhatTheFarthestFootMovesWhileBraking` | About 1.5 cm by default. |
+| `GivenAFootNearItsEdge_WhenForAFasterTwist_ThenTheBodyStillStopsJustInTimeAndMovesNoSlower` (theory: 0.05, 0.2 and 1 m/s near the edge, and 0.08 m/s with room to walk so fast that braking takes longer than the shortest ramp) | The longest swing and the ramp to rest use up the foot's room but for the margin, whatever twist is commanded. |
 
 ### `MinimumJerkTests`
 
@@ -163,10 +175,10 @@ beyond x = 0.22 m (comment in the class).
 | `GivenBoxReach_WhenAskedAboutAPoint_ThenAppliesTheFiltersAndErosion` (theory) | The outward filter at the cell and at the point, the femur filter, erosion, nearest-cell rounding, a cell the box ends inside (the half beyond the box is not covered), a cell the box covers only toward the cell above (in coverage though its centre is not covered), the grid's bounds and the per-leg grids. |
 | `GivenBoxReach_WhenClearance_ThenIsTheDistanceToTheNearestCellOutside` (theory) | Clearance. |
 | `GivenAHoleAtADiagonalNeighbour_WhenInHard_ThenTheCellIsCoveredButNotHard` | A cell whose points toward a missing diagonal neighbour are not covered stays in coverage but leaves the hard region. |
-| `GivenReachOverlappingForEveryLeg_WhenBuild_ThenTheLegWithTheNearerMountGetsThePoint` | The overlap share. |
+| `GivenReachOverlappingForEveryLeg_WhenBuild_ThenBothLegsCoverThePoint` | Coverages overlap. |
 | `GivenFootInTheBox_WhenTravel_ThenIsHowFarItDriftsInsideTheRegion` (theory) | Soft and hard travel toward and away from the mount, without drift, and from outside the soft region. |
 | `GivenThoraxShiftedTowardOrAwayFromTheLeg_WhenRemainingTravelTowardTheMount_ThenIsShorterOrLonger` | The lean moves the region. |
-| `GivenFootprint_WhenMaxStep_ThenIsTwiceTheShorterTravelCapped` (theory) | `MaxStep`. |
+| `GivenFootprint_WhenMaxStep_ThenIsTheTravelBothWaysCapped` (theory) | `MaxStep`. |
 | `GivenPostureMapReach_WhenForTwice_ThenBuildsOnceForThatMap` | The cache per map. |
 | `GivenPostureMapReach_WhenForFromSeveralThreadsAtOnce_ThenBuildsOnceForThatMap` | Eight threads asking for one map's regions at once share one build: the map is asked exactly the questions of one build. |
 | `GivenSurveySavedUnderTheBuildKey_WhenFor_ThenWorksTheRegionsOutOfItWithoutAskingTheMap` | `For` with a repo holding a box reach's survey under `BuildKey` gives the box's regions, asks the map nothing and stores nothing. |

@@ -150,9 +150,9 @@ fatalErrorHandler)`. It moves the robot only through the planner's goal.
 
 | Keys | Effect of one press |
 |---|---|
-| `W` / `S` | 0.01 m/s faster forward / backward, up to 0.05 m/s. |
-| `Q` / `E` | 0.01 m/s faster to the left / right. Together with `W`/`S` up to 0.05 m/s: at full speed, a press turns the walk that way. |
-| `A` / `D` | 0.01 rev/s faster turn left / right, up to 0.03 rev/s. |
+| `W` / `S` | 0.01 m/s faster forward / backward, up to 0.08 m/s. |
+| `Q` / `E` | 0.01 m/s faster to the left / right. Together with `W`/`S` up to 0.08 m/s: at full speed, a press turns the walk that way. |
+| `A` / `D` | 0.01 rev/s faster turn left / right, up to 0.05 rev/s. |
 | `Space` | Stops walking and turning; keeps the lean and stance width. |
 | `R` / `F` | Raises / lowers the body 0.01 m, down to sitting. |
 | Arrow keys | Shift the body 0.004 m forward, back, left or right over its feet. |

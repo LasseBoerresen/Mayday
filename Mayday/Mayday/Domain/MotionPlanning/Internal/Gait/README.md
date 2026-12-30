@@ -29,7 +29,7 @@ One tick of walking, as a pure function. File: `WalkingCore.cs`.
 
 | Member | What it does |
 |---|---|
-| `Next(state, goal, dt, parameters, regions, reach, jointSpeedLimit)` | Returns a `WalkingTickResult`: the `WalkingState` at the end of the tick, each tip's target in the thorax frame for that moment, and a `CoreStatus`. In order: sets the footprints at the goal's stance width, clamped to `StanceWidthRange` and at least `LowStanceWidth` for a low body or one that walks below `LowWalkingHeight`; ramps the twist toward the goal's planar twist (x, y, yaw), scaled down as a whole to `MaxSpeed` and `MaxTurnRate` and then by the body-speed factor the last tick left, or to zero for a low body; moves grounded feet with the ground, swinging feet along their paths, landing those whose swing ends; plans each leg's step length for the drift at its footprint and its landing point half a step back along its drift path (the footprint at zero drift); re-aims swings in the air at a landing point that moved; lifts the legs that want to, most urgent first; sets the body-speed factor for the next tick; steps the lean; emits the targets. Without a goal the twist ramps to zero, swings land, no leg lifts and the lean is held. |
+| `Next(state, goal, dt, parameters, regions, reach, jointSpeedLimit)` | Returns a `WalkingTickResult`: the `WalkingState` at the end of the tick, each tip's target in the thorax frame for that moment, and a `CoreStatus`. In order: sets the footprints at the goal's stance width, clamped to `StanceWidthRange` and at least `LowStanceWidth` for a low body or one that walks below `LowWalkingHeight`; ramps the twist toward the goal's planar twist (x, y, yaw), scaled down as a whole to `MaxSpeed` and `MaxTurnRate` and then by the body-speed factor the last tick left, or to zero for a low body; moves grounded feet with the ground, swinging feet along their paths, landing those whose swing ends; plans each leg's step length for the drift at its footprint and its landing point back along its drift path (the footprint at zero drift): half a step, or less or more where the leg has more room on the other side of its footprint; re-aims swings in the air at a landing point that moved; lifts the legs that want to, most urgent first; sets the body-speed factor for the next tick; steps the lean; emits the targets. Without a goal the twist ramps to zero, swings land, no leg lifts and the lean is held. |
 | `SampleInterval` | 50 ms: the instants a swing is checked at before a lift, which are the planner's ticks. |
 
 The lift rules:
@@ -52,18 +52,29 @@ The lift rules:
   joint turning more than
   `JointSpeedHeadroom` of the joint speed limit between samples, looked up
   from the leg's last commanded posture, at the nominal duration or lengthened
-  by ticks up to `MaxSwingDuration` (`SwingJointSpeed`); and the centre of
+  by ticks up to `MaxSwingDuration` (`SwingJointSpeed`); the leg at least
+  `LegClearance.Least` from every leg on the ground at every sample, those legs
+  drifting at the ramp's target twist, or no nearer than it is already
+  (`LegClearance`); and the centre of
   mass at least `StabilityMargin` inside the other grounded feet at every
   sample of that swing, the body moving at the ramp's target twist
-  (`Stability`). A re-aim passes the same reach and joint speed checks, and
+  (`Stability`). A re-aim passes the same reach, joint speed and clearance checks, and
   is skipped for a landing point that moved less than 0.1 mm.
+- **Lift height.** The swing rises to `LiftHeight`, or to the highest height, by
+  steps of 0.005 m down to `LowestLiftHeight`, at which it stays in reach and
+  lasts at most 0.1 s longer than the quickest one: a narrow stance leaves less
+  room above the ground, and a foot long in the air slows the walk.
+- **Shorter steps.** When another leg is in the way, the leg tries 3/4, 1/2 and
+  1/4 of the way from its footprint to its landing point, then the footprint
+  itself, before it waits.
 - **Body speed.** The grounded leg with the least hard-region travel for its
   drift at the commanded twist sets the factor the next tick ramps toward
   (`BodySpeedLimit`), and is reported as the limiting leg. One tick lags:
   after seeding the factor is 0, so the first tick ramps toward rest.
 - **Lean.** With a goal, the lean takes one step along the straight path to
   the goal's lean that arrives when the goal does, limited by
-  `LeanShiftRate` and `LeanRotationRate`, unless `LeanLimiter.Next` holds it;
+  `LeanShiftRate` and `LeanRotationRate`, unless `LeanLimiter.Next` holds it, or
+  it would turn a swinging leg's joint past the joint speed limit this tick;
   without a goal it is held. A goal below `LowBodyHeight` is approached only
   down to that height, or to where the body already is, until every foot is
   grounded in its hard region at the goal's lean: a foot cannot step out from
@@ -156,12 +167,23 @@ so it leaves and touches the ground at rest. File: `SwingPath.cs`.
 
 | Member | What it does |
 |---|---|
-| `Between(lift, landing, duration, parameters)` | A swing of `LiftHeight`. |
+| `Between(lift, landing, duration, parameters)`, `Between(…, liftHeight)` | A swing of `LiftHeight`, or of the given height. |
+| `Height` | How high the foot rises, halfway through. |
 | `NominalDuration(distance, driftSpeed, parameters)` | `distance` over the swing speed, the larger of `SwingToDriftRatio` times the drift speed and `SettleSpeed`, clamped to `MinSwingDuration`..`MaxSwingDuration`. |
 | `PositionAt(sinceLift)`, `ProgressAt(sinceLift)` | Where the foot is, and the share of the duration passed, 0 to 1. |
 | `PositionsFrom(sinceLift, interval)` | Where the foot is from `sinceLift` on, every `interval` while in the air, then its landing point: the samples a swing is checked at. |
 | `Lengthened(duration)` | The same points over a longer duration. |
 | `ReAimed(landing, sinceLift, tick)` | The swing re-planned in flight from its current state to a new landing, keeping the duration; none when no time is left, the new landing is not ahead along the chord, or the foot would turn back along it. |
+
+### `LegClearance`
+
+How far apart two legs are, seen from above: each leg is the line from its
+mount to its foot, whatever its posture. File: `LegClearance.cs`.
+
+| Member | What it does |
+|---|---|
+| `Least` | 0.06 m, the least distance the walking core keeps between two legs' lines: a leg's width, at most 0.047 m across an actuator, and the posture map's error of about 0.01 m. |
+| `Between(a, footA, b, footB, lean)` | The distance between two legs' lines, zero when they cross. |
 
 ### `LeanLimiter`
 
@@ -193,8 +215,8 @@ regions. File: `BodySpeedLimit.cs`.
 | Member | What it does |
 |---|---|
 | `Factor`, `LimitingLeg`, `None` | The share of the commanded twist, 0 to 1, and the leg that set it; `None` is 1, set by no leg. |
-| `BrakingAllowance(parameters, farthestFootprint)` | How far a foot moves while the body brakes from `MaxSpeed` and `MaxTurnRate`: half the farthest footprint's speed over the ramp duration. About 1.5 cm by default. |
-| `For(groundedLegs, brakingAllowance, parameters)` | Per drifting leg with travel `T` to its hard region's edge at drift speed `v`, `(T − allowance) / (v · MaxSwingDuration)` clamped to 0..1; the smallest, with its leg, or `None`. |
+| `Margin` | 0.005 m: what a foot keeps to its hard region's edge. |
+| `For(groundedLegs, commanded, parameters)` | Per drifting leg, the largest share of the commanded twist, 0 to 1, at which its travel to its hard region's edge, less `Margin`, lasts for `MaxSwingDuration` and then the ramp to rest from that share; the smallest, with its leg, or `None`. Braking counts from the speed the body moves at, so commanding a faster twist never slows it. |
 
 ### `LeanFit`
 
@@ -248,9 +270,9 @@ which of its 26 neighbours it is covered.
 - **Coverage**: cells whose centre lies at least 6 cm beyond the mount along
   the leg's outward direction, that the reach covers toward some neighbour,
   with a femur at `LowestSafeFemurAngle` or above at the centre where it
-  covers the centre (the build asks for no posture it does not cover), and that no
-  leg whose mount is nearer (seen from above in the thorax frame) also
-  reaches. `InCoverage` of a point also needs the point itself 6 cm beyond
+  covers the centre (the build asks for no posture it does not cover). Legs'
+  coverages overlap: `LegClearance`, checked at every lift, keeps the legs
+  apart ([ADR 0027](../../../../../../docs/adr/0027-walking-legs-share-their-reach-and-keep-apart.md)). `InCoverage` of a point also needs the point itself 6 cm beyond
   the mount and the reach covering it toward its nearest neighbour. Since a
   region cell spans two map cells, it answers as the reach would at that
   point only to within one map cell (about 0.8 cm) at the edge of the reach.
@@ -270,13 +292,13 @@ the grid is in no region.
 | `BuildKey` | Names everything a survey depends on besides the map's contents: `BuildVersion`, `CellSize`, the grid's box, the 6 cm beyond the mount and `LowestSafeFemurAngle`. The thorax mounts are not in it: `From` applies them, so a saved survey stays right when they move. |
 | `For(reach, repo)` | The regions of the reach's map instance, worked out on the first call and shared after; callers asking at once wait for one. The first call works them out of the survey `repo` holds under `BuildKey`, asking the map nothing; when it holds none, builds them and stores their survey in `repo` under `BuildKey`. Later calls for the same map instance use neither their reach nor their repo. |
 | `Build(reach)` | `From(Survey(reach))`. |
-| `Survey(reach)` | The slow part, which asks the reach: per leg, the cells that pass the first two coverage conditions, each with the neighbours toward which the reach covers it, as a `LegReachSurvey` ([MotionPlanning](../../README.md)). |
-| `From(survey)` | The fast part, which asks nothing: splits the legs' shares and erodes the hard regions. Throws `KeyNotFoundException` for a survey that lacks a leg, and `ArgumentException` for a cell centre that is not the centre of a grid cell in the box. |
+| `Survey(reach)` | The slow part, which asks the reach: per leg, the cells that pass the coverage conditions, each with the neighbours toward which the reach covers it, as a `LegReachSurvey` ([MotionPlanning](../../README.md)). |
+| `From(survey)` | The fast part, which asks nothing: erodes the hard regions. Throws `KeyNotFoundException` for a survey that lacks a leg, and `ArgumentException` for a cell centre that is not the centre of a grid cell in the box. |
 | `HasSameRegionsAs(other)` | Whether every leg's coverage, hard region and clearance, and so its soft region, are the same. |
 | `InCoverage(legId, legFramePoint)`, `InHard(…)`, `Clearance(…)` | Grid reads. |
 | `RemainingTravel(legId, groundPoint, twist, lean, parameters)` | Marches the point along its drift path every 0.5 cm (`TravelStep`), seen from the leg through `lean`, until it leaves the soft region: zero when it starts outside, `TravelLimit` (50 cm) when it does not drift or does not leave. |
 | `HardTravel(legId, groundPoint, twist, lean)` | The same to the hard region's edge. |
-| `MaxStep(legId, footprint, twist, lean, parameters)` | Twice the smaller of the soft travel forward and backward, at most `MaxStepLength`. |
+| `MaxStep(legId, footprint, twist, lean, parameters)` | The soft travel forward and backward together, at most `MaxStepLength`. |
 
 ## Invariants
 

@@ -144,6 +144,9 @@ public sealed record MaydayPlannerStatus(
 
         /// <summary>Even its longest swing would turn a joint faster than the joint speed limit allows.</summary>
         SwingJointSpeed,
+
+        /// <summary>Even its shortest step would come too near another leg.</summary>
+        LegClearance,
     }
 
     /// <summary>One leg's state after a tick.</summary>
