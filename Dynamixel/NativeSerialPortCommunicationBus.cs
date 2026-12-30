@@ -4,6 +4,7 @@ using Dynamixel.Internal;
 using Generic;
 using LanguageExt;
 using LanguageExt.Common;
+using Microsoft.Win32;
 using UnitsNet;
 using static System.Console;
 using static Dynamixel.LowLevelCommunicationBusNativeInterop;
@@ -310,13 +311,27 @@ public class NativeSerialPortCommunicationBus : CommunicationBus
 
     public static Eff<NativeSerialPortCommunicationBus> CreateInitialized()
     {
+        // Only built here. It runs below, right before the port opens: it may ask the user for administrator rights and
+        // restart the adapter, which merely building the bus effect must never do.
+        var ensureLowLatency = EnsureLatencyAtMost(DeviceLatency);
+
         return InitializePortHandlerAndGetNumber()
             .Bind(portNumber => InitializePacketHandler()
+                .Bind(_ => ensureLowLatency)
                 .Bind(_ => OpenPort(portNumber))
                 .Bind(_ => SetPortBaudrate(portNumber))
                 .Bind(_ => SetPortPacketTimeOut(portNumber))
                 .Map(_ => new NativeSerialPortCommunicationBus(new NativeDynamixelPort(portNumber))));
     }
+
+    static Eff<Unit> EnsureLatencyAtMost(Duration latency) => Prelude.liftEff(() =>
+    {
+        if (OperatingSystem.IsWindows())
+            new FtdiLatencyTimer(Registry.LocalMachine, FtdiLatencyTimer.Run)
+                .EnsureAtMost(FtdiDeviceSerialNumber, latency);
+
+        return Unit.Default;
+    });
 
     static Eff<Unit> InitializePacketHandler()
     {
@@ -334,11 +349,11 @@ public class NativeSerialPortCommunicationBus : CommunicationBus
 
     static Eff<PortNumber> InitializePortHandlerAndGetNumber()
     {
-        return ConfigurePortLatencyAndGetComPortName()
+        return GetComPortName()
             .Map(deviceName => new PortNumber(portHandler(deviceName)));
     }
 
-    static Eff<string> ConfigurePortLatencyAndGetComPortName()
+    static Eff<string> GetComPortName()
     {
         var device = new FTDI();
         
@@ -351,10 +366,6 @@ public class NativeSerialPortCommunicationBus : CommunicationBus
             // not necessarily the COM port string.
             return FtdiStatus
                 .Check(device.OpenBySerialNumber(FtdiDeviceSerialNumber), $"open device with SN '{FtdiDeviceSerialNumber}'")
-                // TODO: BUG, this does not seem to actually change the com port
-                //  latency, and it only works after manually changing it for the
-                //  com port in windows device manager. 
-                .Bind(_ => FtdiStatus.Check(device.SetLatency((byte)DeviceLatency.Milliseconds), "set port latency"))
                 // OBS! COM ports only work on Windows. If on linux, implement
                 // different lookup or use /dev/ttyUSB0 instead
                 .Bind(_ => FtdiStatus.Check(device.GetCOMPort(out comPortName), "get COM port name"))

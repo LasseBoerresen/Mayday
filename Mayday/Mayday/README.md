@@ -219,7 +219,7 @@ Starting the executable can open a port and move real actuators.
   calls `CreateWithSwayBehavior` but never runs the returned effect, so it
   checks little. It does not move the robot or open the serial port, but it is
   not hardware-free: building the effect already opens the FTDI adapter (serial
-  number `FT2H2YMW`), asks it for 1 ms latency and closes it again, when the
+  number `FT2H2YMW`) and closes it again, when the
   adapter is plugged in. `MaydayTests.Integration.MaydayRobotTests`,
   despite its namespace, tests `MaydayRobotFactory` and `MaydayRobot`; its
   tests are `PhysicalRobotFact` and move the robot.

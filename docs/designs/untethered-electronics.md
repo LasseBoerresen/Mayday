@@ -59,7 +59,7 @@ All six reviewers accept buying the hardware in one go, the Jetson as the comput
 
 **6. The code is Windows-only in three places** (found by the codebase reviewer, not in the original concept):
 - `RobotDomain/Time/HighResolutionWindowsTimerSetting.cs` calls `winmm.dll` and `ntdll.dll`, and `PeriodicScheduler.cs` touches it from its static constructor (and raises process priority), which fails on Linux.
-- `Dynamixel/NativeSerialPortCommunicationBus.cs` finds the U2D2 through the FTDI D2XX library and a COM port. On Linux: a udev rule giving a stable `/dev/serial/by-id/` name, a 1 ms latency timer and dialout membership. This also fixes the known `SetLatency` bug.
+- `Dynamixel/NativeSerialPortCommunicationBus.cs` finds the U2D2 through the FTDI D2XX library and a COM port. On Linux: a udev rule giving a stable `/dev/serial/by-id/` name, a 1 ms latency timer (`/sys/bus/usb-serial/devices/<tty>/latency_timer`) and dialout membership. On Windows, `FtdiLatencyTimer` already sets the 1 ms.
 - `Dynamixel/LowLevelCommunicationBusNativeInterop.cs` hard-codes the Windows `.dll` path.
 
 Also: `bool` returns from the C SDK need one-byte marshalling, and the 2 ms packet timeout against Linux's 16 ms default latency would make every group read fail without an error. All of this can be fixed and tested on Windows and WSL before the hardware arrives.

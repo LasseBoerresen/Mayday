@@ -47,7 +47,8 @@ that the servo reached the angle.
 
 ## Side Effects
 
-- It opens the FTDI adapter (serial number `FT2H2YMW`), sets its latency and
+- It opens the FTDI adapter (serial number `FT2H2YMW`), sets its latency
+  timer when that is above 1 ms (see [Dynamixel](../../Dynamixel/README.md)) and
   opens its COM port at 4 Mbit/s.
 - It moves all 18 servos, one at a time, from wherever each is to its
   sitting-tall angle (first 0.025 rev past it, then onto it), at whatever
