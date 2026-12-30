@@ -71,8 +71,9 @@ public static class WalkingCore
     /// <see cref="WalkingParameters.MaxLegsInAir"/> legs swing, its whole swing stays in its hard region or, from
     /// outside it, enters it once and lands in it, its swing,
     /// lengthened by ticks up to <see cref="WalkingParameters.MaxSwingDuration"/> as needed, turns no joint too fast,
-    /// and the centre of mass stays <see cref="WalkingParameters.StabilityMargin"/> inside the other grounded feet
-    /// throughout that swing, the body moving at the ramp's target twist.</item>
+    /// it keeps <see cref="LegClearance.Least"/> from the legs on the ground, stepping shorter if need be, and the centre
+    /// of mass stays <see cref="WalkingParameters.StabilityMargin"/> inside the other grounded feet throughout
+    /// that swing, the body moving at the ramp's target twist.</item>
     /// <item><b>Body speed.</b> The factor the next tick ramps toward is set by the grounded foot with the least
     /// travel left to its hard region's edge for its drift (<see cref="BodySpeedLimit"/>).</item>
     /// <item><b>Lean.</b> One rate-limited step toward the goal's lean, held when it would take a foot out of reach or
@@ -212,7 +213,7 @@ public static class WalkingCore
     {
         // Stage 6, for the feet already in the air: re-aim at a landing point that moved.
         foreach (var (legId, swinging) in Swinging(legs).ToList())
-            ReAim(legId, swinging, steps[legId].Landing, lean, tick).IfSome(s => legs[legId] = s);
+            ReAim(legId, swinging, steps[legId].Landing, targetTwist, lean, legs, tick).IfSome(s => legs[legId] = s);
 
         // Stages 4 and 5.
         var wanting = ByUrgency(Grounded(legs), remaining, steps)
@@ -221,12 +222,39 @@ public static class WalkingCore
             .ToList();
         foreach (var (legId, grounded, distance) in wanting)
         {
-            var (lifted, block) = Lift(
-                legId, grounded, distance, steps[legId].Landing, twist, targetTwist, lean, legs, tick);
+            // The whole step; or, when another leg is in the way, the longest shorter one that keeps clear of it.
+            (SwingingLeg? lifted, var block) = (null, Block.LegClearance);
+            foreach (var share in StepShares.TakeWhile(_ => block == Block.LegClearance))
+                (lifted, block) = Lift(
+                    legId, grounded, distance, Between(steps[legId].Footprint, steps[legId].Landing, share), twist,
+                    targetTwist, lean, legs, tick);
             if (lifted is not null)
                 legs[legId] = lifted;
             blocked[legId] = block;
         }
+    }
+
+    // The shares of a step's way ahead of its footprint tried when another leg is in the way, longest first.
+    static readonly double[] StepShares = [1, 0.75, 0.5, 0.25, 0];
+
+    static Xyz Between(Xyz from, Xyz to, double share) =>
+        new(from.X + (to.X - from.X) * share, from.Y + (to.Y - from.Y) * share, from.Z + (to.Z - from.Z) * share);
+
+    // Whether the swing keeps clear of the other legs, those on the ground drifting at the twist, or comes no nearer to
+    // one than it is already.
+    static bool KeepsClear(
+        MaydayLegId legId, SwingPath swing, TimeSpan sinceLift, Twist twist, Transform lean,
+        Dictionary<MaydayLegId, LegState> legs)
+    {
+        var path = swing.PositionsFrom(sinceLift, SampleInterval).ToList();
+        return Grounded(legs).Where(g => g.LegId != legId).All(g =>
+        {
+            var least = UnitMath.Min(
+                LegClearance.Least, LegClearance.Between(legId, path[0], g.LegId, g.Leg.Position, lean));
+            return path.Select((foot, i) => LegClearance.Between(
+                    legId, foot, g.LegId, GroundMotion.Moved(g.Leg.Position, twist, SampleInterval * i), lean))
+                .All(d => d >= least);
+        });
     }
 
     // Most urgent first: least remaining travel, then farthest from the landing point, then in ring order.
@@ -313,7 +341,7 @@ public static class WalkingCore
         WalkingParameters Parameters, LegRegions Regions, CountingLegReach Reach, RotationalSpeed JointSpeedHeadroom);
 
     // A leg's landing point, and the step length it was placed for.
-    sealed record StepPlan(Xyz Landing, Length StepLength);
+    sealed record StepPlan(Xyz Footprint, Xyz Landing, Length StepLength);
 
     static Twist Planar(Twist twist) =>
         new(
@@ -349,21 +377,27 @@ public static class WalkingCore
             _ => ((GroundedLeg)leg) with { Position = GroundMotion.Moved(((GroundedLeg)leg).Position, twist, dt) },
         };
 
-    // The step length for the drift at the footprint, and the footprint moved half a step back along its drift path,
-    // so the foot drifts from half a step on one side of its footprint to half a step on the other.
+    // The step length for the drift at the footprint, and the landing point: the footprint moved back along its drift
+    // path, so the foot drifts past its footprint, evenly on both sides where the leg has the room.
     static StepPlan PlanStep(MaydayLegId legId, Xyz footprint, Twist twist, Transform lean, Tick tick)
     {
         var driftSpeed = GroundMotion.DriftSpeed(footprint, twist);
         if (driftSpeed <= Speed.Zero)
-            return new StepPlan(footprint, Length.Zero);
+            return new StepPlan(footprint, footprint, Length.Zero);
 
         var longest = tick.Regions.MaxStep(legId, footprint, twist, lean, tick.Parameters);
         var stepLength = StepLength.For(driftSpeed, longest, tick.Parameters);
-        var landing = stepLength > Length.Zero
-            ? GroundMotion.March(footprint, GroundMotion.Reversed(twist), stepLength / 2).First()
+        // Half the step ahead of the footprint, or less or more where the leg has more room on the other side.
+        var parameters = tick.Parameters;
+        var forward = tick.Regions.RemainingTravel(legId, footprint, twist, lean, parameters);
+        var backward = tick.Regions.RemainingTravel(legId, footprint, GroundMotion.Reversed(twist), lean, parameters);
+        var ahead = UnitMath.Min(UnitMath.Max(stepLength / 2, stepLength - forward), backward);
+
+        var landing = ahead > Length.Zero
+            ? GroundMotion.March(footprint, GroundMotion.Reversed(twist), ahead).First()
             : footprint;
 
-        return new StepPlan(landing, stepLength);
+        return new StepPlan(footprint, landing, stepLength);
     }
 
     static bool WantsToLift(
@@ -388,7 +422,7 @@ public static class WalkingCore
         && tick.Regions.InHard(legId, LegFrame.ViewOf(legId, lean)(step.Landing));
 
     // The leg lifted on a swing to its landing point, at the shortest duration from the nominal one, by ticks up to
-    // the longest, that turns no joint too fast; or, with no leg, why it cannot lift. The checks run cheapest first.
+    // the longest, that turns no joint too fast; or, with no leg, why it cannot lift.
     static (SwingingLeg? Lifted, Block Block) Lift(
         MaydayLegId legId,
         GroundedLeg leg,
@@ -419,6 +453,9 @@ public static class WalkingCore
         if (fitting is null)
             return (null, Block.SwingJointSpeed);
 
+        if (!KeepsClear(legId, fitting, TimeSpan.Zero, targetTwist, lean, legs))
+            return (null, Block.LegClearance);
+
         var holding = Grounded(legs).Where(g => g.LegId != legId).Select(g => g.Leg.Position).ToList();
         var margin = Stability.MarginOverSwing(holding, fitting.Duration, targetTwist, lean, parameters, SampleInterval);
         return margin < parameters.StabilityMargin
@@ -434,13 +471,16 @@ public static class WalkingCore
     }
 
     // The swing re-aimed at a landing point that moved, when the re-aim is allowed and passes the checks of a lift.
-    static Option<SwingingLeg> ReAim(MaydayLegId legId, SwingingLeg leg, Xyz landing, Transform lean, Tick tick)
+    static Option<SwingingLeg> ReAim(
+        MaydayLegId legId, SwingingLeg leg, Xyz landing, Twist twist, Transform lean,
+        Dictionary<MaydayLegId, LegState> legs, Tick tick)
     {
         if (HorizontalDistance(leg.Swing.Landing, landing) < LeastReAim)
             return None;
 
         return leg.Swing.ReAimed(landing, leg.SinceLift, SampleInterval)
-            .Filter(s => KeepsToHardRegion(legId, s, leg.SinceLift, lean, tick)
+            .Filter(s => KeepsClear(legId, s, leg.SinceLift, twist, lean, legs)
+                && KeepsToHardRegion(legId, s, leg.SinceLift, lean, tick)
                 && TurnsWithinLimit(legId, s, leg.SinceLift, leg.LastCommandedPosture, lean, tick))
             .Map(s => leg with { Swing = s });
     }

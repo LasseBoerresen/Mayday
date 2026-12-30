@@ -39,7 +39,7 @@ internal static class WalkingSequence
     // Nominally the body moves the twist times the move's duration: the twist ramps up over its first 0.3 s, losing as
     // much as it gains ramping down over the first 0.3 s of the settling. The planner's body-speed limit slows the
     // body while a foot nears the edge of its reach, so on echo at the 0.215 m stance forward, backward and left go
-    // 0.281, 0.288 and 0.271 m (mean speed factors 0.938, 0.957 and 0.904).
+    // 0.287, 0.289 and 0.278 m.
     static WalkingMove Walk(TestId id, Speed x, Speed y, string description) =>
         new(
             id,

@@ -15,7 +15,7 @@ namespace MaydayTests.Integration.Domain.MotionPlanning;
 /// <summary>
 /// Measures, and guards, how much room each leg has to step on flat ground at the standing lean, against the robot's
 /// default posture map: the ground-plane points in each leg's coverage of <see cref="LegRegions"/>, which keeps them
-/// clear of the body and splits overlaps between legs.
+/// clear of the body, and splits overlaps between legs, which the walking core lets both legs use.
 /// </summary>
 [TestSubject(typeof(LegRegions))]
 public class StepRoomTests(ITestOutputHelper output)

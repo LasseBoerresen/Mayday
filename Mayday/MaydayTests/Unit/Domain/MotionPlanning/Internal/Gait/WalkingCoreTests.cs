@@ -432,6 +432,79 @@ public class WalkingCoreTests
         Assert.IsType<SwingingLeg>(result.State.Legs[leg]);
     }
 
+    [Fact]
+    public void GivenLittleRoomBehindAFootprint_WhenTheFootSteps_ThenItLandsMoreThanHalfAStepAheadOfIt()
+    {
+        // Given: walking to the left with the body leaned that way, toward the left centre foot, so that the ground
+        // carries that foot out of its region soon after its footprint; the foot stands past its footprint.
+        var leg = MaydayLegId.LeftCenter;
+        var twist = new Twist(XyzSpeed.Zero with { Y = Speed.FromMetersPerSecond(0.05) }, RpySpeed.Zero);
+        var lean = StandingLean with { Xyz = new Xyz(0, 0.06, StandingLean.Xyz.Z.Meters) };
+        var state = StandingAt((leg, 0, -0.02)) with
+        {
+            AppliedLean = lean,
+            BodySpeedFactor = 1,
+            Ramp = TwistRamp.AtRest.Next(twist, TimeSpan.FromSeconds(5), Parameters),
+        };
+        var past = Regions.RemainingTravel(leg, Footprints[leg], twist, lean, Parameters);
+        var step = StepLength.For(
+            Speed.FromMetersPerSecond(0.05), Regions.MaxStep(leg, Footprints[leg], twist, lean, Parameters), Parameters);
+
+        // When
+        // Only the landing point is at stake, not the robot's balance.
+        var result = WalkingCore.Next(
+            state, GoalOf(twist, lean), Dt, GaitReach.WithStabilityMargin(Length.FromNanometers(1)), Regions, Reach, FastJoints);
+
+        // Then
+        var ahead = Assert.IsType<SwingingLeg>(result.State.Legs[leg]).Swing.Landing.Y - Footprints[leg].Y;
+        Assert.True(past < step / 2, $"{past} of room is enough for half of {step}.");
+        Assert.Equal((step - past).Meters, ahead.Meters, 1e-6);
+    }
+
+    public record ClearanceInput(TestId Id, double CentreX, double CentreY, double? LandingXExpected)
+    {
+        public override string ToString() => Id;
+    }
+
+    // The left front foot, walking backward, lands up to 0.025 m behind its footprint at x = 0.195 m; the left centre
+    // foot stands this far off its own footprint, forward and inward, toward it.
+    public static TheoryData<ClearanceInput> DataFor_GivenANeighbouringLegInTheWay_WhenNext_ThenTheStepIsShortenedOrWaits() =>
+    [
+        new("far enough: the whole step", CentreX: 0.06, CentreY: -0.04, LandingXExpected: 0.17),
+        new("in the way of the whole step: three quarters of it", 0.08, -0.08, 0.176),
+        new("in the way of every step: no lift", 0.1, -0.08, null),
+    ];
+
+    [Theory]
+    [MemberData(nameof(DataFor_GivenANeighbouringLegInTheWay_WhenNext_ThenTheStepIsShortenedOrWaits))]
+    public void GivenANeighbouringLegInTheWay_WhenNext_ThenTheStepIsShortenedOrWaits(ClearanceInput input)
+    {
+        // Given: walking backward, the left centre leg held on the ground by its other neighbour's swing.
+        var twist = Forward(-5);
+        var standing = StandingAt(
+            (MaydayLegId.LeftFront, 0.03, 0), (MaydayLegId.LeftCenter, input.CentreX, input.CentreY));
+        var back = Footprints[MaydayLegId.LeftBack];
+        var held = new SwingingLeg(
+            SwingPath.Between(back, back, TimeSpan.FromSeconds(0.8), Parameters),
+            TimeSpan.Zero,
+            standing.Legs.LB.LastCommandedPosture);
+        var state = standing.WithLeg(MaydayLegId.LeftBack, held) with
+        {
+            Ramp = TwistRamp.AtRest.Next(twist, TimeSpan.FromSeconds(5), Parameters),
+            BodySpeedFactor = 1,
+        };
+
+        // When
+        // Only the clearance is at stake, not the robot's balance.
+        var result = WalkingCore.Next(
+            state, GoalOf(twist), Dt, GaitReach.WithStabilityMargin(Length.FromNanometers(1)), Regions, Reach, FastJoints);
+
+        // Then
+        var swing = (result.State.Legs.LF as SwingingLeg)?.Swing;
+        Assert.Equal(input.LandingXExpected, swing is null ? null : Math.Round(swing.Landing.X.Meters, 3));
+        Assert.Equal(swing is null ? Block.LegClearance : Block.None, result.Status.Legs.LF.BlockedBy);
+    }
+
     [Theory]
     [InlineData(1.01, true)]
     [InlineData(2, false)]
@@ -469,8 +542,8 @@ public class WalkingCoreTests
         public override string ToString() => Id;
     }
 
-    // A 3 cm step home at zero twist has a nominal swing of 0.3 s, whose 3 cm lift turns the fake tibia up to about
-    // 0.02 rev per 50 ms sample; over 0.8 s, under 0.008 rev.
+    // A 0.03 m step home at zero twist has a nominal swing of 0.3 s, whose lowest lift, 0.03 m, turns the fake tibia
+    // up to about 0.02 rev per 0.05 s sample; over 0.8 s, under 0.008 rev.
     public static TheoryData<JointSpeedInput> DataFor_GivenJointSpeedLimit_WhenAFootLifts_ThenItsSwingIsLengthenedAsNeeded() =>
     [
         new("fast joints: the nominal swing", LimitRevolutionsPerSecond: 10, SwingExpected: "nominal"),
@@ -547,6 +620,23 @@ public class WalkingCoreTests
         var reAimed = Assert.IsType<SwingingLeg>(result.State.Legs.LF);
         Assert.Equal(Footprints[MaydayLegId.LeftFront], reAimed.Swing.Landing);
         Assert.Equal(swing.Duration, reAimed.Swing.Duration);
+    }
+
+    [Fact]
+    public void GivenALandingPointTooNearAnotherLeg_WhenNext_ThenTheSwingIsNotReAimedThere()
+    {
+        // Given: the left front foot lifted 0.07 m past its footprint to land 0.05 m past it, though at zero twist it
+        // lands on it; the left centre foot stands beside that footprint.
+        var lift = Footprints[MaydayLegId.LeftFront] + new Xyz(0.07, 0, 0);
+        var swing = SwingPath.Between(lift, lift - new Xyz(0.02, 0, 0), TimeSpan.FromSeconds(0.5), Parameters);
+        var standing = StandingAt((MaydayLegId.LeftCenter, 0.12, -0.08));
+        var state = standing.WithLeg(MaydayLegId.LeftFront, new SwingingLeg(swing, Dt, standing.Legs.LF.LastCommandedPosture));
+
+        // When
+        var result = Next(state, GoalOf(Twist.Zero));
+
+        // Then
+        Assert.Equal(swing.Landing, Assert.IsType<SwingingLeg>(result.State.Legs.LF).Swing.Landing);
     }
 
     public record LeanInput(TestId Id, double ShiftCentimeters, double ArrivesInSeconds, double ShiftExpectedCentimeters)

@@ -45,11 +45,18 @@ sealed class GaitReach : LegReach
     public static readonly LegRegions Regions = LegRegions.Build(new GaitReach());
 
     /// <summary><see cref="Parameters"/> with the given stability margin.</summary>
-    public static WalkingParameters WithStabilityMargin(Length margin)
+    public static WalkingParameters WithStabilityMargin(Length margin) =>
+        With(margin, WalkingParameters.Default.MaxStepLength);
+
+    /// <summary><see cref="Parameters"/> with the given longest step.</summary>
+    public static WalkingParameters WithMaxStepLength(Length maxStepLength) =>
+        With(WalkingParameters.Default.StabilityMargin, maxStepLength);
+
+    static WalkingParameters With(Length margin, Length maxStepLength)
     {
         var d = WalkingParameters.Default;
         return new WalkingParameters(
-            StanceWidthRange, LowBodyHeight, LowStanceWidth, LowWalkingHeight, d.LiftHeight, d.VHalf, d.MinimumStep, d.MaxStepLength, d.SettleTolerance, d.SwingToDriftRatio,
+            StanceWidthRange, LowBodyHeight, LowStanceWidth, LowWalkingHeight, d.LiftHeight, d.VHalf, d.MinimumStep, maxStepLength, d.SettleTolerance, d.SwingToDriftRatio,
             d.SettleSpeed, d.MinSwingDuration, d.MaxSwingDuration, d.MaxLegsInAir, margin, d.CenterOfMassOffset,
             d.SoftRegionMargin, d.AverageLinearAcceleration, d.AverageAngularAcceleration, d.MinRampDuration,
             d.MaxSpeed, d.MaxTurnRate, d.LeanShiftRate, d.LeanRotationRate, d.JointSpeedHeadroom);

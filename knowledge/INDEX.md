@@ -29,6 +29,7 @@ Start here before significant work. Read [CLAUDE.md](../CLAUDE.md), the affected
 - [ADR 0023: Sessions share the robot through a lock](../docs/adr/0023-sessions-share-the-robot-through-a-lock.md) (amends ADR 0011)
 - [ADR 0024: The turn-end gate skips script tests that a change cannot affect](../docs/adr/0024-turn-end-gate-skips-unaffected-script-tests.md) (amends ADR 0006)
 - [ADR 0025: Sitting and standing are body heights of the walking planner](../docs/adr/0025-sitting-and-standing-are-body-heights.md) (amends ADR 0022)
+- [ADR 0027: Walking legs share their reach and keep apart](../docs/adr/0027-walking-legs-share-their-reach-and-keep-apart.md) (amends ADR 0022)
 
 ## Architectural Constraints
 
