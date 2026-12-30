@@ -189,29 +189,13 @@ public class TrackingMaydayMotionPlanner
             var now = _timeProvider.GetUtcNow();
             var stopwatch = Stopwatch.StartNew();
 
-            TimeSpan dt;
-            if (_walking is null)
-            {
-                var commandedTips = _structure.GetCommandedTipPositions();
-                if (commandedTips.ArrivalTime > now)
-                {
-                    _status = _status with { IsIdle = false, IsSeeding = true };
-                    return;
-                }
-
-                _walking = Seed(commandedTips.Target, _structure.GetCommandedPostures().Target);
-                _pose = Transform.Zero;
-                _outsideHardRegion = new System.Collections.Generic.HashSet<MaydayLegId>();
-                dt = Tick;
-            }
-            else
-            {
-                dt = now - _lastTick < LongestTick ? now - _lastTick : LongestTick;
-            }
+            var dt = _walking is null ? Tick : TimeSinceLastTick(now);
+            _walking ??= TakeOverOnceTheTipsArrived(now);
+            if (_walking is null) return;
 
             _lastTick = now;
 
-            var timedOut = _goal.Exists(g => now - _goalSetAt > _goalTimeout && !IsZero(g.Target.Twist));
+            var timedOut = _goal.Exists(g => IsTimedOut(g.Target, now));
             var walkingGoal = _goal.Map(g => new WalkingGoal(
                 timedOut ? Twist.Zero : g.Target.Twist,
                 g.Target.Lean,
@@ -245,6 +229,27 @@ public class TrackingMaydayMotionPlanner
                 TickDuration: stopwatch.Elapsed,
                 PostureLookups: result.Status.PostureLookups);
         }
+    }
+
+    TimeSpan TimeSinceLastTick(DateTimeOffset now) =>
+        now - _lastTick < LongestTick ? now - _lastTick : LongestTick;
+
+    bool IsTimedOut(Motion goal, DateTimeOffset now) => now - _goalSetAt > _goalTimeout && !IsZero(goal.Twist);
+
+    // The state to walk on from, with the pose and the feet logged outside their regions reset; null, with the status
+    // seeding, while the tips commanded before the planner took over are still on their way.
+    WalkingState? TakeOverOnceTheTipsArrived(DateTimeOffset now)
+    {
+        var commandedTips = _structure.GetCommandedTipPositions();
+        if (commandedTips.ArrivalTime > now)
+        {
+            _status = _status with { IsIdle = false, IsSeeding = true };
+            return null;
+        }
+
+        _pose = Transform.Zero;
+        _outsideHardRegion = new System.Collections.Generic.HashSet<MaydayLegId>();
+        return Seed(commandedTips.Target, _structure.GetCommandedPostures().Target);
     }
 
     // Every foot grounded where its commanded tip is, seen on the ground under the lean that best fits the tips; the
