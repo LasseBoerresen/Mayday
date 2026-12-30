@@ -60,6 +60,10 @@ The lift rules:
   sample of that swing, the body moving at the ramp's target twist
   (`Stability`). A re-aim passes the same reach, joint speed and clearance checks, and
   is skipped for a landing point that moved less than 0.1 mm.
+- **Lift height.** The swing rises to `LiftHeight`, or to the highest height, by
+  steps of 0.005 m down to `LowestLiftHeight`, at which it stays in reach and
+  lasts at most 0.1 s longer than the quickest one: a narrow stance leaves less
+  room above the ground, and a foot long in the air slows the walk.
 - **Shorter steps.** When another leg is in the way, the leg tries 3/4, 1/2 and
   1/4 of the way from its footprint to its landing point, then the footprint
   itself, before it waits.
@@ -163,7 +167,8 @@ so it leaves and touches the ground at rest. File: `SwingPath.cs`.
 
 | Member | What it does |
 |---|---|
-| `Between(lift, landing, duration, parameters)` | A swing of `LiftHeight`. |
+| `Between(lift, landing, duration, parameters)`, `Between(…, liftHeight)` | A swing of `LiftHeight`, or of the given height. |
+| `Height` | How high the foot rises, halfway through. |
 | `NominalDuration(distance, driftSpeed, parameters)` | `distance` over the swing speed, the larger of `SwingToDriftRatio` times the drift speed and `SettleSpeed`, clamped to `MinSwingDuration`..`MaxSwingDuration`. |
 | `PositionAt(sinceLift)`, `ProgressAt(sinceLift)` | Where the foot is, and the share of the duration passed, 0 to 1. |
 | `PositionsFrom(sinceLift, interval)` | Where the foot is from `sinceLift` on, every `interval` while in the air, then its landing point: the samples a swing is checked at. |

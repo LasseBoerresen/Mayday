@@ -38,6 +38,7 @@ tip moves sideways and up); one 50 ms tick per call.
 | `GivenAFootWhereItCannotReachUnderALowGoal_WhenTicking_ThenTheBodyWaitsAtTheLowBodyHeightUntilItHasSteppedIn` | The lean stays at or above `LowBodyHeight` until every foot stands in reach at the goal. |
 | `GivenAFootHeldInTheAirOverItsFootprint_WhenTheGoalLeans_ThenItStepsDownBeforeTheLeanMoves` | The lean is held until the foot lifts, and the foot lands on the ground. |
 | `GivenJointSpeedLimit_WhenAFootLifts_ThenItsSwingIsLengthenedAsNeeded` (theory) | The nominal swing for fast joints, a longer one up to the longest for slower joints, and no lift (`SwingJointSpeed`) when even the longest is too fast. |
+| `GivenRoomAndJointSpeed_WhenAFootLifts_ThenItRisesAsHighAsTheyAllow` (theory) | `LiftHeight` with room and fast joints; lower under a low body, or when a higher swing would take much longer. |
 | `GivenLittleRoomBehindAFootprint_WhenTheFootSteps_ThenItLandsMoreThanHalfAStepAheadOfIt` | The whole step fits although the room past the footprint is under half a step. |
 | `GivenANeighbouringLegInTheWay_WhenNext_ThenTheStepIsShortenedOrWaits` (theory) | The whole step past a leg far enough away, three quarters of it past a nearer one, and no lift (`LegClearance`) past one nearer still. |
 | `GivenAFootRisingAtItsFastest_WhenTheGoalSinksTheBody_ThenTheLeanWaitsIfAJointWouldTurnTooFast` (theory) | The lean is held when the swing alone already needs the joint speed limit, and moves when it needs half. |

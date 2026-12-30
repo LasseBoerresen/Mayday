@@ -31,7 +31,8 @@ public sealed record WalkingParameters
         // Walking at the default 0.215 m stance on echo, some direction gets stuck at a body height of 0.1 m or less, a
         // foot having drifted to where no swing out of it stays in its hard region; at 0.102 m and up none does.
         lowWalkingHeight: Length.FromMeters(0.105),
-        liftHeight: Length.FromCentimeters(3),
+        // Higher than the lowest, as the links and servos give and the feet dragged at 0.03 m on the robot.
+        liftHeight: Length.FromMeters(0.045),
         vHalf: Speed.FromCentimetersPerSecond(3),
         minimumStep: Length.FromCentimeters(2),
         maxStepLength: Length.FromCentimeters(8),
@@ -56,9 +57,10 @@ public sealed record WalkingParameters
         leanRotationRate: RotationalSpeed.FromRevolutionsPerSecond(0.05),
         jointSpeedHeadroom: Ratio.FromPercent(80));
 
-    // Three times the posture map's accuracy of about 1 cm (knowledge/findings/posture-map-accuracy.md), so a swing
+    /// <summary>The least a swinging foot rises.</summary>
+    // Three times the posture map's accuracy of about 0.01 m (knowledge/findings/posture-map-accuracy.md), so a swing
     // clears the ground by more than the map can misplace the foot.
-    static readonly Length LowestLiftHeight = Length.FromCentimeters(3);
+    public static readonly Length LowestLiftHeight = Length.FromCentimeters(3);
 
     /// <summary>Checks every value and builds the parameters.</summary>
     /// <exception cref="ArgumentOutOfRangeException">

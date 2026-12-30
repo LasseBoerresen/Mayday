@@ -130,7 +130,8 @@ File: `WalkingParameters.cs`.
 | `LowBodyHeight` | 0.09 m | Thorax height over the ground below which the body is low: the feet stand at least `LowStanceWidth` wide and the body does not walk. |
 | `LowStanceWidth` | 0.25 m | Least stance width while the body is low, where every foot reaches the ground at every height from 0.03 m to standing. Must lie in `StanceWidthRange`. |
 | `LowWalkingHeight` | 0.105 m | Thorax height below which the feet stand at least `LowStanceWidth` wide to walk or turn: nearer the body, a foot can drift to where no swing out stays in its hard region, and the body then stops for good. Must not be below `LowBodyHeight`. |
-| `LiftHeight` | 3 cm | Swing peak height. |
+| `LiftHeight` | 0.045 m | The most a swinging foot rises; less, down to `LowestLiftHeight`, where the leg's reach or the joint speed allows no more. |
+| `LowestLiftHeight` | 0.03 m | The least a swinging foot rises, three times the posture map's accuracy. A constant. |
 | `VHalf` | 3 cm/s | Drift speed at which a step is half the longest step the leg has room for. |
 | `MinimumStep` | 2 cm | Shortest step while drifting. |
 | `MaxStepLength` | 8 cm | Cap on the longest step. |
@@ -150,8 +151,8 @@ File: `WalkingParameters.cs`.
 | `Default` | | The values above. |
 
 The constructor throws `ArgumentOutOfRangeException` for a length, speed,
-acceleration, rate or duration of zero or less; a `LiftHeight` below 3 cm
-(three times the posture map's accuracy); a `MaxLegsInAir` outside 1 to 3; a
+acceleration, rate or duration of zero or less; a `LiftHeight` below
+`LowestLiftHeight`; a `MaxLegsInAir` outside 1 to 3; a
 `JointSpeedHeadroom` of 0% or less, or above 100%; a `MinSwingDuration` above
 `MaxSwingDuration`; and a `SwingToDriftRatio` of at most
 6 / `MaxLegsInAir` − 1, below which six legs cannot keep `MaxLegsInAir` in the

@@ -73,7 +73,8 @@ public static class WalkingCore
     /// lengthened by ticks up to <see cref="WalkingParameters.MaxSwingDuration"/> as needed, turns no joint too fast,
     /// it keeps <see cref="LegClearance.Least"/> from the legs on the ground, stepping shorter if need be, and the centre
     /// of mass stays <see cref="WalkingParameters.StabilityMargin"/> inside the other grounded feet throughout
-    /// that swing, the body moving at the ramp's target twist.</item>
+    /// that swing, the body moving at the ramp's target twist. The foot rises to
+    /// <see cref="WalkingParameters.LiftHeight"/>, or less where the leg's reach or joint speed asks for it.</item>
     /// <item><b>Body speed.</b> The factor the next tick ramps toward is set by the grounded foot with the least
     /// travel left to its hard region's edge for its drift (<see cref="BodySpeedLimit"/>).</item>
     /// <item><b>Lean.</b> One rate-limited step toward the goal's lean, held when it would take a foot out of reach or
@@ -421,8 +422,8 @@ public static class WalkingCore
         !tick.Regions.InHard(legId, LegFrame.ViewOf(legId, lean)(leg.Position))
         && tick.Regions.InHard(legId, LegFrame.ViewOf(legId, lean)(step.Landing));
 
-    // The leg lifted on a swing to its landing point, at the shortest duration from the nominal one, by ticks up to
-    // the longest, that turns no joint too fast; or, with no leg, why it cannot lift.
+    // The leg lifted on a swing to its landing point, as high as its reach and joint speed allow; or, with no leg, why
+    // it cannot lift.
     static (SwingingLeg? Lifted, Block Block) Lift(
         MaydayLegId legId,
         GroundedLeg leg,
@@ -441,18 +442,28 @@ public static class WalkingCore
             return (null, Block.LegsInAir);
 
         var nominal = SwingPath.NominalDuration(distance, GroundMotion.DriftSpeed(leg.Position, twist), parameters);
-        var swing = SwingPath.Between(leg.Position, landing, nominal, parameters);
-        if (!KeepsToHardRegion(legId, swing, TimeSpan.Zero, lean, tick))
+        // At each lift height the leg reaches, the shortest swing that turns no joint too fast. A narrow stance or a low
+        // body leaves less room above the ground. A longer swing is at other points at the ticks, so each duration is
+        // checked for reach too.
+        var reachable = LiftHeights(parameters)
+            .Select(h => SwingPath.Between(leg.Position, landing, nominal, h))
+            .Where(s => KeepsToHardRegion(legId, s, TimeSpan.Zero, lean, tick))
+            .ToList();
+        if (reachable.Count == 0)
             return (null, Block.SwingReach);
 
-        var fitting = Durations(nominal, parameters.MaxSwingDuration)
-            .Select(d => d == nominal ? swing : swing.Lengthened(d))
-            // A longer swing is at other points at the ticks.
-            .FirstOrDefault(s => KeepsToHardRegion(legId, s, TimeSpan.Zero, lean, tick)
-                && TurnsWithinLimit(legId, s, TimeSpan.Zero, leg.LastCommandedPosture, lean, tick));
-        if (fitting is null)
+        var swings = reachable
+            .Select(r => Durations(nominal, parameters.MaxSwingDuration)
+                .Select(d => d == nominal ? r : r.Lengthened(d))
+                .FirstOrDefault(s => KeepsToHardRegion(legId, s, TimeSpan.Zero, lean, tick)
+                    && TurnsWithinLimit(legId, s, TimeSpan.Zero, leg.LastCommandedPosture, lean, tick)))
+            .OfType<SwingPath>()
+            .ToList();
+        if (swings.Count == 0)
             return (null, Block.SwingJointSpeed);
 
+        // The highest one that is not much slower than the quickest: a foot long in the air slows the whole walk.
+        var fitting = swings.First(s => s.Duration <= swings.Min(q => q.Duration) + LongestExtraForHeight);
         if (!KeepsClear(legId, fitting, TimeSpan.Zero, targetTwist, lean, legs))
             return (null, Block.LegClearance);
 
@@ -483,6 +494,18 @@ public static class WalkingCore
                 && KeepsToHardRegion(legId, s, leg.SinceLift, lean, tick)
                 && TurnsWithinLimit(legId, s, leg.SinceLift, leg.LastCommandedPosture, lean, tick))
             .Map(s => leg with { Swing = s });
+    }
+
+    // How much longer than the quickest swing a higher one may take. Measured on echo at 0.215 m and 0.25 m: with less,
+    // feet rarely rise above the lowest lift; with no bound, walking sideways at 0.215 m drops from 0.034 to 0.030 m/s.
+    static readonly TimeSpan LongestExtraForHeight = TimeSpan.FromSeconds(0.1);
+
+    // From the lift height down to the lowest one.
+    static IEnumerable<Length> LiftHeights(WalkingParameters parameters)
+    {
+        for (var h = parameters.LiftHeight; h > WalkingParameters.LowestLiftHeight; h -= Length.FromMeters(0.005))
+            yield return h;
+        yield return WalkingParameters.LowestLiftHeight;
     }
 
     // From the nominal duration by ticks while below the longest, then the longest.

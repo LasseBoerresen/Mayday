@@ -505,6 +505,36 @@ public class WalkingCoreTests
         Assert.Equal(swing is null ? Block.LegClearance : Block.None, result.Status.Legs.LF.BlockedBy);
     }
 
+    public record LiftHeightInput(TestId Id, double BodyHeight, double LimitRevolutionsPerSecond, double HeightExpected)
+    {
+        public override string ToString() => Id;
+    }
+
+    // The fake reach ends just below the mounts, and its tibia turns one revolution per metre the foot rises.
+    public static TheoryData<LiftHeightInput> DataFor_GivenRoomAndJointSpeed_WhenAFootLifts_ThenItRisesAsHighAsTheyAllow() =>
+    [
+        new("room and fast joints: the lift height", BodyHeight: 0.08, LimitRevolutionsPerSecond: 10, HeightExpected: 0.045),
+        new("a low body: as high as the leg reaches", 0.05, 10, 0.04),
+        new("slow joints: lower rather than much slower", 0.08, 0.35, 0.035),
+    ];
+
+    [Theory]
+    [MemberData(nameof(DataFor_GivenRoomAndJointSpeed_WhenAFootLifts_ThenItRisesAsHighAsTheyAllow))]
+    public void GivenRoomAndJointSpeed_WhenAFootLifts_ThenItRisesAsHighAsTheyAllow(LiftHeightInput input)
+    {
+        // Given
+        var lean = Transform.FromXyz(new Xyz(0, 0, input.BodyHeight));
+        var state = StandingAt((MaydayLegId.LeftFront, 0.03, 0)) with { AppliedLean = lean };
+
+        // When
+        var result = Next(
+            state, GoalOf(Twist.Zero, lean), RotationalSpeed.FromRevolutionsPerSecond(input.LimitRevolutionsPerSecond));
+
+        // Then
+        var lifted = result.State.Legs[SwingingLegs(result.State).First()];
+        Assert.Equal(input.HeightExpected, ((SwingingLeg)lifted).Swing.Height.Meters, 1e-9);
+    }
+
     [Theory]
     [InlineData(1.01, true)]
     [InlineData(2, false)]

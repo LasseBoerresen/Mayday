@@ -38,7 +38,7 @@ public class SwingPathTests
     }
 
     [Theory]
-    [InlineData(0.01, 0.03)]
+    [InlineData(0.01, 0.045)]
     [InlineData(0.05, 0.05)]
     public void GivenALiftAboveTheGround_WhenPositionAt_ThenItStartsThereRisesToTheHigherOfItAndTheLiftHeightAndLands(
         double liftHeight, double peakExpected)
@@ -85,7 +85,7 @@ public class SwingPathTests
         var heights = Enumerable.Range(0, 51).Select(i => swing.PositionAt(TimeSpan.FromMilliseconds(10 * i)).Z).ToList();
 
         // Then
-        Assert.True(halfway.IsAlmostEqual(new Xyz(0.17, 0.16, 0.03), Nanometre), $"Halfway at {halfway}.");
+        Assert.True(halfway.IsAlmostEqual(new Xyz(0.17, 0.16, 0.045), Nanometre), $"Halfway at {halfway}.");
         Assert.Equal(Parameters.LiftHeight.Meters, heights.Max().Meters, 1e-12);
         Assert.All(heights, h => Assert.InRange(h.Meters, 0, Parameters.LiftHeight.Meters + 1e-12));
         Assert.Equal(0.5, swing.ProgressAt(TimeSpan.FromSeconds(0.25)), 1e-12);
@@ -132,7 +132,7 @@ public class SwingPathTests
         // Then
         Assert.Equal(TimeSpan.FromSeconds(0.7), lengthened.Duration);
         Assert.Equal((Lift, Landing), (lengthened.Lift, lengthened.Landing));
-        Assert.True(lengthened.PositionAt(TimeSpan.FromSeconds(0.35)).IsAlmostEqual(new Xyz(0.17, 0.16, 0.03), Nanometre));
+        Assert.True(lengthened.PositionAt(TimeSpan.FromSeconds(0.35)).IsAlmostEqual(new Xyz(0.17, 0.16, 0.045), Nanometre));
     }
 
     [Fact]
