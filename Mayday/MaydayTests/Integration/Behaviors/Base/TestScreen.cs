@@ -9,5 +9,5 @@ internal sealed class TestScreen : Screen
 
     public IReadOnlyList<string> Lines => _lines;
 
-    public void Show(IReadOnlyList<string> lines) => _lines = lines;
+    public void Show(IReadOnlyList<string> lines, params IReadOnlyList<Highlight> highlights) => _lines = lines;
 }

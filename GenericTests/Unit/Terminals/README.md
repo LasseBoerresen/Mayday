@@ -24,6 +24,8 @@ File: `AnsiScreenTests.cs`. Draws to a `StringWriter`.
 | `GivenNothingShown_WhenShow_ThenClearsTheTerminalDrawsAtTheTopAndScrollsOnlyBelow` | The exact text and escape codes of the first `Show`. |
 | `GivenLinesShown_WhenShowOthers_ThenDrawsOverThemWithoutClearing` | A changed line is drawn where it was. |
 | `GivenLinesShown_WhenShowTheSame_ThenWritesNothing` | Nothing is written. |
+| `GivenHighlights_WhenShow_ThenOnlyThosePartsAreColored` | The color codes stand around the highlighted parts only, with two in one line. |
+| `GivenLinesShown_WhenShowTheSameWithAHighlight_ThenDrawsThemAgain` | A changed highlight alone is drawn. |
 | `GivenNoConsole_WhenOfConsole_ThenDoesNotFail` | Works with the output redirected, as in the gate. |
 
 ## Side Effects

@@ -51,6 +51,33 @@ public class AnsiScreenTests
     }
 
     [Fact]
+    public void GivenHighlights_WhenShow_ThenOnlyThosePartsAreColored()
+    {
+        new AnsiScreen(_output).Show(
+            ["one two", "three"],
+            new Highlight(0, 0, 3, HighlightStyle.Colored), new Highlight(0, 6, 1, HighlightStyle.Filled));
+
+        var written = _output.ToString().Replace('\u001b', '<');
+        Assert.Contains("<[1;1H<[32mone<[0m tw<[30;42mo<[0m<[K", written);
+        Assert.Contains("<[2;1Hthree<[K", written);
+    }
+
+    [Fact]
+    public void GivenLinesShown_WhenShowTheSameWithAHighlight_ThenDrawsThemAgain()
+    {
+        // Given
+        var screen = new AnsiScreen(_output);
+        screen.Show(["one"]);
+        _output.GetStringBuilder().Clear();
+
+        // When
+        screen.Show(["one"], new Highlight(0, 0, 3, HighlightStyle.Colored));
+
+        // Then
+        Assert.NotEmpty(_output.ToString());
+    }
+
+    [Fact]
     public void GivenNoConsole_WhenOfConsole_ThenDoesNotFail()
     {
         Assert.NotNull(AnsiScreen.OfConsole());

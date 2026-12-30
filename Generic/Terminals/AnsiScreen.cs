@@ -18,6 +18,11 @@ public class AnsiScreen(TextWriter output) : Screen
     const string WrapOn = Escape + "[?7h";
     const string ScrollEverything = Escape + "[r";
 
+    // Green is readable on a dark and on a light background.
+    const string Green = Escape + "[32m";
+    const string BlackOnGreen = Escape + "[30;42m";
+    const string Plain = Escape + "[0m";
+
     IReadOnlyList<string> _shown = [];
 
     /// <summary>
@@ -31,19 +36,29 @@ public class AnsiScreen(TextWriter output) : Screen
     }
 
     /// <inheritdoc />
-    /// <remarks>Writes nothing when the lines are those already shown.</remarks>
-    public void Show(IReadOnlyList<string> lines)
+    /// <remarks>Writes nothing when the lines and highlights are those already shown.</remarks>
+    public void Show(IReadOnlyList<string> lines, params IReadOnlyList<Highlight> highlights)
     {
-        if (lines.SequenceEqual(_shown))
+        IReadOnlyList<string> styled =
+            [.. lines.Select((line, i) => Styled(line, highlights.Where(h => h.Line == i)))];
+        if (styled.SequenceEqual(_shown))
             return;
 
         // One write, so text from another thread does not land inside the lines.
         var start = _shown.Count == 0 ? ClearAll + MoveTo(lines.Count + 1) : "";
-        var text = string.Concat(lines.Select((line, i) => MoveTo(i + 1) + line + ClearRestOfLine));
+        var text = string.Concat(styled.Select((line, i) => MoveTo(i + 1) + line + ClearRestOfLine));
         output.Write(
             start + SaveCursor + ScrollOnlyFrom(lines.Count + 1) + WrapOff + text + WrapOn + RestoreCursor);
-        _shown = [.. lines];
+        _shown = styled;
     }
+
+    // From the right, so the codes put in do not move the parts still to come.
+    static string Styled(string line, IEnumerable<Highlight> highlights) =>
+        highlights.OrderByDescending(h => h.Column).Aggregate(
+            line,
+            (text, h) => text
+                .Insert(h.Column + h.Length, Plain)
+                .Insert(h.Column, h.Style == HighlightStyle.Filled ? BlackOnGreen : Green));
 
     // Lines count from 1 at the top.
     static string MoveTo(int line) => $"{Escape}[{line};1H";
