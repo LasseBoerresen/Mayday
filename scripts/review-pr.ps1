@@ -10,7 +10,8 @@
     already reviewed or has the same code (tree) as one reviewed on the same pull request, as after folding fixup
     commits; the skip is printed. Exits 0 when it reviewed or skipped, non-zero when the review produced nothing or
     could not be posted. The prompt also has the reviewer check each commit body's Verification field, and the PR
-    description's risk level and test changes against CLAUDE.md, Pull requests. See ADR 0010 and ADR 0015.
+    description's risk level, test changes and design diagrams against CLAUDE.md, Pull requests. See ADR 0010, ADR 0015
+    and ADR 0026.
 
 .PARAMETER PullRequest
     The pull request number. Defaults to the pull request of the current branch.
@@ -142,6 +143,8 @@ Read the PR description with gh pr view $($pr.number) and check it against CLAUD
   not ask for related changes to be split out.
 - Minor: a risk level higher than the diff matches, a top block over 5 lines, or
   sections out of order.
+- Minor: a diagram that CLAUDE.md, Pull requests, requires is missing, or a diagram contradicts the code.
+  Do not ask for diagrams when the change needs none, nor for a "before" of a new design.
 
 Check the change against the vision files and CLAUDE.md, Vision. Judge only what the diff and the description show,
 and start each such finding with "Vision drift:":
