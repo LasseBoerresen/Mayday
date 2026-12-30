@@ -52,6 +52,7 @@ On `Base/GaitReach`'s regions, every foot on its footprint.
 |---|---|
 | `GivenStandingOnTheFootprints_WhenNext_ThenTakesTheStepTowardTheGoal` | Nothing holds the step. |
 | `GivenNothingLimits_WhenTickedUntilTheGoalIsDue_ThenArrivesAtTheGoalAtItsArrivalTime` | Arrival on time. |
+| `GivenAGoalDueAlready_WhenStepping_ThenEndsExactlyAtTheGoal` | From a tilted lean at 60 heights above and below, the lean ends equal to the goal, without a rounding error that would leave it below the low body height. |
 | `GivenTheLeanAtItsGoal_WhenNext_ThenStaysAndIsNotHeld` | No step is not a hold. |
 | `GivenFootAtTheEdgeOfItsHardRegion_WhenTheLeanMovesItOut_ThenTheLeanIsHeld` (theory) | Held when a step takes a grounded foot or a swing sample out of its hard region; a step inward is applied. |
 | `GivenMarginJustMetWithoutNextLegToLift_WhenLeanShifts_ThenOnlyAShiftTowardItsGapIsHeld` (theory) | The stability hold, without the next leg to lift. |
