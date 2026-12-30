@@ -102,7 +102,7 @@ the planner under a `FakeTimeProvider`. File: `SitDownStandUpByGoalTests.cs`.
 
 ### The walking property tests
 
-Five classes, which xUnit runs in parallel because a walk is deterministic and
+Six classes, which xUnit runs in parallel because a walk is deterministic and
 shares nothing that changes with another. Through
 [`EchoWalk`](Base/README.md) each walks the planner on an echo structure with the default map, recording what
 it sends (`RecordingMaydayStructure`), tick by tick under a `FakeTimeProvider`
@@ -121,11 +121,20 @@ least `LegClearance.Least` apart).
 
 #### `WalkingAtTheCapPropertyTests`
 
-Walks for a minute in each direction at the fastest twist. File: `WalkingAtTheCapPropertyTests.cs`.
+Walks for a minute in each direction at 0.05 m/s or 0.03 rev/s, twists the body keeps up with at the default stance. File: `WalkingAtTheCapPropertyTests.cs`.
 
 | Test | What it checks |
 |---|---|
-| `GivenStandingRobot_WhenWalkingAMinuteAtTheCap_ThenEveryPropertyHolds` (theory: forward, backward, sideways, turn in place, a mix) | A simulated minute at the twist (5 cm/s or 0.03 rev/s, the cap), then 8 s at zero twist and 1 s without a goal: P1–P7, P13 and P15 every tick, P8 and P9 while walking, P10 at the end of the settling, P11, and that some leg lifted. Prints lifts, distance and the most lookups. |
+| `GivenStandingRobot_WhenWalkingAMinuteAtTheCap_ThenEveryPropertyHolds` (theory: forward, backward, sideways, turn in place, a mix) | A simulated minute at the twist (0.05 m/s or 0.03 rev/s), then 8 s at zero twist and 1 s without a goal: P1–P7, P13 and P15 every tick, P8 and P9 while walking, P10 at the end of the settling, P11, and that some leg lifted. Prints lifts, distance and the most lookups. |
+
+#### `FastWalkingPropertyTests`
+
+Walks for 30 s at `MaxSpeed` and `MaxTurnRate`. File: `FastWalkingPropertyTests.cs`.
+
+| Test | What it checks |
+|---|---|
+| `GivenWideStance_WhenWalkingAtTheCap_ThenTheBodyKeepsUpStopsAndEveryPropertyHolds` (theory: forward, backward, sideways, turn in place) | At the 0.25 m stance, then 8 s at zero twist: P1 to P7, P13 and P15 every tick, P8 while walking, and P10 at the end. |
+| `GivenDefaultStance_WhenWalkingAtTheCap_ThenEveryPropertyHoldsAndTheBodyMovesOn` (theory: forward, sideways, turn in place, two walks that turn) | At the default stance the feet's room holds the body back, so P8 does not hold: the same properties every tick, and at least a quarter of the twist on average. |
 
 #### `LowWalkingPropertyTests`
 
@@ -133,7 +142,7 @@ Walks with the body low. File: `LowWalkingPropertyTests.cs`.
 
 | Test | What it checks |
 |---|---|
-| `GivenStandingLowAtTheDefaultWidth_WhenWalking_ThenTheBodyKeepsUpAndEveryPropertyHolds` (theory: 0.09 m and 0.1 m; forward, sideways, forward turning each way) | Lowered at the default width, 20 s at the cap keep P1 to P7, P13 and P15 every tick, and P8 from 5 s on, once the feet have stepped out. Without the wider stance the body stops for good. |
+| `GivenStandingLowAtTheDefaultWidth_WhenWalking_ThenTheBodyKeepsUpAndEveryPropertyHolds` (theory: 0.09 m and 0.1 m; forward, sideways, forward turning each way) | Lowered at the default width, 20 s at up to 0.05 m/s keep P1 to P7, P13 and P15 every tick, and P8 from 5 s on, once the feet have stepped out. Without the wider stance the body stops for good. |
 
 #### `WalkingPropertyTests`
 

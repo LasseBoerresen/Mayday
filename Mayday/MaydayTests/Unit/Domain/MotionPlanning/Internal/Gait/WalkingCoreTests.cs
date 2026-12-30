@@ -130,14 +130,14 @@ public class WalkingCoreTests
         public override string ToString() => Id;
     }
 
-    // Default caps: 5 cm/s and 0.03 rev/s.
+    // Default caps: 0.08 m/s and 0.05 rev/s.
     public static TheoryData<CapInput> DataFor_GivenGoal_WhenRampedUp_ThenTheTwistIsCappedKeepingItsDirectionAndCurvature() =>
     [
         new("within the caps: kept", Forward(1.5), Forward(1.5), ClampedExpected: false),
-        new("walking too fast: scaled to the speed cap", Forward(8), Forward(5), ClampedExpected: true),
-        new("sideways too: the speed over both axes", TwistOf(6, 8, 0), TwistOf(3, 4, 0), ClampedExpected: true),
-        new("turning too fast: scaled to the turn cap", Turning(0.05), Turning(0.03), ClampedExpected: true),
-        new("walking and turning: the stricter cap scales both", TwistOf(2, 0, 0.06), TwistOf(1, 0, 0.03), ClampedExpected: true),
+        new("walking too fast: scaled to the speed cap", Forward(12), Forward(8), ClampedExpected: true),
+        new("sideways too: the speed over both axes", TwistOf(9, 12, 0), TwistOf(4.8, 6.4, 0), ClampedExpected: true),
+        new("turning too fast: scaled to the turn cap", Turning(0.08), Turning(0.05), ClampedExpected: true),
+        new("walking and turning: the stricter cap scales both", TwistOf(2, 0, 0.1), TwistOf(1, 0, 0.05), ClampedExpected: true),
     ];
 
     [Theory]

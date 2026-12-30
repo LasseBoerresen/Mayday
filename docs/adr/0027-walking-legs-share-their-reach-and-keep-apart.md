@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Amends [ADR 0022](0022-mayday-walks-by-reactive-stepping.md): **Hard and soft regions**, and the lift checks of **A reactive gait**.
+Accepted. Amends [ADR 0022](0022-mayday-walks-by-reactive-stepping.md): **Hard and soft regions**, and the lift checks and twist cap of **A reactive gait**.
 
 ## Context
 
@@ -13,6 +13,7 @@ Accepted. Amends [ADR 0022](0022-mayday-walks-by-reactive-stepping.md): **Hard a
 - **The legs' regions overlap.** A leg's coverage is all it reaches, clear of the body.
 - **A lift checks the distance to the other legs.** `LegClearance` takes each leg as the line from its mount to its foot, seen from above. A swing keeps at least 0.06 m to every leg on the ground, as those drift during the swing, or comes no nearer than it is already. Legs beside each other never swing together, so swinging legs need no check against each other.
 - **A leg steps shorter before it waits.** With another leg in the way, it tries shorter steps down to its footprint, then reports `Block.LegClearance`.
+- **The twist is capped at 0.08 m/s and 0.05 rev/s**, up from 0.05 m/s and 0.03 rev/s: about what the longer steps sustain at a 0.25 m stance. Where the feet have less room the body slows by itself, so one cap serves every stance. The joint speed limit is unchanged.
 
 ## Alternatives Considered
 
@@ -26,7 +27,7 @@ A leg's coxa turns about an upright axis and its femur and tibia bend in one upr
 ## Consequences
 
 - Benefits: longer steps and a faster walk; the reason a leg waits is in the status.
-- Costs: which points a leg may use now depends on where the others stand, so a leg can be blocked by another.
+- Costs: which points a leg may use now depends on where the others stand, so a leg can be blocked by another. A faster robot has more momentum when it meets something.
 - Limitations: legs passing over each other at different heights count as crossing. The body is still kept clear only by the 0.06 m beyond the mount and the lowest femur angle.
 
 ## Related Components

@@ -48,11 +48,12 @@ public sealed record WalkingParameters
         averageLinearAcceleration: Acceleration.FromCentimetersPerSecondSquared(20),
         averageAngularAcceleration: RotationalAcceleration.FromRevolutionsPerSecondSquared(0.2),
         minRampDuration: TimeSpan.FromSeconds(0.3),
-        // Within what the gait sustains, measured on echo with the 1/128 m map and the 1 rev/s joint speed limit over
-        // a minute in each of 8 directions (MAY-121 Step 6): full speed up to 6 cm/s, and about 0.043 rev/s of a
-        // commanded 0.05 rev/s turn.
-        maxSpeed: Speed.FromCentimetersPerSecond(5),
-        maxTurnRate: RotationalSpeed.FromRevolutionsPerSecond(0.03),
+        // About what the gait sustains, measured on echo with the 1/128 m map and the 1 rev/s joint speed limit
+        // (MAY-164): commanded 0.08 m/s, 0.073 m/s forward and 0.068 m/s sideways at the 0.25 m stance, 0.044 and
+        // 0.035 m/s at 0.215 m; commanded 0.05 rev/s, all of it at 0.25 m and 0.046 rev/s at 0.215 m. The owner drove it
+        // on the robot, to almost 0.08 m/s at a wide stance.
+        maxSpeed: Speed.FromMetersPerSecond(0.08),
+        maxTurnRate: RotationalSpeed.FromRevolutionsPerSecond(0.05),
         leanShiftRate: Speed.FromCentimetersPerSecond(2),
         leanRotationRate: RotationalSpeed.FromRevolutionsPerSecond(0.05),
         jointSpeedHeadroom: Ratio.FromPercent(80));

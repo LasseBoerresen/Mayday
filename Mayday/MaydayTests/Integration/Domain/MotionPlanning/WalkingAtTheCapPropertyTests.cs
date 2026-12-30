@@ -14,8 +14,8 @@ using static Mayday.Domain.MotionPlanning.MaydayPlannerStatus;
 namespace MaydayTests.Integration.Domain.MotionPlanning;
 
 /// <summary>
-/// Walks the planner on echo joints for a minute in each direction at the fastest twist, tick by tick under a fake
-/// clock, and checks that it keeps the properties of every walk (<see cref="EchoWalk"/>), keeps up with the twist and
+/// Walks the planner on echo joints for a minute in each direction at 0.05 m/s or 0.03 rev/s, which the body keeps up with at
+/// the default stance, tick by tick under a fake clock, and checks that it keeps the properties of every walk (<see cref="EchoWalk"/>), keeps up with the twist and
 /// settles home.
 /// </summary>
 [TestSubject(typeof(TrackingMaydayMotionPlanner))]
