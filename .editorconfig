@@ -1,3 +1,5 @@
-# CA1502 is off by default in the .NET SDK analyzers; turn it into a build error.
+# CA1502 (cyclomatic complexity) is off by default in the .NET SDK analyzers, and SonarRules.globalconfig turns S3776
+# (cognitive complexity) off with the other Sonar rules; turn both into build errors.
 [*.cs]
 dotnet_diagnostic.CA1502.severity = error
+dotnet_diagnostic.S3776.severity = error

@@ -1,7 +1,7 @@
 #Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '5.0.0' }
 # Checks that the repository is wired the way quality-gates/install says: the config files in the repository root
 # match their templates, the Claude Code hook in .claude/settings.json matches the snippet, the hook scripts exist,
-# and no CA1502 suppression lacks a justification. Names follow the repo's Given/When/Then convention.
+# and no complexity suppression (CA1502, S3776) lacks a justification. Names follow the repo's Given/When/Then convention.
 
 BeforeAll {
     $script:Install = Join-Path $PSScriptRoot '..\install' | Resolve-Path | Select-Object -ExpandProperty Path
@@ -15,7 +15,8 @@ BeforeAll {
 
 Describe 'quality-gates wiring' {
     It 'Given<File>InstallTemplate_WhenComparedWithRepositoryRoot_ThenIdentical' -ForEach @(
-        @{ File = 'CodeMetricsConfig.txt' }, @{ File = 'Directory.Build.props' }, @{ File = '.editorconfig' }
+        @{ File = 'CodeMetricsConfig.txt' }, @{ File = 'Directory.Build.props' }, @{ File = '.editorconfig' },
+        @{ File = 'SonarLint.xml' }, @{ File = 'SonarRules.globalconfig' }
     ) {
         # When
         $template = (Get-Content (Join-Path $script:Install $File) -Raw) -replace '\r\n', "`n"
@@ -48,12 +49,12 @@ Describe 'quality-gates wiring' {
         }
     }
 
-    It 'GivenCSharpSources_WhenScannedForCA1502Suppressions_ThenEachHasAJustification' {
+    It 'GivenCSharpSources_WhenScannedForComplexitySuppressions_ThenEachHasAJustification' {
         # When
         $sources = Get-ChildItem $script:RepoRoot -Recurse -Filter *.cs |
             Where-Object { $_.FullName -notmatch '[\/](bin|obj)[\/]' }
-        $pragmas = $sources | Select-String -Pattern 'pragma warning disable.*CA1502'
-        $unjustified = $sources | Select-String -Pattern 'SuppressMessage\([^)]*CA1502' |
+        $pragmas = $sources | Select-String -Pattern 'pragma warning disable.*(CA1502|S3776)'
+        $unjustified = $sources | Select-String -Pattern 'SuppressMessage\([^)]*(CA1502|S3776)' |
             Where-Object { $_.Line -notmatch 'Justification\s*=\s*"[^"]+' }
 
         # Then

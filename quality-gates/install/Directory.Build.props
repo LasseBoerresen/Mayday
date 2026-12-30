@@ -1,6 +1,17 @@
 <Project>
-  <!-- Threshold for CA1502 (cyclomatic complexity); see quality-gates/README.md. -->
+  <!-- Thresholds for CA1502 (cyclomatic complexity) and S3776 (cognitive complexity); see quality-gates/README.md. -->
   <ItemGroup>
     <AdditionalFiles Include="$(MSBuildThisFileDirectory)CodeMetricsConfig.txt" />
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory)SonarLint.xml" />
+  </ItemGroup>
+
+  <!--
+    S3776 comes from this package; SonarRules.globalconfig turns the package's other rules off. 9.32 is the last version
+    under the LGPL. Later ones have a license that does not allow AI tools to work with the analyzer's output, which the
+    Claude Code hook does (ADR 0028).
+  -->
+  <ItemGroup>
+    <PackageReference Include="SonarAnalyzer.CSharp" Version="[9.32.0.97167]" PrivateAssets="all" />
+    <GlobalAnalyzerConfigFiles Include="$(MSBuildThisFileDirectory)SonarRules.globalconfig" />
   </ItemGroup>
 </Project>

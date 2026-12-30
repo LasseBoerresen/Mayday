@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Accepted. Amended by [ADR 0028](0028-cognitive-complexity-limit-with-sonar-s3776.md), which adds a limit on cognitive complexity.
 
 ## Context
 
