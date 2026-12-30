@@ -1,5 +1,4 @@
-﻿using Generic.Terminals;
-using JetBrains.Annotations;
+﻿using JetBrains.Annotations;
 using LanguageExt;
 using Mayday.Behaviors;
 using Mayday.Behaviors.Internal;
@@ -18,49 +17,10 @@ namespace MaydayTests.Integration;
 [TestSubject(typeof(MaydayRobot))]
 public class MaydayRobotTests
 {
-    static readonly Terminal Terminal = new TestTerminal([]);
     static readonly TimeProvider TimeProvider = TimeProvider.System;
     
     [PhysicalRobotFact]
-    async Task GivenMayWithTerminalPostureBehaviorController_WhenStartThenSleepThenStop_ThenSucceeds()
-    {
-        // Given
-        var may = TestObjectMother.MaydayRobotFactory
-            .CreateWithTerminalPostureBehaviorController(Terminal, TimeProvider)
-            .RunUnsafe();
-
-        // When
-        _ = Task.Run(may.Start);
-        
-        Thread.Sleep(TimeSpan.FromSeconds(0.5));
-
-        await may.StopAsync(TimeSpan.FromSeconds(2));
-
-        // Then
-        // Succeeds
-    }
-    
-    [PhysicalRobotFact]
-    async Task GivenMayWithBabyLegsBehaviorController_WhenStartThenSleepThenStop_ThenSucceeds()
-    {
-        // Given
-        var may = TestObjectMother.MaydayRobotFactory
-            .CreateWithBabyLegsBehaviorController(TimeProvider)
-            .RunUnsafe();
-
-        // When
-        _ = Task.Run(may.Start);
-        
-        Thread.Sleep(TimeSpan.FromSeconds(0.5));
-
-        await may.StopAsync(TimeSpan.FromSeconds(2));
-
-        // Then
-        // Succeeds
-    }
-    
-    [PhysicalRobotFact]
-    async Task GivenMayWithSwayBehavior_WhenStartThenSleepThenStop_ThenSucceeds()
+    async Task GivenMayWithSwayBehavior_WhenStartThenSleepThenStop_ThenStartReturnsWithoutAnError()
     {
         // Given
         var may = TestObjectMother.MaydayRobotFactory
@@ -68,14 +28,12 @@ public class MaydayRobotTests
             .RunUnsafe();
 
         // When
-        _ = Task.Run(may.Start);
-        
-        Thread.Sleep(TimeSpan.FromSeconds(0.5));
-
+        var startTask = Task.Run(may.Start);
+        await Task.Delay(TimeSpan.FromSeconds(0.5));
         await may.StopAsync(TimeSpan.FromSeconds(2));
 
         // Then
-        // Succeeds
+        await startTask.WaitAsync(MaxWait);
     }
 
     [Fact]

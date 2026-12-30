@@ -12,7 +12,7 @@ it builds no robot project. The conventions are in
 | Folder | What it holds | Tiers |
 |---|---|---|
 | [Unit](./Unit/README.md) | `StepAngle`, `DynamixelRotationalSpeed`, `Driver`, `DynamixelJointFactory`, `PeriodicallyBatchedJointDriver`, on a mocked `CommunicationBus`; `FtdiLatencyTimer` on a scratch registry key; `NativeSerialPortCommunicationBus` on a fake port. | hardware-free |
-| [Integration](./Integration/README.md) | `NativeSerialPortCommunicationBus` goal-position writes on all 18 servos. | `Tier=Physical` only |
+| [Integration](./Integration/README.md) | `NativeSerialPortCommunicationBus` moving all 18 servos together and reading where they are. | `Tier=Physical` only |
 
 Tests of Mayday's legs on the servos, such as the rotation direction check,
 are in [MaydayTests](../Mayday/MaydayTests/Integration/README.md).

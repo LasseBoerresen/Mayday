@@ -16,11 +16,10 @@ namespace MaydayTests.Integration;
 /// Mode register. Read-only: it opens the port and reads one register per servo, and never writes, enables torque or
 /// initializes a servo, so it reports what the servos hold before <see cref="Driver.Initialize"/> changes it.
 /// </summary>
-public class RotationDirectionOnRobotTests(ITestOutputHelper testOutputHelper) : IDisposable
+public class RotationDirectionOnRobotTests(
+    RotationDirectionOnRobotTests.OpenPort port, ITestOutputHelper testOutputHelper)
+    : IClassFixture<RotationDirectionOnRobotTests.OpenPort>
 {
-    readonly Lazy<NativeSerialPortCommunicationBus> _communicationBus =
-        new(() => NativeSerialPortCommunicationBus.CreateInitialized().RunUnsafe());
-
     public static TheoryData<TestInput> DataFor_GivenRobot_WhenReadDriveMode_ThenDirectionBitMatchesModel()
     {
         TheoryData<TestInput> data = new();
@@ -42,7 +41,7 @@ public class RotationDirectionOnRobotTests(ITestOutputHelper testOutputHelper) :
         var directionBitExpected = global::Dynamixel.RotationDirection.FromDomain(modelRotationDirection).Value;
 
         // When
-        var driveMode = _communicationBus.Value.Read(Id.FromBase(jointId), ControlRegister.DriveMode);
+        var driveMode = port.CommunicationBus.Read(Id.FromBase(jointId), ControlRegister.DriveMode);
 
         // Then
         Assert.True(
@@ -69,10 +68,22 @@ public class RotationDirectionOnRobotTests(ITestOutputHelper testOutputHelper) :
         return jointFactory.RotationDirectionById[jointId];
     }
 
-    public void Dispose()
+    /// <summary>
+    /// The robot's port, opened when the first case reads and shared by all, because opening it takes longer than the
+    /// read. xUnit creates this also when every case is skipped, which must not open the port.
+    /// </summary>
+    public sealed class OpenPort : IDisposable
     {
-        if (_communicationBus.IsValueCreated)
-            _communicationBus.Value.Dispose();
+        readonly Lazy<CommunicationBus> _communicationBus =
+            new(() => NativeSerialPortCommunicationBus.CreateInitialized().RunUnsafe());
+
+        public CommunicationBus CommunicationBus => _communicationBus.Value;
+
+        public void Dispose()
+        {
+            if (_communicationBus.IsValueCreated)
+                _communicationBus.Value.Dispose();
+        }
     }
 
     public record TestInput(TestId Id, MaydayLegId MaydayLegId, int JointNumber);
