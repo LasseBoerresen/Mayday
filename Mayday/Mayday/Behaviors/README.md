@@ -4,9 +4,8 @@
 
 Mayday's behavior controllers: they decide what the robot does next and hand
 it to a `MaydayMotionPlanner` (motion goals) or a `MaydayDirectMotionCommander`
-(postures and tip movements). Each takes only the interfaces it uses. Despite the namespace's name, only one of them is
-manual; the other two run on their own once started. Renaming the namespace to
-match is planned.
+(postures and tip movements). Each takes only the interfaces it uses. Two are
+manual, driven by a person; the other two run on their own once started.
 
 ## Responsibility
 
@@ -17,7 +16,7 @@ goals for the motion planner.
 ## Public APIs
 
 `SwayBehaviorController`, `BabyLegsBehaviorController`,
-`TerminalPostureBehaviorController`, `PostureCommand`.
+`KeyboardBehaviorController`, `TerminalPostureBehaviorController`, `PostureCommand`.
 
 ## Interface
 
@@ -35,11 +34,11 @@ driver (see Invariants).
 |---|---|---|---|
 | `SwayBehaviorController` | Automated | A periodic schedule | `CreateWithSwayBehavior` (`Program.cs`'s `Run` mode) |
 | `BabyLegsBehaviorController` | Automated | A loop of random kicks | `CreateWithBabyLegsBehaviorController` (`Program.cs`'s `Train` mode) |
+| `KeyboardBehaviorController` | Manual | Single key presses on a `Keyboard` | `CreateWithKeyboardBehavior` (`Program.cs`'s `Keyboard` mode) |
 | `TerminalPostureBehaviorController` | Manual | Commands typed in a `Terminal` | `CreateWithTerminalPostureBehaviorController` |
 
-Planned, not implemented: a remote-control controller driven by a gamepad or a
-keyboard, as another `BehaviorController` beside the terminal and sway
-controllers ([vision](../../VISION.md#can-be-remote-controlled)).
+Planned, not implemented: a remote-control controller driven by a gamepad, as
+another `BehaviorController` beside the keyboard one ([vision](../../VISION.md#can-be-remote-controlled)).
 
 ### Automated behaviors
 
@@ -55,6 +54,8 @@ File: `SwayBehaviorController.cs`.
 Constructor: `(MaydayMotionPlanner motionPlanner, CancellationToken ct,
 TimeProvider timeProvider, FatalErrorHandler fatalErrorHandler)`. It moves the
 robot only through the planner's goal.
+
+Its loop is a [`PlannerGoalLoop`](./Internal/README.md#plannergoalloop).
 
 `Start()`, in order:
 
@@ -134,6 +135,55 @@ It takes no motion planner.
 
 ### Manual behavior
 
+#### `KeyboardBehaviorController`
+
+Lets a person drive Mayday live. Each key press changes one part of the motion
+by one step, and Mayday keeps that motion until another press changes it: a
+terminal reports key presses, not releases, and repeats only the last key held,
+so holding a key could not walk and turn at once. Mayday therefore walks on
+after the key is released, until `Space` is pressed. File:
+`KeyboardBehaviorController.cs`.
+
+Constructor: `(MaydayMotionPlanner motionPlanner, Keyboard keyboard, Screen
+screen, CancellationToken ct, TimeProvider timeProvider, FatalErrorHandler
+fatalErrorHandler)`. It moves the robot only through the planner's goal.
+
+| Keys | Effect of one press |
+|---|---|
+| `W` / `S` | 0.01 m/s faster forward / backward, up to 0.05 m/s. |
+| `Q` / `E` | 0.01 m/s faster to the left / right. Together with `W`/`S` up to 0.05 m/s: at full speed, a press turns the walk that way. |
+| `A` / `D` | 0.01 rev/s faster turn left / right, up to 0.03 rev/s. |
+| `Space` | Stops walking and turning; keeps the lean and stance width. |
+| `R` / `F` | Raises / lowers the body 0.01 m, down to sitting. |
+| Arrow keys | Shift the body 0.004 m forward, back, left or right over its feet. |
+| `I` / `K`, `J` / `L`, `U` / `O` | Tilt the front down / up, tilt left / right, twist left / right by 0.005 rev. |
+| `X` / `Z` | Widens / narrows the stance 0.01 m, within 0.21 m to 0.315 m. |
+| `C` | Back to the standing lean and stance width; keeps walking. |
+| `G` | Sits down; stands up when low. |
+| `Escape` | Sits down, then ends the behavior. |
+
+`Start()` runs a
+[`PlannerGoalLoop`](./Internal/README.md#plannergoalloop) every 0.1 s: it reads
+every key pressed since ([`KeyboardMotion`](./Internal/README.md#keyboardmotion)
+says what each does), shows the motion, and sets it as the planner's goal, due
+at once. The [picture](./Internal/README.md#keyboardpanel) stays in place: the
+keyboard with what each key does, and the motion asked for beside the one Mayday
+makes, its speeds averaged over the last second, because the body slows and
+speeds up within each step. A speed that stays well below the one asked for
+means a leg is holding the body back. The first motion is `Motion.StandingStill`,
+so Mayday stands up from sitting, from legs in the air or from standing. After
+`Escape` it ignores the keys, sets `Motion.Sitting` until the body is there,
+clears the goal, waits until the planner is idle and returns.
+
+Walking is tested only at the standing height, 0.12 m. `R` and `F` let a person
+walk at any height from 0.09 m to 0.136 m, where some walking tests are known to
+fail (0.11 m and 0.13 m, see `Motion.StandingStill`): the walk may slow down or
+step oddly there. `C` goes back to the standing height.
+
+`StopAsync(deadline)` (Ctrl+C in `Program.cs`) clears the goal and waits until
+the planner is idle: Mayday stops walking and keeps its height, because sitting
+down takes longer than the 2 s a stop gets.
+
 #### `TerminalPostureBehaviorController`
 
 Moves the robot into the posture named by each command typed in a terminal.
@@ -203,7 +253,7 @@ width near the start, twist toward the pose).
 `MaydayStructureView`, `MaydayLegPosture`, `Motion`,
 `MaydayStructureSet`), `RobotDomain` (`BehaviorController`,
 `TerminalBehaviorController`, `PeriodicScheduler`, `FatalErrorHandler`,
-`Timed`, `Transform`, `Xyz`, `LinkName`), `Generic` (`Terminal`, through
+`Timed`, `Transform`, `Xyz`, `LinkName`), `Generic` (`Terminal`, `Keyboard`, `Screen`, through
 `RobotDomain`'s reference), `UnitsNet` and the `LanguageExt.Sys` package.
 No code here uses `Mayday.DataAccess`.
 
@@ -212,7 +262,8 @@ No code here uses `Mayday.DataAccess`.
 Behavior selects goals; motion planning and device communication belong to their own layers.
 
 This is the intended rule, not yet the current state. `SwayBehaviorController`
-only sets goals (`motionPlanner.Goal`);
+and `KeyboardBehaviorController` only
+set goals (`motionPlanner.Goal`);
 `TerminalPostureBehaviorController` and `BabyLegsBehaviorController`
 command the legs directly, with `SetPosture` and `MoveTipPositions`.
 
@@ -229,11 +280,11 @@ command the legs directly, with `SetPosture` and `MoveTipPositions`.
   sets never reach the servos.
 - `StopAsync` is the graceful stop: each controller ends its own loop and
   leaves the robot's token, and with it the planner and joint loops, to the
-  caller, which cancels it after `StopAsync` completes. Only sway clears a
-  planner goal.
+  caller, which cancels it after `StopAsync` completes. Only sway
+  and the keyboard controller clear a planner goal.
 - Every `Start()` blocks the calling thread until its behavior ends. The token
   and a stop request are checked only between steps: a kick, a sway renewal
-  (0.25 s) or a terminal command. The terminal and baby-legs wake-up sequences
+  (0.25 s), a keyboard renewal (0.1 s) or a terminal command. The terminal and baby-legs wake-up sequences
   run before any check, so after a stop during wake-up `Start()` still blocks
   until their sleeps end (terminal 3 s, baby legs 1 s); the terminal controller
   then also sits (1 s).
@@ -258,20 +309,25 @@ command the legs directly, with `SetPosture` and `MoveTipPositions`.
   and slows as it nears it, so the dead-reckoned pose stays within that range
   (plus the twist ramp's lag). Foot slip, which dead reckoning cannot see, can
   still move the robot.
+- A keyboard goal stays within the walking parameters and just within the
+  measured reach budget, so the planner clamps none. A press past the budget's
+  edge takes a little from the lean's other parts. It is renewed every 0.1 s,
+  within the 0.5 s goal timeout.
 - A sway goal's twist is renewed every 0.25 s, so the planner's 0.5 s goal
   timeout never zeroes it while the sway runs.
 - `BabyLegsBehaviorController` needs a commander that supports
   `MoveTipPositions`: `DefaultMaydayDirectMotionCommander` throws
   `NotSupportedException`, so the factory gives it a
   `StepByStepLearningMaydayDirectMotionCommander`.
-- An exception in a sway period goes to the injected `FatalErrorHandler`; if
-  the handler returns, the sway ends. Exceptions in the other controllers
+- An exception in a sway or keyboard renewal, such as a keyboard that cannot be
+  read, goes to the injected `FatalErrorHandler`; if
+  the handler returns, the behavior ends. Exceptions in the other controllers
   propagate out of `Start()`.
 
 ## Side Effects
 
-- All three move the real robot, sway through the motion planner and the others
-  through the direct motion commander, when composed by
+- All four move the real robot, sway and keyboard through the motion planner and
+  the others through the direct motion commander, when composed by
   `MaydayRobotFactory`, which opens the Dynamixel port.
 - `SwayBehaviorController` starts the planner's tracking loop, which runs on a
   thread-pool thread until `ct` is cancelled. Its `PeriodicScheduler` raises
@@ -282,6 +338,9 @@ command the legs directly, with `SetPosture` and `MoveTipPositions`.
   It writes each new sway target (lean, body pose and stance width, every
   5 s) to the console, and the scheduler writes
   `Action exceeded time slot ...` when a period overruns.
+- `KeyboardBehaviorController` has the same scheduler and planner side effects,
+  reads every key from its `Keyboard`, and draws on its `Screen` ten times a
+  second.
 - `BabyLegsBehaviorController` kicks without pausing; any rate limit comes
   from the commander (`StepByStepLearningMaydayDirectMotionCommander` sleeps 1 s after
   each movement).
@@ -296,9 +355,6 @@ Avoid constructing concrete actuator hardware inside controllers; `Mayday.Robots
 ## Common Pitfalls
 
 - [Physical runs](../../../knowledge/pitfalls/physical-runs.md); do not assume a behavior test is hardware-free.
-- The namespace name says "manual", but `SwayBehaviorController` and
-  `BabyLegsBehaviorController` run without input once started. A rename is
-  planned.
 
 ## Verification
 
@@ -313,7 +369,7 @@ Avoid constructing concrete actuator hardware inside controllers; `Mayday.Robots
   thrown); the sway's echo tests stand up for real and wait up to a minute for
   the planner's regions. Sitting down and standing up by goal is tested in
   [Integration/Domain/MotionPlanning](../../MaydayTests/Integration/Domain/MotionPlanning/README.md).
-  `SwayStep`, the sway's goal step, has unit tests in
+  `KeyboardMotion`, what each key does, and `SwayStep`, the sway's goal step, have unit tests in
   [Unit/Behaviors/Internal](../../MaydayTests/Unit/Behaviors/Internal/README.md).
 - `MaydayTests.Integration.MaydayRobotTests` starts the terminal, baby-legs
   and sway robots on a background task, awaits `StopAsync(2 s)` after 0.5 s
@@ -322,8 +378,8 @@ Avoid constructing concrete actuator hardware inside controllers; `Mayday.Robots
   running on their thread until the wake-up's sleeps end. Their only check is
   that nothing throws on the test thread. These tests are `PhysicalRobotFact`
   and move the robot: run them only after the operator confirms the robot, port
-  and operating conditions. Its echo test stops a hand-built sway robot once
-  it sways after standing up.
+  and operating conditions. Its echo tests stop a hand-built sway robot once
+  it sways after standing up, and the keyboard robot the factory assembles.
 
 ## Related ADRs
 

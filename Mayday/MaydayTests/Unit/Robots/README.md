@@ -19,6 +19,7 @@ File: `MaydayDayRobotFactoryTests.cs`.
 | Test | What it checks |
 |---|---|
 | `GivenMaydayRobotFactory_WhenCreateWithSwayBehavior__ThenIsNotNull` | `CreateWithSwayBehavior(TimeProvider.System)` returns without throwing. The `NotBeNull` assertion sits inside `Map` on the returned `Eff<MaydayRobot>`, which the test never runs, so the assertion never executes. |
+| `GivenMaydayRobotFactory_WhenCreateWithKeyboardBehavior_ThenIsNotNull` | `CreateWithKeyboardBehavior` returns an effect without throwing. The test never runs it. |
 
 The factory comes from `MaydayTests.Integration.Robots.Base.TestObjectMother.MaydayRobotFactory`:
 the real factory with the neutral leg posture map

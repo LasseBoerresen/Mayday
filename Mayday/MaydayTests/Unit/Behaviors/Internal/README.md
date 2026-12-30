@@ -2,12 +2,41 @@
 
 ## Overview
 
-Unit tests for `SwayStep` and `SwayGoals` of
+Unit tests for `KeyboardMotion`, `KeyboardPanel`, `SwayStep` and `SwayGoals` of
 [Mayday.Behaviors.Internal](../../../../Mayday/Behaviors/Internal/README.md)
 (namespace `MaydayTests.Unit.Behaviors.Internal`). No planner, scheduler,
 clock or robot.
 
 ## Interface
+
+### `KeyboardMotionTests`
+
+Pins what each key does. File: `KeyboardMotionTests.cs`.
+
+| Test | What it checks |
+|---|---|
+| `GivenStandingStill_WhenPress_ThenTheMotionChangesOneStep` (theory: every movement key) | One press changes only its part of `Motion.StandingStill`, by one step in the right direction. |
+| `GivenStandingStill_WhenPressATiltKey_ThenTheBodysSideOnThatSideGoesDown` (theory: `I`, `K`, `J`, `L`) | The front, back, left or right side goes down. |
+| `GivenKeysHeldDown_WhenPress_ThenTheTwistStopsAtTheFastestMaydayWalksAndTurns` | 20 presses of a key stop at the maximum speed or turn rate. |
+| `GivenWalkingForwardAtFullSpeed_WhenPressSideways_ThenTheWalkTurnsThatWayAtTheSameSpeed` | Forward and sideways speed share the maximum speed. |
+| `GivenThreeSteps_WhenPressTheOppositeKeyThreeTimes_ThenTheTwistIsExactlyZero` (theory: each pair) | Stepping back down leaves no rounding residue. |
+| `GivenWalkingLeanedAndWide_WhenPressSpace_ThenOnlyTheTwistIsCleared` | Lean and stance width are kept. |
+| `GivenWalkingLeanedAndWide_WhenPressC_ThenOnlyTheTwistIsKept` | Lean and stance width return to standing. |
+| `GivenWalking_WhenPressG_ThenSitsWithoutATwistAndTheNextPressStandsStill` | `G` toggles between sitting and standing; `W` while sitting does nothing. |
+| `GivenWalking_WhenLoweringStepByStep_ThenTheBodyGetsDownToSittingAndTheTwistIsClearedOnceLow` | `F` alone gets a tilted, walking body down to sitting. |
+| `GivenAnyKeysInAnyOrder_WhenPress_ThenThePlannerNeverHasToClampTheMotion` | 5,000 seeded random presses never leave the reach budget, the stance width range or the speed limits. |
+| `GivenAKeyWithoutABinding_WhenPress_ThenNone`, `GivenTheBindings_WhenListed_ThenEachKeyIsBoundOnceAndQuittingHasItsOwnKey` | Unbound keys do nothing, and no key is bound twice. |
+
+### `KeyboardPanelTests`
+
+Pins what a person driving sees. File: `KeyboardPanelTests.cs`; it prints the
+picture to the test output.
+
+| Test | What it checks |
+|---|---|
+| `GivenTheBindings_WhenDrawn_ThenEveryKeyIsOnTheKeyboardOnce` | Every bound key and the quit key are drawn, once. |
+| `GivenWalkingSlowerThanAskedFor_WhenDraw_ThenShowsBothSpeedsInAPictureThatFitsATerminal` | The speeds and height asked for stand beside those now, rounded to 0.001 without a negative zero, in at most 29 ASCII lines of at most 80 characters. |
+| `GivenThePlannerHasNotTakenOver_WhenDraw_ThenShowsNoHeightNow` | The height now is blank before there is one. |
 
 ### `SwayStepTests`
 

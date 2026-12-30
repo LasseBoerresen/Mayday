@@ -3,9 +3,11 @@ using JetBrains.Annotations;
 using LanguageExt;
 using Mayday.Behaviors;
 using Mayday.Behaviors.Internal;
+using Mayday.Domain;
 using Mayday.Domain.MotionPlanning;
 using Mayday.Robots;
 using Mayday.Robots.Base;
+using MaydayTests.Integration.Behaviors.Base;
 using MaydayTests.Integration.Domain.MotionPlanning.Base;
 using MaydayTests.Integration.Robots;
 using MaydayTests.Integration.Robots.Base;
@@ -117,6 +119,34 @@ public class MaydayRobotTests
         // The sway loop sees its cancelled token at the end of its 0.25 s renewal.
         clock.RunFor(SwayGoals.RenewalInterval);
         await startTask.WaitAsync(MaxWait);
+    }
+
+    [Fact]
+    public async Task GivenKeyboardRobotFromTheFactoryOnEchoJoints_WhenStartedAndStopped_ThenItFollowedTheKeyAndEnds()
+    {
+        // Given
+        CancellationTokenSource cts = new();
+        TestKeyboard keyboard = new(ConsoleKey.W);
+        TestScreen screen = new();
+        RecordingFatalErrorHandler errors = new();
+        var may = new MaydayRobotFactory(
+                MaydayTestObjectMother.DefaultLegPostureByPositionMap,
+                MaydayTestObjectMother.DefaultMapRegionsRepo,
+                errors)
+            .CreateWithKeyboardBehavior(
+                Eff<EchoJointFactory>.Pure(new EchoJointFactory()), cts, keyboard, screen, TimeProvider)
+            .RunUnsafe();
+
+        // When
+        var startTask = Task.Run(may.Start);
+        await WaitUntil(() => keyboard.TimesReadEmpty > 1, StandUpMaxWait);
+        await may.StopAsync(TimeSpan.FromSeconds(2));
+        await startTask.WaitAsync(MaxWait);
+
+        // Then
+        Assert.Contains(screen.Lines, l => l.StartsWith("  forward") && l.Contains("0.010"));
+        Assert.True(cts.IsCancellationRequested);
+        Assert.Empty(errors.Exceptions);
     }
 
     // Only guard against a hung test. A sway renewal takes 0.25 s; standing up takes about 5 s once the planner has

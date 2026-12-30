@@ -2,6 +2,7 @@
 using RobotDomain.Time;
 using LanguageExt.Common;
 using LanguageExt.Sys.Live;
+using Generic.Terminals;
 using Mayday;
 using Mayday.DataAccess;
 using Mayday.Robots;
@@ -47,6 +48,10 @@ static Eff<MaydayRobot> CreateRobotEff<RT>(
         {
             StartupMode.Run => maydayFactory.CreateWithSwayBehavior(timeProvider),
             StartupMode.Train => maydayFactory.CreateWithBabyLegsBehaviorController(timeProvider),
+            StartupMode.Keyboard when Console.IsInputRedirected =>
+                Error.New("The Keyboard mode reads single keys: start it in a terminal, with its input not redirected."),
+            StartupMode.Keyboard => maydayFactory.CreateWithKeyboardBehavior(
+                new SystemKeyboard(), AnsiScreen.OfConsole(), timeProvider),
             _ => Error.New("Invalid startup mode: " + startupMode)
         };
     } 

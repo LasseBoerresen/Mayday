@@ -2,8 +2,8 @@
 
 ## Overview
 
-Physical tests that assemble Mayday the way the composition root does, an
-echo test of the sway robot's graceful stop, and the check of each servo's
+Physical tests that assemble Mayday the way the composition root does, echo
+tests of how the sway and keyboard robots stop, and the check of each servo's
 rotation direction against Mayday's model:
 [Robots](../../../Mayday/Mayday/Robots/README.md) factories and
 [Mayday.Domain](../../../Mayday/Mayday/Domain/README.md) structures over real
@@ -32,7 +32,7 @@ link transforms read from the structure, or asks the person watching. File:
 Starts and stops a whole Mayday robot. File: `MaydayRobotTests.cs`. Test
 subject: `MaydayRobot`, built with `TestObjectMother.MaydayRobotFactory`
 from [Robots/Base](Robots/Base/README.md), or by hand on an echo structure.
-Its echo test runs on a
+Its sway echo test runs on a
 [`SimulatedClock`](Domain/MotionPlanning/Base/README.md) that ticks the
 planner, so the tests running beside it cannot stretch the stop it bounds.
 
@@ -42,6 +42,7 @@ planner, so the tests running beside it cannot stretch the stop it bounds.
 | `GivenMayWithBabyLegsBehaviorController_WhenStartThenSleepThenStop_ThenSucceeds` (`[PhysicalRobotFact]`) | The same with `CreateWithBabyLegsBehaviorController`. |
 | `GivenMayWithSwayBehavior_WhenStartThenSleepThenStop_ThenSucceeds` (`[PhysicalRobotFact]`) | The same with `CreateWithSwayBehavior`: the stop comes while the planner takes over or lifts the first feet to stand up, so a foot or two may step. |
 | `GivenEchoSwayRobotAfterWakeUp_WhenStopAsync_ThenCompletesWithinASecondWithoutAGoalAndCancelsTheLoops` (`[Fact]`) | A `MaydayRobot` built by hand from a `SwayBehaviorController` over a `TrackingMaydayMotionPlanner` on an echo structure with the default map: once the stand-up is done and sway has set its own goal, one other than its standing goal `Motion.StandingStill` (waited for up to 1 min), `StopAsync(2 s)` completes within 1 s on the simulated clock, the planner has no goal and the robot's token is cancelled; `Start` then returns within 10 s. |
+| `GivenKeyboardRobotFromTheFactoryOnEchoJoints_WhenStartedAndStopped_ThenItFollowedTheKeyAndEnds` (`[Fact]`) | The robot `CreateWithKeyboardBehavior` assembles, on echo joints and the real clock, with `W` pressed on its `TestKeyboard`: its `TestScreen` shows 0.010 m/s asked for forward, `StopAsync(2 s)` cancels the robot's token, `Start` returns within 10 s and no fatal error is reported. |
 
 The physical tests have no assertion: an exception thrown inside the
 background `Start` is not observed by the test. `MaydayRobot`'s stop order and

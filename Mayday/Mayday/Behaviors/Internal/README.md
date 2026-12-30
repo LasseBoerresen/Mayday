@@ -18,13 +18,36 @@ and the `FatalErrorHandler`. File: `PlannerGoalLoop.cs`.
 
 | Member | What it does |
 |---|---|
-| `Run(setNextGoal, interval)` | Starts the planner, then blocks while it calls `setNextGoal` every `interval` on a `PeriodicScheduler`, until a stop or the robot's token ends the loop. |
+| `Run(setNextGoal, interval)` | Starts the planner, then blocks while it calls `setNextGoal` every `interval` on a `PeriodicScheduler`, until `End`, a stop or the robot's token ends the loop. |
+| `End()` | Ends the loop after the current call and leaves the goal as it is. |
 | `StopAsync(deadline)` | Clears the planner's goal, under the lock each call of `setNextGoal` takes, so no goal is set after it; ends the loop with the loop's own token; and polls the planner's status every 50 ms until it is idle or `deadline` is cancelled, without failing. |
 
 ### `PlannerStatusExtensions`
 
 `HasReachedHeightOf(motion)`: whether the planner's applied lean is within
 0.001 m of the motion's height. File: `PlannerStatusExtensions.cs`.
+
+### `KeyboardMotion`
+
+What each key press does to the motion Mayday is driven at. Static class. File:
+`KeyboardMotion.cs`; `KeyBinding.cs` holds the record of one key, its effect in
+at most 7 characters and the change it makes.
+
+| Member | What it does |
+|---|---|
+| `Bindings` | Every key that changes the motion. |
+| `Press(key, motion)` | The motion after the press; none for an unbound key. Speeds are kept within `WalkingParameters.Default`, the stance width within its range, and the lean within 98% of `ReachBudget.Measured`, so rounding never takes a goal over the budget. A body below `LowBodyHeight` gets no twist, as the planner would not walk it. |
+| `SpeedStep`, `TurnStep`, `HeightStep`, `ShiftStep`, `TiltStep`, `StanceStep` | What one press changes: 0.01 m/s, 0.01 rev/s, 0.01 m, 0.004 m, 0.005 rev, 0.01 m. |
+
+### `KeyboardPanel`
+
+The picture a person drives by, as at most 29 lines of plain ASCII of at
+most 80 characters, so it fits a terminal of 80 by 30. Static class. File: `KeyboardPanel.cs`.
+
+| Member | What it does |
+|---|---|
+| `Draw(heading, wanted, twist, lean)` | The heading; the keys where they sit on a keyboard, each with its effect from `KeyboardMotion.Bindings`; and a table of the motion asked for beside the twist and lean given as Mayday's now. |
+| `Keys` | The keys drawn. A test checks that they are the bound ones. |
 
 ### `SwayStep`
 
